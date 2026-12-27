@@ -1,0 +1,127 @@
+import type { Db, Queryable } from "./db.js";
+import { fail, randomToken, sha256Hex, newId } from "./util.js";
+import { safeEqual } from "./crypto.js";
+
+export interface DeviceRow {
+  id: string;
+  kind: string;
+  label: string;
+  owner_type: string | null;
+  owner_id: string | null;
+  status: string;
+  pair_code: string;
+  pair_code_expires: string;
+  approved_by_type: string | null;
+  approved_by_id: string | null;
+  created_at: string;
+  approved_at: string | null;
+}
+
+const PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const MEMBER_DEVICE_KINDS = new Set(["pocket"]);
+export const BANK_DEVICE_KINDS = new Set(["branch", "atm", "kiosk", "mint", "viewer", "scoreboard"]);
+
+function newPairCode(): string {
+  const bytes = Buffer.from(randomToken(8).replace(/[^A-Za-z0-9]/g, "").padEnd(8, "A")).subarray(0, 8);
+  let code = "";
+  for (let i = 0; i < 6; i++) code += PAIR_ALPHABET[bytes[i] % PAIR_ALPHABET.length];
+  return `${code.slice(0, 3)}-${code.slice(3)}`;
+}
+
+export function normalizePairCode(input: string): string {
+  const clean = String(input ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return clean.length === 6 ? `${clean.slice(0, 3)}-${clean.slice(3)}` : clean;
+}
+
+function deviceView(d: DeviceRow) {
+  return {
+    id: d.id,
+    kind: d.kind,
+    label: d.label,
+    owner_type: d.owner_type,
+    owner_id: d.owner_id,
+    status: d.status,
+    created_at: d.created_at,
+    approved_at: d.approved_at,
+  };
+}
+
+export async function pairStart(db: Db, input: { kind: unknown; label: unknown }, ttlSec: number, now = new Date()) {
+  const kind = String(input.kind ?? "");
+  if (!MEMBER_DEVICE_KINDS.has(kind) && !BANK_DEVICE_KINDS.has(kind)) fail("invalid", "Unknown device kind");
+  const label = String(input.label ?? "").trim();
+  if (label.length < 1 || label.length > 60) fail("invalid", "Invalid label");
+  const expires = new Date(now.getTime() + ttlSec * 1000);
+  const claimToken = `euc_claim_${randomToken(24)}`;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const code = newPairCode();
+    const existing = await db.query("SELECT 1 FROM devices WHERE pair_code = $1 AND status IN ('pending','approved') AND pair_code_expires > $2", [code, now]);
+    if (existing.rows[0]) continue;
+    const id = newId("DEV", 8);
+    await db.query(
+      "INSERT INTO devices (id, kind, label, status, pair_code, pair_code_expires, claim_hash, created_at) VALUES ($1,$2,$3,'pending',$4,$5,$6,$7)",
+      [id, kind, label, code, expires, sha256Hex(claimToken), now],
+    );
+    return { device_id: id, claim_token: claimToken, code, expires_at: expires.toISOString() };
+  }
+  fail("pairing_busy", "Could not make a pairing code. Try again.", 503);
+}
+
+export async function pairApprove(db: Db, codeInput: unknown, approver: { type: "member" | "staff"; id: string }, now = new Date()) {
+  const code = normalizePairCode(String(codeInput ?? ""));
+  if (code.length !== 7) fail("invalid", "Invalid pairing code");
+  const rows = await db.query<DeviceRow>("SELECT * FROM devices WHERE pair_code = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1", [code]);
+  const device = rows.rows[0];
+  if (!device) fail("code_invalid", "That pairing code is not valid", 404);
+  if (new Date(device.pair_code_expires).getTime() <= now.getTime()) fail("code_expired", "That pairing code expired. Start pairing again.", 410);
+  const isMemberDevice = MEMBER_DEVICE_KINDS.has(device.kind);
+  if (approver.type === "member") {
+    if (!isMemberDevice) fail("forbidden", "Staff must approve this kind of computer", 403);
+    await db.query("UPDATE devices SET status = 'approved', owner_type = 'member', owner_id = $2, approved_by_type = 'member', approved_by_id = $2, approved_at = $3 WHERE id = $1", [device.id, approver.id, now]);
+  } else {
+    if (isMemberDevice) fail("forbidden", "The member must approve a pocket computer in their own account", 403);
+    await db.query("UPDATE devices SET status = 'approved', owner_type = 'bank', owner_id = $2, approved_by_type = 'staff', approved_by_id = $2, approved_at = $3 WHERE id = $1", [device.id, approver.id, now]);
+  }
+  return { device_id: device.id, kind: device.kind, label: device.label, status: "approved" };
+}
+
+export async function pairClaim(db: Db, input: { device_id: unknown; claim_token: unknown }, now = new Date()) {
+  const deviceId = String(input.device_id ?? "");
+  const claimToken = String(input.claim_token ?? "");
+  const rows = await db.query<DeviceRow & { claim_hash: string; token_hash: string | null }>("SELECT * FROM devices WHERE id = $1", [deviceId]);
+  const device = rows.rows[0];
+  if (!device) fail("device_not_found", "Unknown device", 404);
+  if (!safeEqual(sha256Hex(claimToken), device.claim_hash)) fail("forbidden", "Invalid claim token", 403);
+  if (device.status === "pending") {
+    if (new Date(device.pair_code_expires).getTime() <= now.getTime()) fail("code_expired", "Pairing expired. Start again.", 410);
+    return { status: "pending" };
+  }
+  if (device.status === "approved") {
+    const key = `euc_dev_${randomToken(32)}`;
+    const updated = await db.query("UPDATE devices SET status = 'active', token_hash = $2 WHERE id = $1 AND status = 'approved'", [device.id, sha256Hex(key)]);
+    if (updated.rowCount === 0) fail("already_claimed", "This pairing was already claimed", 409);
+    return { status: "active", device_id: device.id, device_key: key };
+  }
+  if (device.status === "revoked") fail("revoked", "This device was revoked", 403);
+  fail("already_claimed", "This pairing was already claimed", 409);
+}
+
+export async function resolveDevice(q: Queryable, key: string, now = new Date()): Promise<DeviceRow | null> {
+  if (!key.startsWith("euc_dev_")) return null;
+  const rows = await q.query<DeviceRow>("SELECT * FROM devices WHERE token_hash = $1 AND status = 'active'", [sha256Hex(key)]);
+  const device = rows.rows[0];
+  if (!device) return null;
+  await q.query("UPDATE devices SET last_seen_at = $2 WHERE id = $1", [device.id, now]);
+  return device;
+}
+
+export async function listDevices(q: Queryable) {
+  const rows = await q.query<DeviceRow>("SELECT * FROM devices ORDER BY created_at DESC");
+  return rows.rows.map(deviceView);
+}
+
+export async function revokeDevice(db: Db, id: string) {
+  const res = await db.query("UPDATE devices SET status = 'revoked', token_hash = NULL WHERE id = $1 AND status <> 'revoked'", [id]);
+  if (res.rowCount === 0) fail("device_not_found", "Device not found", 404);
+  return { device_id: id, status: "revoked" };
+}

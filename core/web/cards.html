@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards and credit | Emerald Union of Credit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b3a2c' stroke='%23c8a24a' stroke-width='2'/%3E%3Ctext x='16' y='20' font-size='8' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23e3c77e'%3EEUC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="mark">EUC</span><span class="brand-text"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></span></a>
+  <nav class="nav">
+    <a href="/app">Accounts</a>
+    <a href="/cards">Cards and credit</a>
+    <a href="/services">Payments</a>
+    <a href="/business">Business</a>
+  </nav>
+  <div class="who">
+    <span id="who"></span>
+    <button id="signout" class="btn small ghost-light" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="wrap dashboard">
+  <p id="loading" class="muted">Loading your cards...</p>
+  <div id="error" class="msg error hidden"></div>
+
+  <div id="view" class="hidden">
+    <section class="summary">
+      <div>
+        <p class="eyebrow dark">Cards and credit</p>
+        <h1>Your cards</h1>
+      </div>
+      <span class="pill" id="score-pill"></span>
+    </section>
+
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <h2>Your cards</h2>
+          <p class="muted small">Debit cards spend from your account. Credit cards spend on your credit line. Keep your PIN private.</p>
+          <div id="cards" class="stack"></div>
+          <p class="msg" id="cards-msg" role="status"></p>
+        </section>
+
+        <section class="card">
+          <h2>Get a debit card</h2>
+          <form id="debit-form" class="stack">
+            <div class="field">
+              <label for="debit-account">Account</label>
+              <select id="debit-account" required></select>
+            </div>
+            <div class="field">
+              <label for="debit-label">Name on card (optional)</label>
+              <input id="debit-label" maxlength="40" placeholder="Everyday">
+            </div>
+            <div class="row">
+              <div class="field grow">
+                <label for="debit-pin">4-digit PIN</label>
+                <input id="debit-pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+              </div>
+              <div class="field grow">
+                <label for="debit-pin2">Repeat PIN</label>
+                <input id="debit-pin2" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+              </div>
+            </div>
+            <button class="btn gold" type="submit">Make my card</button>
+            <p class="msg" id="debit-msg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Credit account</h2>
+          <div id="credit-box" class="stack"></div>
+          <p class="msg" id="credit-msg" role="status"></p>
+        </section>
+
+        <section class="card">
+          <h2>Credit statements</h2>
+          <div id="credit-statements" class="table-wrap"></div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <h2>Open a credit account</h2>
+          <p class="muted small">A credit account comes with a card and a limit set by your tier. Pay the full statement each month to build your credit score.</p>
+          <form id="credit-open-form" class="stack">
+            <div class="field">
+              <label for="credit-open-label">Name on card (optional)</label>
+              <input id="credit-open-label" maxlength="40" placeholder="Emerald Credit">
+            </div>
+            <div class="field">
+              <label for="credit-open-pin">4-digit card PIN</label>
+              <input id="credit-open-pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+            </div>
+            <button class="btn" type="submit">Open credit account</button>
+            <p class="msg" id="credit-open-msg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Pay credit card</h2>
+          <form id="credit-pay-form" class="stack">
+            <div class="field">
+              <label for="pay-credit">Credit account</label>
+              <select id="pay-credit" required></select>
+            </div>
+            <div class="field">
+              <label for="pay-from">Pay from</label>
+              <select id="pay-from" required></select>
+            </div>
+            <div class="field">
+              <label for="pay-amount">Amount (dollars)</label>
+              <input id="pay-amount" inputmode="decimal" placeholder="25.00" autocomplete="off" required>
+            </div>
+            <button class="btn gold" type="submit">Pay credit card</button>
+            <p class="msg" id="credit-pay-msg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Get another credit card</h2>
+          <form id="credit-card-form" class="stack">
+            <div class="field">
+              <label for="extra-credit">Credit account</label>
+              <select id="extra-credit" required></select>
+            </div>
+            <div class="field">
+              <label for="extra-label">Name on card (optional)</label>
+              <input id="extra-label" maxlength="40">
+            </div>
+            <div class="field">
+              <label for="extra-pin">4-digit card PIN</label>
+              <input id="extra-pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+            </div>
+            <button class="btn ghost" type="submit">Make another card</button>
+            <p class="msg" id="credit-card-msg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>How credit works</h2>
+          <p class="muted small">Your statement is made on the same day each month. You can pay it all or pay from the minimum shown. Unpaid balances after the due date get monthly interest and lower your score. A paid statement raises your score. Instructions: use a card at a Pocket POS, or sign in at an ATM with your card number and PIN.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer"><div class="wrap">Emerald Union of Credit Online Banking.</div></footer>
+
+<script src="/assets/common.js"></script>
+<script src="/assets/cards.js"></script>
+</body>
+</html>

@@ -1,61 +1,45 @@
 # Architecture
 
-## Layout
+## Parts
 
-```
-install.lua          one-command installer and updater
-manifest.lua         file list with sizes and SHA-256, read by the installer
-vrb/boot.lua         entry point, the `vrb` command
-vrb/lib/             crypto, serializer, storage, ledger, network, client, config, pairing
-vrb/server/          the bank: accounts, payments, credit, groups, commerce, earnings, payroll, community, admin, public
-vrb/ui/              screen buffer, event loop, widgets, input flows
-vrb/roles/           atm, admin, viewer, shop, mint, pos, scoreboard
-vrb/tools/           doctor, config, backup, pairing helpers, reset
-tests/               a headless CC:Tweaked model and the test suite
-```
+1. **EUC Core** (`core/`, Node.js 20+, TypeScript, Fastify, PostgreSQL or a local database file). The only place that holds money records, and the only program that talks to the database. It serves:
+   - the JSON API under `/v1/...`,
+   - the web pages (`/`, `/app`, `/cards`, `/services`, `/business`, `/mint`, `/staff`),
+   - a background scheduler that posts daily interest, reviews tiers, makes credit statements and monthly statements, runs standing payments, flushes the email outbox and cleans old rows.
+2. **In-game client** (`euc/`, installed to `/.euc/`). Small Lua programs that call the Core over HTTPS with `http.request`. No money logic lives in the game; every rule is enforced by the Core.
+3. **Web users**. The same API with a session cookie.
 
-The installer copies only the files a role needs. A server gets `lib`, `server` and `tools`. An ATM gets `lib`, `ui`, `tools` and its own role.
+All three share one database. Game computers and browsers call the Core API; no browser and no game computer holds bank records. The Core uses PostgreSQL when `DATABASE_URL` starts with `postgres://`. With `DATABASE_URL=pglite` (the default outside production) it uses a local database file in `EUC_DATA_DIR` (default `data/euc-db`), and only that one Core process may open the folder. The Core reads `core/.env` on start; real environment variables override it. Setup steps are in [DATABASE.md](DATABASE.md).
 
-## Data on the server
+## Sign-in and identity
 
-All state lives in `/.vrb/data`.
+- **Members** sign in with handle and password (plus a TOTP code when turned on) or with card number and PIN. A session token (`euc_sess_...`) is returned; the web uses the `euc_session` cookie.
+- **Staff** sign in with handle, password and a TOTP code. Roles: teller, manager, auditor, admin.
+- **Devices** (pairing): a computer asks `POST /v1/pair/start` for a short code, a person approves the code for a member (`pos`) or as staff (`mint`), then the computer claims its key (`euc_dev_...`) at `POST /v1/pair/claim`. Device keys are shown once and stored hashed. Devices can be revoked by managers.
 
-- `snap/` holds each collection split into 16 shard files (`accounts.0` to `accounts.15`). One record per line.
-- `journal.N` is a write-ahead log. Every change is appended there first as one batch with a commit marker. A batch that is cut off by a crash has no marker and is ignored on the next start.
-- `ledger.log` and `ledger/` hold the audit trail.
+## Money model
 
-Records live in memory. A change marks its record dirty. After the server has handled the requests that are waiting, it writes one journal batch for everything that changed, then sends the replies. A reply is never sent before its change is on disk.
+- Amounts are integer cents.
+- Every balance change is a posting in `ledger_tx` with two or more entries in `ledger_entries` that sum to zero. Postings are hash-chained; `verifyLedger` checks the chain, `auditBalances` checks every cached balance against its entries.
+- Customer accounts cannot go below zero. Frozen accounts can receive but not send.
+- Writes accept an idempotency key (body `idempotency_key` or `Idempotency-Key` header); a repeat returns the first result.
+- General ledger accounts (`GL-...`): opening, treasury, interest expense, interest income, fees, notes outstanding, cheques clearing, loans (unused), credit receivable.
 
-Account history is an append-only list. A batch carries the new entries only, each numbered, so replaying an old journal over a newer snapshot cannot duplicate an entry.
+## Main tables
 
-When the journal passes `compact_bytes` the server starts a new journal generation, rewrites the shards that changed (committing before each shard so a shard always holds committed state) and deletes the old journals. A crash at any point replays both generations over whatever shards were written.
+`members`, `staff`, `sessions`, `tiers`, `settings`, `accounts`, `ledger_tx`, `ledger_entries`, `ledger_state`, `devices`, `cards`, `card_tx`, `credit_accounts`, `credit_statements`, `notes`, `cheques`, `corporations`, `corporation_officers`, `invoices`, `payroll_runs`, `statements`, `recurring_payments`, `notifications`, `email_outbox`. Schema is in `core/src/schema.ts`; `migrate()` applies it on each start and seeds tiers and GL accounts.
 
-If free space drops under `min_free_bytes` the server stops accepting writes and keeps answering reads. Players get a clear message. Nothing is deleted to make room.
+## Background jobs (`core/src/jobs.ts`)
 
-## Ledger
+- Daily interest and tier review.
+- Credit statements on each account's statement day.
+- Monthly statements: runs on the first run after start and on day 1 of each UTC month for the previous month.
+- Standing payments every tick (limit 50 per tick, failures skipped and retried at the next run).
+- Email outbox flush (needs `RESEND_API_KEY` and `EMAIL_FROM`).
+- Hourly cleanup of expired sessions and pairing codes.
 
-Entries are buffered and written as blocks. A block header holds the first sequence number, the entry count and a hash: SHA-256 of the previous hash, a newline and the block body, cut to 32 hex characters. The head hash is kept in the database meta. Blocks are also written into the journal batch, so a crash between the two files is repaired on the next start. The log rotates at `ledger_max_bytes` and old files are kept until `ledger_keep_bytes`. Verification walks every retained file and compares the final hash with the head. It runs on a timer and on request, in slices.
+## Deploy shape
 
-## Money rules
+Docker Compose runs PostgreSQL 17 (`db`, volume `euc-db`) and the Core (`app`); the port is bound to `127.0.0.1:3000` and a reverse proxy with HTTPS sits in front. The app container gets `DATABASE_URL=postgres://euc:<POSTGRES_PASSWORD>@db:5432/euc`. Backups: `core/scripts/backup.sh` (pg_dump, gzip, keeps 14 by default). For your own PostgreSQL server, set `DATABASE_URL` in `core/.env` and run `npm run build && npm start`. See [DATABASE.md](DATABASE.md).
 
-Every balance change goes through `Bank:post`. It adds the amount to the balance and to a running sum on the account, and records a history entry. An account is consistent when `balance == base + sum`. `base` is zero for new accounts and the balance at import time for accounts migrated from v9. The audit checks this for every account in one pass.
-
-## Network
-
-Clients transmit to one channel derived from the network name. The server replies to the client's own channel. There is no lookup step and no broadcast discovery.
-
-An envelope holds a nonce, a timestamp, a flag, a body and an HMAC-SHA256 over all of them. Bodies are encrypted with a SHA-256 counter stream unless the method is a public read. The server rejects stale timestamps, repeated nonces and bad MACs before it decodes anything. Requests carry an id. The server keeps each reply for two minutes, so a retry after a lost reply returns the stored answer and does not run the request again.
-
-Admin requests carry an HMAC over the request id, method and timestamp, made with the admin key.
-
-Each client channel gets a token bucket (burst 12, 4 per second). Packets over the limit are dropped before any crypto runs. The queue holds 256 requests.
-
-The server pushes public stats to `channel + 1` every 20 seconds. Dashboards listen and never poll.
-
-## Screens
-
-`ui.screen` keeps a back buffer and a record of what each row last sent to the monitor. `flush` writes only the rows that changed, and only the changed span of each row. A screen that did not change writes nothing, so an idle monitor generates no network traffic to players.
-
-## Pairing
-
-Pressing P on the server opens a three minute window and shows a 12 character code. A new computer sends an HMAC made with a key derived from the code. The server answers with the secret encrypted under the same key. A code works once. Eight wrong attempts close the window. S makes a staff code that also hands out the admin key.
+For a single computer without PostgreSQL, `npm run dev:local` runs the same Core with `DATABASE_URL=pglite` and a database file in `core/data/euc-db`. Back up that folder while the Core is stopped.
