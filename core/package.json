@@ -1,0 +1,29 @@
+{
+  "name": "@euc/core",
+  "version": "11.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "dev": "tsx src/server.ts",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "dev:local": "tsx src/server.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "staff:create": "tsx scripts/create-staff.ts"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

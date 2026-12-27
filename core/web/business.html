@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business | Emerald Union of Credit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b3a2c' stroke='%23c8a24a' stroke-width='2'/%3E%3Ctext x='16' y='20' font-size='8' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23e3c77e'%3EEUC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="mark">EUC</span><span class="brand-text"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></span></a>
+  <nav class="nav">
+    <a href="/app">Accounts</a>
+    <a href="/cards">Cards and credit</a>
+    <a href="/services">Payments</a>
+    <a href="/business">Business</a>
+  </nav>
+  <div class="who">
+    <span id="who"></span>
+    <button id="signout" class="btn small ghost-light" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="wrap dashboard">
+  <p id="loading" class="muted">Loading business banking...</p>
+  <div id="error" class="msg error hidden"></div>
+
+  <div id="view" class="hidden">
+    <section class="summary">
+      <div>
+        <p class="eyebrow dark">Business banking</p>
+        <h1>Your corporations</h1>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <h2>Start a corporation</h2>
+          <p class="muted small">A corporation gets its own treasury account on the Business tier. You become its first director.</p>
+          <form id="corp-form" class="stack">
+            <div class="field">
+              <label for="corp-name">Corporation name</label>
+              <input id="corp-name" minlength="2" maxlength="60" placeholder="Emerald Mining Guild" required>
+            </div>
+            <div class="field">
+              <label for="corp-industry">Industry (optional)</label>
+              <input id="corp-industry" maxlength="60" placeholder="Mining">
+            </div>
+            <button class="btn gold" type="submit">Register corporation</button>
+            <p class="msg" id="corp-msg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Corporations you work with</h2>
+          <div id="corp-list" class="entry-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>Invoices to pay</h2>
+          <p class="muted small">Invoices that corporations sent to you. Pay them from any open account.</p>
+          <div class="row">
+            <div class="field grow">
+              <label for="pay-from">Pay from</label>
+              <select id="pay-from"></select>
+            </div>
+          </div>
+          <div id="invoice-list" class="entry-list"></div>
+          <p class="msg" id="invoice-pay-msg" role="status"></p>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card" id="corp-card">
+          <p class="muted small" id="corp-hint">Pick a corporation on the left, or register one, to open its books.</p>
+          <div id="corp-detail" class="stack hidden"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer"><div class="wrap">Emerald Union of Credit Online Banking.</div></footer>
+
+<script src="/assets/common.js"></script>
+<script src="/assets/business.js"></script>
+</body>
+</html>
