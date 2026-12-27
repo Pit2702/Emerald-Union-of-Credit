@@ -14,7 +14,7 @@ The in-game client and the web pages use the Core's HTTP JSON API. There is no c
 Public
 - `GET /health`
 - `GET /v1/tiers`
-- `GET /v1/public/stats` — members, accounts, deposits, notes outstanding, credit outstanding, tiers
+- `GET /v1/public/stats` — members, accounts, deposits, notes outstanding, credit outstanding, tiers, and `rates` (savings and checking base APR in bps, transfer fee in bps, note values in cents). The public web pages read this to show the live schedule.
 - `POST /v1/members/register` — handle, password, optional email and Minecraft name
 - `POST /v1/auth/login` — members
 - `POST /v1/staff/login` — staff with TOTP code

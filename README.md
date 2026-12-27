@@ -2,7 +2,7 @@
 
 A bank for a Minecraft server, built on CC:Tweaked computers. Members open accounts, hold debit and credit cards, write cheques, hold printed Emerald Notes, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 11.4.0.
+Version 11.5.1.
 
 ## Two parts
 

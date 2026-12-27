@@ -2,11 +2,32 @@
 
 ## Web pages (Core)
 
-Plain HTML, CSS and JavaScript from `core/web/`, served by the Core. Early-2010s online banking look, drawn sharp: solid green and gold bars, a sticky top bar, tab-like navigation with a gold underline on the current page, gradient panel headers, crisp buttons, thin 1px lines and serif headings and balance figures. There is no logo or emblem; the header shows the name "Emerald Union of Credit" and a small "Online Banking" tag (or "Staff" on staff pages). Every page has a footer with the same links as the top bar.
+Plain HTML, CSS and JavaScript from `core/web/`, served by the Core. Early-2010s online banking look, drawn sharp: solid green and gold bars, tab-like navigation with a gold underline on the current page, gradient panel headers, crisp buttons, thin 1px lines and serif headings and balance figures. There is no logo or emblem; the header shows the name "Emerald Union of Credit", a small "Member banking" tag, the main menu and the sign in and open account buttons. Every page has a four-column footer.
 
 The pages use light motion: cards rise in when a page loads, cards and buttons lift or change on hover, messages fade in, and the hero has a slow gold sheen. The browser setting for reduced motion turns all of it off. Text stays crisp on high-density screens.
 
-- `/` Public page: hero with sign in and open membership buttons, three feature cards, the sign in and open membership forms side by side, a "What the union offers" overview, and the rates and tiers table.
+### Public site
+
+The public pages are for visitors. They have a dark utility bar (Help, Contact, Security, Legal, Staff console), the masthead menu (Personal, Business, Rates & Fees, Membership, Emerald Card, Borrowing, About) and a sidebar of boxes beside the main text. Rates, limits, tier tables, note values and the member and deposit counts come from `GET /v1/public/stats` when the page loads, so they always show the live schedule.
+
+- `/` Home: hero with the sign in form, quick facts (members, accounts, deposits, read time), three product tiles, the services overview, rates at a glance with the tier table, and how the Union works.
+- `/personal` Personal banking: Everyday Checking, Emerald Savings, Emerald Card, Credit Line, cheques and Emerald Notes, standing payments, statements, and what you need to join.
+- `/business-banking` Business banking: Treasury Account, officers, company cards, invoices, payroll and who can use it.
+- `/rates` Rates & Fees: live savings and checking base rates, transfer fee, tier schedule, fee table, note values, and how credit interest and the minimum payment work.
+- `/membership` Membership and tiers: joining steps, the four tiers, how a tier is set, and what a tier changes.
+- `/emerald-card` The Emerald Card: debit card, credit card, card limits and credit by tier, safety.
+- `/borrowing` Borrowing: the Credit Line, limits and rates by tier, the credit score, due dates.
+- `/security` Security: passwords and sign-in, two-step codes, cards and accounts, game computers, the ledger, and what we ask of members.
+- `/about` About the Union: what the Union is, where the books live, how money moves, the parts of the Union, members and staff.
+- `/help` Help: common questions with answers on accounts, tiers, interest, transfers, cards, credit, cheques, notes, business and game computers.
+- `/contact` Contact: how members reach staff at the Branch, what staff can do, and where staff sign in.
+- `/legal` Legal and privacy: membership, payments, cheques and notes, interest and credit, privacy, and the game-money notice.
+- `/signin` Sign in and `/open` Open an account: the same forms as before, on their own pages.
+
+To change the public pages, edit the shell in `tools/site_shell.mjs` (header, footer, sidebars, sign in form), the copy in `tools/site_gen.mjs` and `tools/site_pages2.mjs`, then run `node tools/site_gen.mjs` from the repository root. It writes the HTML files into `core/web/`. The shared script `core/web/public.js` fills the live rates, tier tables and counts; `core/web/index.js` handles the sign in and open account forms. The in-app pages below keep their own top bar.
+
+### Online banking and staff
+
 - `/app` Member accounts: summary line with tier and handle, then the account cards full width, then activity and notifications on the left and move money and security on the right.
 - `/cards` Cards and credit: a subnav (Your cards, Credit account, Statements, Pay credit card). Your cards list with debit card form and extra credit card form; credit account, credit statements and how credit works; pay credit card and open a credit account. Show or hide the full card number, CVV and expiry, freeze, cancel, change PIN.
 - `/services` Payments and services: a subnav (Cheques, Standing payments, Emerald Notes, Statements, Pair a pocket POS, Notifications). Cheques you write, cancel or deposit, standing payments, redeem an Emerald Note, monthly statements with view and CSV download, pair a pocket POS, notifications.

@@ -1,5 +1,21 @@
 # Changelog
 
+## 11.5.1
+
+Fix
+- The ATM, Pocket POS and public dashboard stopped at start with `lib/ui.lua:5: bad argument #1 (number expected, got nil)` on color terminals. They asked for `colors.gold`, which is not a ComputerCraft color. They now use `colors.yellow` for the "Emerald Union of Credit" line.
+- `ui.paint` and the header bar in `lib/ui.lua` now fall back to white on black when a color is missing, so a missing color cannot stop a computer again.
+- On a computer that already runs the old files: run `/.euc/install.lua update` to download the fixed `lib/ui.lua` and role files.
+
+## 11.5.0
+
+Public website
+- New multi-page public site on the Core, with its own header (utility bar, masthead menu, sign in and open account buttons), sidebar boxes and a four-column footer. Pages: `/personal`, `/business-banking`, `/rates`, `/membership`, `/emerald-card`, `/borrowing`, `/security`, `/about`, `/help`, `/contact`, `/legal`, `/signin` and `/open`. Home (`/`) is rewritten to point to them, with the sign in form in the hero.
+- `/v1/public/stats` now also returns `rates`: savings and checking base APR, transfer fee and Emerald Note values. The home, rates, membership, personal, card and borrowing pages fill their rate boards, tier tables and counts from it, so they show the live schedule.
+- Fees page lists only what the system charges today: the transfer fee and the tier schedule. Interest, minimum payment, due date, cheque life and note values on the public pages match the Core code.
+- New `core/web/public.js` fills live data; `core/web/index.js` now binds the sign in form and the open account form on any page. New CSS for the public layout.
+- Public pages are generated from `tools/site_shell.mjs`, `tools/site_gen.mjs` and `tools/site_pages2.mjs` with `node tools/site_gen.mjs`. `docs/UI.md` describes every public page.
+
 ## 11.4.0
 
 Hosting

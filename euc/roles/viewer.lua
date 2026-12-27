@@ -4,7 +4,7 @@ local M = {}
 
 local function draw(cfg)
   ui.title("Public dashboard")
-  ui.paint(colors.gold, "Emerald Union of Credit")
+  ui.paint(colors.yellow, "Emerald Union of Credit")
   print("")
   local data, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
   if not data then

@@ -1,6 +1,9 @@
 local M = {}
 
 function M.paint(color, text)
+  if color == nil then
+    color = colors.white
+  end
   if term.isColor() then
     term.setTextColor(color)
   end
@@ -18,6 +21,8 @@ function M.clear()
 end
 
 local function bar(text, bg, fg)
+  bg = bg or colors.black
+  fg = fg or colors.white
   local w = term.getSize()
   local line = (" " .. text):sub(1, w)
   term.setBackgroundColor(bg)

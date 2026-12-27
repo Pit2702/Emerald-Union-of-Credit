@@ -7,7 +7,7 @@ import { AppError, fail, formatMoney } from "./util.js";
 import { resolveSession, type MemberRow, type StaffRow } from "./auth.js";
 import { resolveDevice, pairStart, pairApprove, pairClaim, listDevices, revokeDevice, type DeviceRow } from "./devices.js";
 import * as bank from "./bank.js";
-import { listTiers } from "./tiers.js";
+import { listTiers, getSetting } from "./tiers.js";
 import { verifyLedger } from "./ledger.js";
 import * as cards from "./cards.js";
 import * as credit from "./credit.js";
@@ -146,6 +146,22 @@ export function buildApp(options: { db: Db; config: Config }) {
   });
 
   app.get("/", async (_request, reply) => sendWeb(reply, "index.html"));
+  const pages: Record<string, string> = {
+    "/personal": "personal.html",
+    "/business-banking": "business-banking.html",
+    "/rates": "rates.html",
+    "/membership": "membership.html",
+    "/emerald-card": "emerald-card.html",
+    "/borrowing": "borrowing.html",
+    "/security": "security.html",
+    "/about": "about.html",
+    "/help": "help.html",
+    "/contact": "contact.html",
+    "/legal": "legal.html",
+    "/signin": "signin.html",
+    "/open": "open.html",
+  };
+  for (const [route, file] of Object.entries(pages)) app.get(route, async (_request, reply) => sendWeb(reply, file));
   app.get("/app", async (_request, reply) => sendWeb(reply, "app.html"));
   app.get("/staff", async (_request, reply) => sendWeb(reply, "staff.html"));
   app.get("/cards", async (_request, reply) => sendWeb(reply, "cards.html"));
@@ -159,7 +175,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     return {
       ok: true,
       name: "Emerald Union of Credit Core",
-      version: "11.4.0",
+      version: "11.5.1",
       time: new Date().toISOString(),
       ledger: { seq: Number(state.rows[0]?.seq ?? 0), head: state.rows[0]?.head_hash ?? "" },
     };
@@ -377,6 +393,12 @@ export function buildApp(options: { db: Db; config: Config }) {
         notes_outstanding: formatMoney(notesCents),
         credit_outstanding_cents: creditCents,
         credit_outstanding: formatMoney(creditCents),
+        rates: {
+          savings_apr_bps: Number(await getSetting<number>(db, "base_savings_apr_bps", 2400)),
+          checking_apr_bps: Number(await getSetting<number>(db, "base_checking_apr_bps", 360)),
+          transfer_fee_bps: Number(await getSetting<number>(db, "transfer_fee_bps", 0)),
+          note_denominations_cents: await getSetting<number[]>(db, "note_denominations_cents", [100, 500, 1000, 5000, 10000, 50000, 100000]),
+        },
         tiers: await listTiers(db),
       },
     };

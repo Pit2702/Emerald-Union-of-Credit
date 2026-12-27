@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About the Union | Emerald Union of Credit</title>
+<meta name="description" content="The Emerald Union of Credit is a member-owned bank for a Minecraft server, built on CC:Tweaked computers with its books kept on the EUC Core.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<div class="utilbar"><div class="wrap">
+  <span>Member owned. Open 24 hours. Books kept outside the game.</span>
+  <nav><a href="/help">Help</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
+</div></div>
+<header class="masthead"><div class="wrap">
+  <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
+  <nav class="mainnav" aria-label="Main">
+    <a href="/personal">Personal</a>
+    <a href="/business-banking">Business</a>
+    <a href="/rates">Rates & Fees</a>
+    <a href="/membership">Membership</a>
+    <a href="/emerald-card">Emerald Card</a>
+    <a href="/borrowing">Borrowing</a>
+    <a class="active" href="/about">About</a>
+  </nav>
+  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
+</div></header>
+
+<section class="pagehead"><div class="wrap">
+  <p class="crumbs"><a href="/">Home</a> / About</p>
+  <h1>About the Union</h1>
+  <p>The Emerald Union of Credit is a member-owned bank for a Minecraft server. It runs on the EUC Core, outside the game.</p>
+</div></section>
+<section class="wrap layout">
+  <div class="prose">
+    <h2>What the Union is</h2>
+    <p>The Emerald Union of Credit is a credit union: the members own it, and every account is a share in it. It takes deposits, keeps them safe, pays interest, lends to members and serves businesses, all inside one game world.</p>
+
+    <h2>Where the books live</h2>
+    <p>The bank's records live on the EUC Core, a Node.js service with a PostgreSQL database, on its own server. The Core stays up when the Minecraft server is off. Accounts, interest, statements and cards keep working, and members can sign in to the web pages at any hour.</p>
+
+    <h2>How money moves</h2>
+    <ul>
+      <li>Every balance change is a balanced posting with two or more entries that sum to zero.</li>
+      <li>Postings are chained by hash so that changes to old records are caught.</li>
+      <li>The web pages and the in-game computers share the same database. One record serves them all.</li>
+    </ul>
+
+    <h2>The parts of the Union</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Part</th><th>Where it runs</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>EUC Core</td><td>Hosted server</td><td>Accounts, interest, statements, cards, credit, the ledger and this website.</td></tr>
+          <tr><td>Branch computer</td><td>Minecraft, CC:Tweaked</td><td>Links the ATMs, POS units, Mint desks and kiosks to the Core.</td></tr>
+          <tr><td>ATMs</td><td>Minecraft, CC:Tweaked</td><td>Cash deposits and withdrawals with printed Emerald Notes.</td></tr>
+          <tr><td>Pocket POS</td><td>Minecraft, CC:Tweaked</td><td>Card payments in shops.</td></tr>
+          <tr><td>Mint desk</td><td>Minecraft, CC:Tweaked</td><td>Prints and redeems Emerald Notes.</td></tr>
+          <tr><td>Public dashboard</td><td>In game or a monitor</td><td>Shows members, deposits, notes and credit outstanding, and the tier table.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Members</h2>
+    <p>Members open accounts for themselves, hold Emerald Cards and Credit Lines, write cheques, keep printed Emerald Notes, and can register a corporation for business banking. Tiers reward members who keep more with the Union. See <a href="/membership">Membership</a> and <a href="/rates">Rates &amp; Fees</a>.</p>
+
+    <h2>Staff</h2>
+    <p>Staff work in the staff console and at the Branch. They approve bank computers, set tiers, freeze or close accounts, issue and redeem notes and cheques, and check the ledger. See the <a href="/staff">staff console</a>.</p>
+  </div>
+  <aside class="sidebar">
+    <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with an Everyday Checking account and an Emerald Savings account. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
+    <div class="box"><h2 class="box-head">About the Union</h2><div class="box-body"><ul class="linklist"><li><a href="/rates">Rates &amp; Fees</a></li><li><a href="/membership">Membership tiers</a></li><li><a href="/security">Security</a></li><li><a href="/legal">Legal</a></li><li><a href="/contact">Contact</a></li></ul></div></div>
+    <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read the <a href="/help">answers to common questions</a>, or find out <a href="/contact">how to reach the Union</a>.</p></div></div>
+  </aside>
+</section>
+
+<footer class="footer"><div class="wrap">
+  <div class="footcols">
+    <div>
+      <h4>Emerald Union of Credit</h4>
+      <p>A member-owned credit union for the realm. Savings, cards, credit, cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+    </div>
+    <div>
+      <h4>Personal</h4>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Emerald Card</a></li><li><a href="/borrowing">Borrowing</a></li><li><a href="/membership">Membership</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+    </div>
+    <div>
+      <h4>Business and access</h4>
+      <ul><li><a href="/business-banking">Business banking</a></li><li><a href="/open">Open an account</a></li><li><a href="/signin">Sign in</a></li><li><a href="/staff">Staff console</a></li></ul>
+    </div>
+    <div>
+      <h4>About the Union</h4>
+      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/help">Help</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
+    </div>
+  </div>
+  <div class="footbase">
+    <span>Emerald Union of Credit. Member accounts are held by the EUC Core.</span>
+    <nav><a href="/rates">Rates &amp; Fees</a><a href="/help">Help</a><a href="/legal">Legal</a></nav>
+  </div>
+</div></footer>
+
+<script src="/assets/common.js"></script>
+<script src="/assets/public.js"></script>
+</body>
+</html>
