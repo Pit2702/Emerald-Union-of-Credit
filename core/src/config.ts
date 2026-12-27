@@ -15,6 +15,8 @@ export interface Config {
   resendApiKey?: string;
   emailFrom?: string;
   webUrl?: string;
+  adminHandle?: string;
+  adminPassword?: string;
 }
 
 const LOCAL_SECRET = "euc-local-dev-secret-change-before-production-0123456789";
@@ -48,5 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     resendApiKey: env.RESEND_API_KEY?.trim() || undefined,
     emailFrom: env.EMAIL_FROM?.trim() || undefined,
     webUrl: env.WEB_URL?.trim() || undefined,
+    adminHandle: env.EUC_ADMIN_HANDLE?.trim().toLowerCase() || undefined,
+    adminPassword: env.EUC_ADMIN_PASSWORD || undefined,
   };
 }

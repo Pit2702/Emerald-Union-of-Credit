@@ -2,7 +2,7 @@
 
 A bank for a Minecraft server, built on CC:Tweaked computers. Members open accounts, hold debit and credit cards, write cheques, hold printed Emerald Notes, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 11.3.0.
+Version 11.4.0.
 
 ## Two parts
 
@@ -40,6 +40,8 @@ sh scripts/backup.sh
 ```
 
 Put a reverse proxy with HTTPS in front of port 3000. Download the web pages over HTTPS only. Step-by-step database setup, backup, restore and troubleshooting are in [docs/DATABASE.md](docs/DATABASE.md).
+
+To host on Railway (free plan, no server of your own), push this repository to GitHub, deploy it on Railway, add the PostgreSQL database and set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `EUC_SECRET`, `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD`. Railway builds the root `Dockerfile` with the root `railway.json` and makes the first manager from the two admin settings. The full steps and the free plan limits are in [docs/DATABASE.md](docs/DATABASE.md), Option C. A PHP-only free host such as InfinityFree cannot run the Core or PostgreSQL.
 
 ## Install a game computer
 

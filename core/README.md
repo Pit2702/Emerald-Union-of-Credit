@@ -2,7 +2,7 @@
 
 The Emerald Union of Credit bank service. It runs outside Minecraft, 24/7. It holds members, accounts, the ledger, cards, credit, corporations, notes, cheques and statements in one database. The Core is the only program that talks to that database. The web pages and the in-game computers both use its HTTP API, so they always share the same data.
 
-Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.3.0.
+Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.4.0.
 
 ## Run
 
@@ -18,7 +18,7 @@ The Core reads `.env` from the folder you start it in (normally `core/`). Real e
 
 The full guide (Docker Compose, your own PostgreSQL server, backup, restore, checks, troubleshooting) is in [../docs/DATABASE.md](../docs/DATABASE.md).
 
-Optional settings: `NODE_ENV`, `PORT`, `HOST`, `WEB_URL`, `RESEND_API_KEY` and `EMAIL_FROM` (email copies of notifications), `SESSION_TTL_SEC`, `PAIR_TTL_SEC`, `STATEMENT_DAY`, `COOKIE_SECURE`.
+Optional settings: `NODE_ENV`, `PORT`, `HOST`, `WEB_URL`, `RESEND_API_KEY` and `EMAIL_FROM` (email copies of notifications), `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD` (first manager on a hosted database with no staff), `SESSION_TTL_SEC`, `PAIR_TTL_SEC`, `STATEMENT_DAY`, `COOKIE_SECURE`.
 
 To run without PostgreSQL on one computer:
 
@@ -48,6 +48,8 @@ docker compose exec app node dist/scripts/create-staff.js manager <password> man
 ```
 
 The Compose file builds `DATABASE_URL` for the app container from `POSTGRES_PASSWORD` and connects to the `db` service. The log must show `Database: PostgreSQL at db:5432/euc`.
+
+Railway builds the root `Dockerfile` using the root `railway.json`. In the service variables set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `EUC_SECRET`, `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD`. On the first start with no staff in the database the Core makes a manager from the two admin settings and prints the handle and TOTP secret in the deploy log. Remove `EUC_ADMIN_PASSWORD` after that. Steps and free plan limits: [../docs/DATABASE.md](../docs/DATABASE.md), Option C.
 
 - `db` is PostgreSQL 17 with a named volume `euc-db`.
 - `app` listens on `127.0.0.1:3000`; put a reverse proxy with HTTPS in front of it.

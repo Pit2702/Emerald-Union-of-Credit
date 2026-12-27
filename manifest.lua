@@ -1,8 +1,8 @@
 return {
-  version = "11.3.0",
+  version = "11.4.0",
   files = {
     { path = "euc/boot.lua", dest = "/.euc/boot.lua", size = 731, sha = "7f7348a3c06469e3bc0ad273feea91285c9f71dc98cbab1b6df1cce8834908ad", roles = { "atm", "mint", "pos", "viewer" } },
-    { path = "euc/lib/defaults.lua", dest = "/.euc/lib/defaults.lua", size = 82, sha = "0b0f8095b395d8742b928c106220ef0da7ad06a6192b05b4a57de8e77a46215b", roles = { "atm", "mint", "pos", "viewer" } },
+    { path = "euc/lib/defaults.lua", dest = "/.euc/lib/defaults.lua", size = 82, sha = "738dfce1223148dff061d8d1b1838d0e71f281bf6c6f5fb82b090261a5a1d216", roles = { "atm", "mint", "pos", "viewer" } },
     { path = "euc/lib/http.lua", dest = "/.euc/lib/http.lua", size = 1294, sha = "d2e4a4919ee3e7d5614671b60afb57adec9412dfd36ea8615fe044e57490f2fb", roles = { "atm", "mint", "pos", "viewer" } },
     { path = "euc/lib/store.lua", dest = "/.euc/lib/store.lua", size = 642, sha = "21e920035da2bb2db8c0c9bde5ce67789426763c9bb1a815c3a4a3fba06874ef", roles = { "atm", "mint", "pos", "viewer" } },
     { path = "euc/lib/ui.lua", dest = "/.euc/lib/ui.lua", size = 3493, sha = "d05229c26845accf0fb13a7f8589b8943c1f0704d22cfd816c6feeda1d093c4e", roles = { "atm", "mint", "pos", "viewer" } },

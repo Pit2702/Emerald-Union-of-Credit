@@ -1,5 +1,13 @@
 # Changelog
 
+## 11.4.0
+
+Hosting
+- Railway deploy: root `Dockerfile`, root `.dockerignore` and root `railway.json` (Dockerfile build, `/health` health check, restart on failure, no sleep setting). The Core and PostgreSQL can run on the Railway free plan.
+- New `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD` settings. On a PostgreSQL database with no staff, the Core makes the first manager on start and prints the handle and the two-step (TOTP) secret in the log. This covers hosts without a shell, such as Railway.
+- `docs/DATABASE.md` has a new Option C with Railway steps, free plan limits, the first manager, backups and troubleshooting. README, Core README and `.env.example` updated.
+- Note for the shared host: InfinityFree free hosting has PHP and MySQL only. It cannot run the Node.js Core or PostgreSQL, and its free MySQL cannot be used from outside.
+
 ## 11.3.0
 
 Look and feel

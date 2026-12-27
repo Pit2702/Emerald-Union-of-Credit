@@ -159,7 +159,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     return {
       ok: true,
       name: "Emerald Union of Credit Core",
-      version: "11.3.0",
+      version: "11.4.0",
       time: new Date().toISOString(),
       ledger: { seq: Number(state.rows[0]?.seq ?? 0), head: state.rows[0]?.head_hash ?? "" },
     };

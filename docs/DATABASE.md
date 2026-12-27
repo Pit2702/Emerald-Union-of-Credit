@@ -18,6 +18,7 @@ The Core reads `core/.env` on start (copy it from `core/.env.example`). The file
 | `COOKIE_SECURE` | no | `true` sends the session cookie over HTTPS only. Default: `true` when `NODE_ENV=production`. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | no | Email copies of member notices through Resend. |
 | `SESSION_TTL_SEC`, `PAIR_TTL_SEC`, `STATEMENT_DAY` | no | Session life, pairing code life, and the statement day of the month. |
+| `EUC_ADMIN_HANDLE`, `EUC_ADMIN_PASSWORD` | no | Makes the first manager account on start when the database has no staff yet. The log shows the handle and the two-step (TOTP) secret. See Option C. |
 
 Make `EUC_SECRET` with a random tool, for example `openssl rand -hex 32` or `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Keep a safe copy. Do not change it after go-live: card data, PINs and note codes can no longer be read without it.
 
@@ -124,6 +125,56 @@ Notes:
 - The Core opens a small connection pool (10 connections by default). A shared or managed server needs enough free connections.
 - Keep PostgreSQL on localhost or a private network. Do not open port 5432 to the internet.
 
+## Option C: Railway (free plan)
+
+Railway runs the Core from this repository with Docker and gives you a PostgreSQL database in the same project. It needs no server of your own. The free plan gives $5 of use each month and needs no card.
+
+Free plan limits to know before you start:
+- Container services sleep after 5 to 10 minutes without outbound traffic and wake on the next request. The Core checks the database every 60 seconds for its daily jobs, so it stays awake while credit lasts, and the jobs run on time. If the monthly credit runs out, the service pauses until the next month.
+- A free container service cannot use a custom domain. Your address will be `https://<name>.up.railway.app`. A free host such as InfinityFree cannot run the Core either: its free plan has PHP and MySQL only, no Node.js, no PostgreSQL, and no outside database access. Keep the InfinityFree domain for a redirect page if you like, and give players the Railway address.
+- The free plan allows one project with up to 3 services. The Core and PostgreSQL use 2.
+
+Steps:
+
+1. Put this code on GitHub `main` (merge the pull request first if the work is on a branch).
+2. Sign in at [railway.com](https://railway.com) with GitHub, then click **New Project** and **Deploy from GitHub repo**. Pick `Emerald-Union-of-Credit`. If Railway asks for a branch, pick the one with version 11.4.0 or later.
+3. In the project, click **+ New**, then **Database**, then **Add PostgreSQL**. Wait until the database is ready.
+4. Click the Core service (the one from your repo). Open **Settings** and check that the build uses the root `Dockerfile` and the root `railway.json` (Railway reads `railway.json` itself: Dockerfile at the repository root, health check `/health`, restart on failure). Do not set a root directory.
+5. Open **Variables** on the Core service and add:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (type it as shown; Railway fills in the database address) |
+   | `EUC_SECRET` | 32 or more random characters. Make it now and keep a copy: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+   | `EUC_ADMIN_HANDLE` | the handle for your first manager, for example `manager` |
+   | `EUC_ADMIN_PASSWORD` | 10 or more characters |
+
+   Do not set `PORT`: Railway gives it to the Core. `NODE_ENV=production` is already in the Dockerfile, so the session cookie is sent over HTTPS only. Leave `DATABASE_URL` as the private `${{Postgres.DATABASE_URL}}` reference, not a public address.
+
+6. Open **Settings**, then **Networking**, and click **Generate Domain**. Note the `https://<name>.up.railway.app` address.
+7. Open **Deployments** and open the latest deploy **Logs**. Look for these lines:
+
+   ```
+   EUC Core listening on 0.0.0.0:<port>
+   Database: PostgreSQL at <host>:<port>/<database>
+   Staff created from EUC_ADMIN_HANDLE: manager (manager)
+   Staff TOTP secret: <secret>
+   ```
+
+   Save the TOTP secret into your authenticator app at once. The log keeps it, but treat it as a password. After the first start you can remove `EUC_ADMIN_PASSWORD` (and `EUC_ADMIN_HANDLE`) from the variables; the staff account stays in the database.
+8. Open `https://<name>.up.railway.app/health`. It must show `"ok": true` and the version. Then open the site, sign in at `/staff` with the manager handle, the password and the 6-digit code.
+9. In the EUC installer on each game computer, use `https://<name>.up.railway.app` as the Core address. No other setting is needed.
+
+Backups on Railway: open the PostgreSQL service, then **Variables**, and copy `DATABASE_PUBLIC_URL` (turn on a TCP proxy under **Settings**, **Networking** if the value is missing). On a computer with `pg_dump` run:
+
+```
+pg_dump "PASTE_DATABASE_PUBLIC_URL_HERE" | gzip > euc-$(date -u +%Y%m%d-%H%M%S).sql.gz
+```
+
+Keep `EUC_SECRET` safe too. Do not edit the database tables by hand.
+
+If the Core deploy log says `No staff account yet`, the two `EUC_ADMIN_*` variables were not set on the first start. Add them; Railway restarts the service and makes the manager.
+
 ## Check that the connection works
 
 - `curl https://bank.example.com/health` returns `{ "ok": true, ... }` with the version.
@@ -193,7 +244,10 @@ The tests delete and rebuild the `public` schema of the test database on each te
 | `database "euc" does not exist` | Create the database: `CREATE DATABASE euc OWNER euc;`. |
 | `self-signed certificate` or TLS error | Add `?sslmode=require` (or the mode your provider asks for) to `DATABASE_URL`. |
 | Docker says `Set POSTGRES_PASSWORD in .env` | Fill `POSTGRES_PASSWORD` in `core/.env`. |
-| Demo accounts do not exist on PostgreSQL | Demo accounts are only made for the local file database. On PostgreSQL, create staff with `staff:create` and open members at `/`. |
+| Demo accounts do not exist on PostgreSQL | Demo accounts are only made for the local file database. On PostgreSQL, create staff with `staff:create` or `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD`, and open members at `/`. |
+| `No staff account yet. Set EUC_ADMIN_HANDLE and EUC_ADMIN_PASSWORD, then restart.` | On a hosted database with no staff, set both variables in the service settings (Railway: Variables) and restart. |
+| `EUC_ADMIN_PASSWORD must be 10 to 200 characters` | Make the password longer, then restart. |
+| Railway build fails at `COPY package.json` | The build context is wrong. Keep the service root directory empty and let the root `Dockerfile` and `railway.json` apply. |
 
 ## Moving from the local file database
 

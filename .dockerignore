@@ -1,0 +1,13 @@
+.git
+.github
+core/node_modules
+core/data
+core/backups
+core/dist
+core/.env
+core/.preview
+core/test
+docs
+euc
+tools
+*.png
