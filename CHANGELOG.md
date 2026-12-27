@@ -1,5 +1,53 @@
 # Changelog
 
+## 11.5.1
+
+Fix
+- The ATM, Pocket POS and public dashboard stopped at start with `lib/ui.lua:5: bad argument #1 (number expected, got nil)` on color terminals. They asked for `colors.gold`, which is not a ComputerCraft color. They now use `colors.yellow` for the "Emerald Union of Credit" line.
+- `ui.paint` and the header bar in `lib/ui.lua` now fall back to white on black when a color is missing, so a missing color cannot stop a computer again.
+- On a computer that already runs the old files: run `/.euc/install.lua update` to download the fixed `lib/ui.lua` and role files.
+
+## 11.5.0
+
+Public website
+- New multi-page public site on the Core, with its own header (utility bar, masthead menu, sign in and open account buttons), sidebar boxes and a four-column footer. Pages: `/personal`, `/business-banking`, `/rates`, `/membership`, `/emerald-card`, `/borrowing`, `/security`, `/about`, `/help`, `/contact`, `/legal`, `/signin` and `/open`. Home (`/`) is rewritten to point to them, with the sign in form in the hero.
+- `/v1/public/stats` now also returns `rates`: savings and checking base APR, transfer fee and Emerald Note values. The home, rates, membership, personal, card and borrowing pages fill their rate boards, tier tables and counts from it, so they show the live schedule.
+- Fees page lists only what the system charges today: the transfer fee and the tier schedule. Interest, minimum payment, due date, cheque life and note values on the public pages match the Core code.
+- New `core/web/public.js` fills live data; `core/web/index.js` now binds the sign in form and the open account form on any page. New CSS for the public layout.
+- Public pages are generated from `tools/site_shell.mjs`, `tools/site_gen.mjs` and `tools/site_pages2.mjs` with `node tools/site_gen.mjs`. `docs/UI.md` describes every public page.
+
+## 11.4.0
+
+Hosting
+- Railway deploy: root `Dockerfile`, root `.dockerignore` and root `railway.json` (Dockerfile build, `/health` health check, restart on failure, no sleep setting). The Core and PostgreSQL can run on the Railway free plan.
+- New `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD` settings. On a PostgreSQL database with no staff, the Core makes the first manager on start and prints the handle and the two-step (TOTP) secret in the log. This covers hosts without a shell, such as Railway.
+- `docs/DATABASE.md` has a new Option C with Railway steps, free plan limits, the first manager, backups and troubleshooting. README, Core README and `.env.example` updated.
+- Note for the shared host: InfinityFree free hosting has PHP and MySQL only. It cannot run the Node.js Core or PostgreSQL, and its free MySQL cannot be used from outside.
+
+## 11.3.0
+
+Look and feel
+- Web pages restyled sharper with the early-2010s online banking look kept: solid bars, thin 1px lines, a sticky top bar, serif headings, a crisp grid background and clean text on high-density screens.
+- The logo and the favicon picture are removed. The header now shows the name and the small tag only.
+- Light motion on the web pages: cards rise in on load, cards and buttons react on hover, messages fade in, the hero has a slow gold sheen. Reduced-motion browser settings turn the motion off.
+- Pages are grouped better. The public page has a clear sign in and open membership block, a services overview and the rate table. The member pages got a subnav and a tidier order: accounts first on `/app`, cards and credit separated on `/cards`, cheques, notes, statements and pairing grouped on `/services`.
+
+Core fixes
+- Tier daily transfer limit is now enforced for transfers from a member's own accounts (`transfer_limit`).
+- A closed member can no longer keep using an open session.
+- A standing payment that fails no longer uses up one of its remaining payments; it is tried again at its next run.
+- Opening a credit account with a card now checks the PIN before the credit account is made.
+- Duplicate values that reach the database now return a 409 `conflict` reply instead of a server error. A bad session cookie no longer causes a server error. The rate-limit table clears old entries.
+- Note checks use a constant-time compare. Dead code removed.
+
+In game
+- Fixed Pocket POS pairing: the installer sent `kind = "pos"`, which the Core does not accept. It now sends `kind = "pocket"` and stores the device key for POS, so Pocket POS can finish pairing.
+- The installer says when the computer already has the manifest version and prints the update command `/.euc/install.lua update`.
+- The public dashboard shows each tier on two lines, so long tier numbers fit narrow screens.
+
+Docs
+- README, Core README, UI notes, protocol, architecture notes and this changelog updated for the new web layout, pairing kinds, device update steps and the transfer limit.
+
 ## 11.2.0
 
 Database

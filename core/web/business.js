@@ -42,8 +42,8 @@
         el("div", { class: "amount", text: corp.treasury_balance }),
         el("div", { class: "meta", text: corp.registration + " / Your role: " + corp.role + " / Treasury " + corp.treasury_account_id }),
         el("div", { class: "meta" }, el("button", {
-          class: "btn small " + (active ? "ghost" : "gold"), type: "button", text: active ? "Open" : "Open books",
-          onclick: () => openCorp(corp.id),
+          class: "btn small " + (active ? "ghost" : "gold"), type: "button", text: active ? "Showing" : "Open books",
+          onclick: () => openCorp(corp.id, true),
         })));
       box.append(row);
     }
@@ -292,7 +292,7 @@
           },
         })));
 
-      const payrollBox = el("textarea", { rows: "4", placeholder: "One person per line: handle amount memo\nbob 30.00 June shift\ncarol 25.00", style: "width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-family: ui-monospace, Menlo, monospace;" });
+      const payrollBox = el("textarea", { rows: "4", placeholder: "One person per line: handle amount memo\nbob 30.00 June shift\ncarol 25.00" });
       detail.append(el("div", { class: "stack" },
         el("label", { text: "Run payroll from treasury" }),
         payrollBox,
@@ -324,7 +324,7 @@
     detail.append(el("p", { class: "msg", id: "corp-action-msg", role: "status" }));
   }
 
-  async function openCorp(id) {
+  async function openCorp(id, reveal) {
     try {
       const [corpRes, invoiceRes] = await Promise.all([api("/v1/corporations/" + encodeURIComponent(id)), api("/v1/corporations/" + encodeURIComponent(id) + "/invoices")]);
       currentCorp = corpRes.corporation;
@@ -335,6 +335,7 @@
     }
     renderCorp();
     renderCorpList();
+    if (reveal) document.getElementById("corp-card").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function loadAll() {

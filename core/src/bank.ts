@@ -266,6 +266,26 @@ export async function transfer(db: Db, input: TransferInput) {
     }
     if (from.status !== "open") fail("account_frozen", "This account cannot send money right now", 403);
 
+    if (from.member_id === input.memberId && Number(from.balance_cents) < amount) fail("insufficient_funds", "Insufficient funds");
+    if (from.member_id === input.memberId) {
+      const replayKey = clientKey ? `transfer:${input.memberId}:${clientKey}` : null;
+      const previous = replayKey ? await q.query("SELECT 1 FROM ledger_tx WHERE idempotency_key = $1", [replayKey]) : null;
+      if (!previous?.rows[0]) {
+        const tierRow = await q.query<{ tier: string }>("SELECT COALESCE(tier_override, tier_id) AS tier FROM members WHERE id = $1", [input.memberId]);
+        const tier = tierRow.rows[0] ? await getTier(q, tierRow.rows[0].tier) : null;
+        if (tier) {
+          const now = input.now ?? new Date();
+          const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+          const used = await q.query<{ total: string }>(
+            "SELECT COALESCE(SUM(-e.amount_cents), 0) AS total FROM ledger_entries e JOIN ledger_tx t ON t.seq = e.tx_seq JOIN accounts a ON a.id = e.account_id WHERE t.kind = 'transfer' AND t.actor_type = 'member' AND t.actor_id = $1 AND a.member_id = $1 AND e.amount_cents < 0 AND t.created_at >= $2",
+            [input.memberId, startOfDay],
+          );
+          const limit = tier.transfer_limit_day_cents;
+          if (Number(used.rows[0]?.total ?? 0) + amount > limit) fail("transfer_limit", `Your tier can send ${formatMoney(limit)} a day`, 403);
+        }
+      }
+    }
+
     let to: AccountRow | undefined;
     if (input.toAccount) {
       const rows = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [String(input.toAccount)]);

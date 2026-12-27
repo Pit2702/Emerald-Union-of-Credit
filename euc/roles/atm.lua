@@ -20,7 +20,7 @@ end
 local function signIn(cfg)
   while true do
     ui.title("ATM")
-    ui.paint(colors.gold, "Emerald Union of Credit")
+    ui.paint(colors.yellow, "Emerald Union of Credit")
     print("")
     local choice = ui.menu({ "Sign in with card", "Sign in with handle", "Stop" })
     if not choice or choice == 3 then

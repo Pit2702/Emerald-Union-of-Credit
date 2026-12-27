@@ -2,7 +2,7 @@
 
 The Emerald Union of Credit bank service. It runs outside Minecraft, 24/7. It holds members, accounts, the ledger, cards, credit, corporations, notes, cheques and statements in one database. The Core is the only program that talks to that database. The web pages and the in-game computers both use its HTTP API, so they always share the same data.
 
-Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.2.0.
+Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.5.1.
 
 ## Run
 
@@ -18,7 +18,7 @@ The Core reads `.env` from the folder you start it in (normally `core/`). Real e
 
 The full guide (Docker Compose, your own PostgreSQL server, backup, restore, checks, troubleshooting) is in [../docs/DATABASE.md](../docs/DATABASE.md).
 
-Optional settings: `NODE_ENV`, `PORT`, `HOST`, `WEB_URL`, `RESEND_API_KEY` and `EMAIL_FROM` (email copies of notifications), `SESSION_TTL_SEC`, `PAIR_TTL_SEC`, `STATEMENT_DAY`, `COOKIE_SECURE`.
+Optional settings: `NODE_ENV`, `PORT`, `HOST`, `WEB_URL`, `RESEND_API_KEY` and `EMAIL_FROM` (email copies of notifications), `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD` (first manager on a hosted database with no staff), `SESSION_TTL_SEC`, `PAIR_TTL_SEC`, `STATEMENT_DAY`, `COOKIE_SECURE`.
 
 To run without PostgreSQL on one computer:
 
@@ -49,6 +49,8 @@ docker compose exec app node dist/scripts/create-staff.js manager <password> man
 
 The Compose file builds `DATABASE_URL` for the app container from `POSTGRES_PASSWORD` and connects to the `db` service. The log must show `Database: PostgreSQL at db:5432/euc`.
 
+Railway builds the root `Dockerfile` using the root `railway.json`. In the service variables set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `EUC_SECRET`, `EUC_ADMIN_HANDLE` and `EUC_ADMIN_PASSWORD`. On the first start with no staff in the database the Core makes a manager from the two admin settings and prints the handle and TOTP secret in the deploy log. Remove `EUC_ADMIN_PASSWORD` after that. Steps and free plan limits: [../docs/DATABASE.md](../docs/DATABASE.md), Option C.
+
 - `db` is PostgreSQL 17 with a named volume `euc-db`.
 - `app` listens on `127.0.0.1:3000`; put a reverse proxy with HTTPS in front of it.
 - Migrations and seeds run on each app start.
@@ -58,10 +60,10 @@ The Compose file builds `DATABASE_URL` for the app container from `POSTGRES_PASS
 
 The Core serves the pages from `web/`:
 
-- `/` public page: sign in, open a membership, rates and tiers
-- `/app` member site: accounts, activity, transfers, notifications, two-step sign-in
-- `/cards` cards and credit: debit and credit cards, PIN, freeze, cancel, credit account, statements, payments, credit score
-- `/services` cheques, Emerald Notes, monthly statements with CSV, standing payments, notifications, pair a pocket POS
+- `/` public page: sign in, open a membership, what the union offers, rates and tiers
+- `/app` member site: accounts first, then activity, notifications, transfers and two-step sign-in
+- `/cards` cards and credit: tabs for your cards, credit account, statements and paying the card; debit and credit cards, PIN, freeze, cancel, credit account, statements, payments, credit score
+- `/services` cheques, standing payments, Emerald Notes, monthly statements with CSV, pair a pocket POS, notifications
 - `/business` corporations, treasury, officers, company cards, invoices, payroll
 - `/mint` staff mint and cheque desk: print Emerald Notes and cheques, registries
 - `/staff` staff console: find members, freeze accounts, issue or recall funds, tiers, approve a bank computer, devices, audit
@@ -102,7 +104,7 @@ Sign in with `POST /v1/auth/login` (members) or `POST /v1/staff/login` (staff). 
 | POST | `/v1/auth/logout` | signed in | Sign out |
 | GET | `/v1/me` | member | Profile, tier and accounts |
 | GET | `/v1/accounts/:id/history` | member or corporation officer | Entries with running balance |
-| POST | `/v1/transfers` | member | Pay an account id or a member handle |
+| POST | `/v1/transfers` | member | Pay an account id or a member handle; counts toward the tier daily transfer limit |
 | POST | `/v1/me/totp/enroll`, `/v1/me/totp/activate` | member | Turn on two-step sign-in |
 | GET/POST | `/v1/cards` | member | List cards / make a debit card |
 | GET | `/v1/cards/:id` | member or corporation officer | Card with full number, CVV and expiry |

@@ -63,7 +63,9 @@ export async function resolveSession(q: Queryable, token: string, now = new Date
   }
   if (session.subject_type === "member") {
     const member = await q.query<MemberRow>("SELECT * FROM members WHERE id = $1", [session.subject_id]);
-    return member.rows[0] ? { type: "member", member: member.rows[0] } : null;
+    if (!member.rows[0] || member.rows[0].status === "closed") return null;
+    await q.query("UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1", [hash, now]);
+    return { type: "member", member: member.rows[0] };
   }
   const staff = await q.query<StaffRow>("SELECT * FROM staff WHERE id = $1 AND status = 'active'", [session.subject_id]);
   if (!staff.rows[0]) return null;

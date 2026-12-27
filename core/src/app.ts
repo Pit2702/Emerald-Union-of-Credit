@@ -7,7 +7,7 @@ import { AppError, fail, formatMoney } from "./util.js";
 import { resolveSession, type MemberRow, type StaffRow } from "./auth.js";
 import { resolveDevice, pairStart, pairApprove, pairClaim, listDevices, revokeDevice, type DeviceRow } from "./devices.js";
 import * as bank from "./bank.js";
-import { listTiers } from "./tiers.js";
+import { listTiers, getSetting } from "./tiers.js";
 import { verifyLedger } from "./ledger.js";
 import * as cards from "./cards.js";
 import * as credit from "./credit.js";
@@ -28,7 +28,13 @@ function readCookie(header: string | undefined, name: string): string | null {
   for (const part of header.split(";")) {
     const idx = part.indexOf("=");
     if (idx < 0) continue;
-    if (part.slice(0, idx).trim() === name) return decodeURIComponent(part.slice(idx + 1).trim());
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }
@@ -88,6 +94,9 @@ export function buildApp(options: { db: Db; config: Config }) {
 
   const limit = (key: string, max: number, windowMs: number) => {
     const now = Date.now();
+    if (buckets.size > 5000) {
+      for (const [k, v] of buckets) if (v.reset <= now) buckets.delete(k);
+    }
     const bucket = buckets.get(key);
     if (!bucket || bucket.reset <= now) {
       buckets.set(key, { count: 1, reset: now + windowMs });
@@ -128,11 +137,31 @@ export function buildApp(options: { db: Db; config: Config }) {
       void reply.code(statusCode).send({ ok: false, code: "invalid", error: "Bad request" });
       return;
     }
+    if ((err as { code?: string }).code === "23505") {
+      void reply.code(409).send({ ok: false, code: "conflict", error: "That value is already in use" });
+      return;
+    }
     console.error(err);
     void reply.code(500).send({ ok: false, code: "server_error", error: "Server error" });
   });
 
   app.get("/", async (_request, reply) => sendWeb(reply, "index.html"));
+  const pages: Record<string, string> = {
+    "/personal": "personal.html",
+    "/business-banking": "business-banking.html",
+    "/rates": "rates.html",
+    "/membership": "membership.html",
+    "/emerald-card": "emerald-card.html",
+    "/borrowing": "borrowing.html",
+    "/security": "security.html",
+    "/about": "about.html",
+    "/help": "help.html",
+    "/contact": "contact.html",
+    "/legal": "legal.html",
+    "/signin": "signin.html",
+    "/open": "open.html",
+  };
+  for (const [route, file] of Object.entries(pages)) app.get(route, async (_request, reply) => sendWeb(reply, file));
   app.get("/app", async (_request, reply) => sendWeb(reply, "app.html"));
   app.get("/staff", async (_request, reply) => sendWeb(reply, "staff.html"));
   app.get("/cards", async (_request, reply) => sendWeb(reply, "cards.html"));
@@ -146,7 +175,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     return {
       ok: true,
       name: "Emerald Union of Credit Core",
-      version: "11.2.0",
+      version: "11.5.1",
       time: new Date().toISOString(),
       ledger: { seq: Number(state.rows[0]?.seq ?? 0), head: state.rows[0]?.head_hash ?? "" },
     };
@@ -364,6 +393,12 @@ export function buildApp(options: { db: Db; config: Config }) {
         notes_outstanding: formatMoney(notesCents),
         credit_outstanding_cents: creditCents,
         credit_outstanding: formatMoney(creditCents),
+        rates: {
+          savings_apr_bps: Number(await getSetting<number>(db, "base_savings_apr_bps", 2400)),
+          checking_apr_bps: Number(await getSetting<number>(db, "base_checking_apr_bps", 360)),
+          transfer_fee_bps: Number(await getSetting<number>(db, "transfer_fee_bps", 0)),
+          note_denominations_cents: await getSetting<number[]>(db, "note_denominations_cents", [100, 500, 1000, 5000, 10000, 50000, 100000]),
+        },
         tiers: await listTiers(db),
       },
     };

@@ -3,7 +3,7 @@ import { openDatabase } from "./database.js";
 import { migrate } from "./migrate.js";
 import { buildApp } from "./app.js";
 import { startScheduler } from "./jobs.js";
-import { seedLocal } from "./seed.js";
+import { seedLocal, bootstrapStaff } from "./seed.js";
 
 async function main() {
   loadEnvFile();
@@ -11,6 +11,7 @@ async function main() {
   const { db, kind, location } = await openDatabase(config.databaseUrl, config.dataDir);
   await migrate(db);
   if (kind === "pglite") await seedLocal(db);
+  else await bootstrapStaff(db, config);
   const app = buildApp({ db, config });
   const stopScheduler = startScheduler(db, { config, log: (message) => console.log(message) });
   const close = async () => {

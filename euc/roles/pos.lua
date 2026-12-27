@@ -10,7 +10,7 @@ function M.run(cfg)
   end
   while true do
     ui.title("Pocket POS")
-    ui.paint(colors.gold, "Emerald Union of Credit")
+    ui.paint(colors.yellow, "Emerald Union of Credit")
     print("Card payments go to your checking account.")
     print("")
     local amount = ui.dollars(ui.ask("Amount ($)"))

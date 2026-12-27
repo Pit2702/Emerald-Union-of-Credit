@@ -1,9 +1,5 @@
 (function () {
-  const { api, el, clear, formatMoney, setMsg } = EUC;
-
-  function percent(bps) {
-    return (bps / 100).toFixed(2) + "%";
-  }
+  const { api, setMsg } = EUC;
 
   async function alreadySignedIn() {
     try {
@@ -14,34 +10,9 @@
     }
   }
 
-  async function loadTiers() {
-    const tbody = document.querySelector("#tiers-table tbody");
-    const note = document.getElementById("rates-note");
-    if (!tbody) return;
-    try {
-      const res = await api("/v1/tiers");
-      clear(tbody);
-      for (const tier of res.tiers) {
-        const row = el("tr", {},
-          el("td", { text: tier.name }),
-          el("td", { class: "num", text: formatMoney(tier.monthly_fee_cents) }),
-          el("td", { class: "num", text: "+" + percent(tier.savings_bonus_bps) }),
-          el("td", { class: "num", text: formatMoney(tier.transfer_limit_day_cents) }),
-          el("td", { class: "num", text: formatMoney(tier.debit_daily_limit_cents) }),
-          el("td", { class: "num", text: formatMoney(tier.credit_limit_cents) }),
-          el("td", { class: "num", text: percent(tier.credit_apr_bps) }),
-          el("td", { class: "num", text: tier.auto ? formatMoney(tier.min_deposit_cents) : "Staff only" }),
-        );
-        tbody.append(row);
-      }
-      note.textContent = "Auto from deposits: the tier starts when total checking and savings reach that amount. Interest and limits are shown in full on the day you become a member.";
-    } catch (e) {
-      note.textContent = e.message;
-    }
-  }
-
   function bindLogin() {
     const form = document.getElementById("login-form");
+    if (!form) return;
     const msg = document.getElementById("login-msg");
     const totpField = document.getElementById("login-totp-field");
     const totpInput = document.getElementById("login-totp");
@@ -52,14 +23,14 @@
         handle: document.getElementById("login-handle").value.trim(),
         password: document.getElementById("login-password").value,
       };
-      if (!totpField.classList.contains("hidden") && totpInput.value.trim()) body.totp = totpInput.value.trim();
+      if (totpField && !totpField.classList.contains("hidden") && totpInput.value.trim()) body.totp = totpInput.value.trim();
       const button = form.querySelector("button[type=submit]");
       button.disabled = true;
       try {
         await api("/v1/auth/login", { method: "POST", body });
         window.location.href = "/app";
       } catch (e) {
-        if (e.code === "totp_required") {
+        if (e.code === "totp_required" && totpField && totpInput) {
           totpField.classList.remove("hidden");
           totpInput.required = true;
           if (!totpInput.value) totpInput.focus();
@@ -75,6 +46,7 @@
 
   function bindRegister() {
     const form = document.getElementById("register-form");
+    if (!form) return;
     const msg = document.getElementById("register-msg");
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -99,7 +71,6 @@
   }
 
   alreadySignedIn();
-  loadTiers();
   bindLogin();
   bindRegister();
 })();

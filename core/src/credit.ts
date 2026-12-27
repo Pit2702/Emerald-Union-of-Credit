@@ -100,6 +100,7 @@ export async function openCreditAccount(db: Db, input: { memberId: string; state
 }
 
 export async function openCreditWithCard(db: Db, config: Config, input: { memberId: string; pin?: unknown; label?: unknown; statementDay?: number }) {
+  if (!/^\d{4}$/.test(String(input.pin ?? ""))) fail("invalid", "PIN must be 4 digits");
   const credit = await openCreditAccount(db, { memberId: input.memberId, statementDay: input.statementDay });
   const card = await issueCreditCard(db, config, { memberId: input.memberId, creditAccountId: credit.id, pin: input.pin, label: input.label });
   return { credit, card };
