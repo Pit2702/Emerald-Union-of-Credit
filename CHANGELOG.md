@@ -1,5 +1,17 @@
 # Changelog
 
+## 12.1.0
+
+Features
+- Business banking now lives inside the online banking dashboard at `/app#business`. `/business` redirects there, and the separate business page is gone. The section has a company list, Start a corporation, Invoices to pay, and a workspace with tabs: Overview, Money, Invoices, Payroll, Cards and Officers.
+- Business charts: treasury money in and out by month, where the treasury money went, recent treasury activity with receipt PDFs, monthly statements with PDF and CSV links, and a CSV export of all activity.
+- Business extras: invoice PDF downloads, overdue invoice status, and payroll run history with the transaction reference.
+- Member charts: new Account insights card on Accounts with a balance trend line, money in and out bars and a spending donut. Account picker, CSV activity download, and a credit limit meter on each credit account. Statements also offer the CSV download.
+- Branded colour PDFs: statements, receipts and the new invoice PDF (`GET /v1/invoices/:id/pdf`) now use the EUC green and gold header, logo mark, coloured summary tiles, striped tables and a footer.
+- New API: `GET /v1/accounts/:id/insights`, `GET /v1/accounts/:id/history.csv`, `GET /v1/corporations/:id/overview`, `GET /v1/invoices/:id/pdf`. Corporation officers can now read the history and insights of the treasury account.
+- Website motion: cards, tiles and boxes fade and rise in while scrolling; buttons have a gloss shine on hover; cards, tiles, boxes and accounts lift on hover; the header drifts slowly; page heads have a sheen; live stats count up; tabs and sections animate. All motion stops when the user asks for reduced motion.
+- Readability: larger base font, more line height, larger table and form text, darker muted text, larger inputs and buttons, and a wider content area.
+
 ## 12.0.0
 
 Account types, cards on disks, credit requests, Credit Plus, cash advances, PDFs, new dashboard and HelpDesk

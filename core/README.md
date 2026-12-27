@@ -61,10 +61,9 @@ Railway builds the root `Dockerfile` using the root `railway.json`. In the servi
 The Core serves the pages from `web/`:
 
 - `/` public page: sign in, open a membership, what the union offers, rates and tiers
-- `/app` member site: accounts first, then activity, notifications, transfers and two-step sign-in
-- `/cards` cards and credit: tabs for your cards, credit account, statements and paying the card; debit and credit cards, PIN, freeze, cancel, credit account, statements, payments, credit score
-- `/services` cheques, standing payments, Emerald Notes, monthly statements with CSV, pair a pocket POS, notifications
-- `/business` corporations, treasury, officers, company cards, invoices, payroll
+- `/app` member dashboard with a side menu: Accounts (cards, Account insights charts, account types, notifications), Transfers, Cards, Credit, Business, Cheques, Statements, HelpDesk and Settings
+- `/app#business` business banking: corporations, treasury with charts and statements, officers, company cards, invoices with PDF, payroll history and runs, invoices to pay (also `/business`, which redirects here)
+- `/cards` and `/services` redirect to `/app`
 - `/mint` staff mint and cheque desk: print Emerald Notes and cheques, registries
 - `/staff` staff console: find members, freeze accounts, issue or recall funds, tiers, approve a bank computer, devices, audit
 
@@ -116,11 +115,12 @@ Sign in with `POST /v1/auth/login` (members) or `POST /v1/staff/login` (staff). 
 | GET/POST | `/v1/cheques` | member | List / write cheques |
 | POST | `/v1/cheques/:id/deposit`, `/cancel` | member | Deposit as payee / cancel as writer |
 | POST | `/v1/notes/redeem` | member | Redeem an Emerald Note into an account |
-| GET | `/v1/accounts/:id/statements`, `/v1/statements/:id`, `/v1/statements/:id.csv` | member or corporation officer | Monthly statements |
+| GET | `/v1/accounts/:id/statements`, `/v1/statements/:id`, `/v1/statements/:id.csv`, `/v1/statements/:id.pdf`, `/v1/entries/:id/receipt.pdf` | member or corporation officer | Monthly statements and receipts as branded PDF or CSV |
+| GET | `/v1/accounts/:id/history`, `/v1/accounts/:id/history.csv`, `/v1/accounts/:id/insights` | member or corporation officer | Activity, CSV export and chart data |
 | GET/POST | `/v1/notifications`, `/v1/notifications/read-all`, `/v1/notifications/:id/read` | member | Notifications |
 | GET/POST | `/v1/recurring`, `/v1/recurring/:id/cancel` | member | Standing payments |
-| GET/POST | `/v1/corporations`, `/v1/corporations/:id`, officers, transfers, cards, invoices, payroll | member (officer) | Corporations |
-| GET/POST | `/v1/invoices`, `/v1/invoices/:id/pay` | member | Invoices made out to you |
+| GET/POST | `/v1/corporations`, `/v1/corporations/:id`, `/v1/corporations/:id/overview`, officers, transfers, cards, invoices, payroll | member (officer) | Corporations |
+| GET/POST | `/v1/invoices`, `/v1/invoices/:id/pay`, `/v1/invoices/:id/pdf` | member | Invoices made out to you |
 | GET | `/v1/staff/members`, `/v1/staff/members/:id` | staff | Find and view members |
 | POST | `/v1/staff/members/:id/tier` | manager, admin | Set or clear a tier override |
 | POST | `/v1/staff/issue` | teller, manager, admin | Issue or recall funds from the treasury |

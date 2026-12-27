@@ -94,13 +94,23 @@ const EUC = (() => {
     fee: "Fee",
     card: "Card payment",
     card_payment: "Card payment",
+    card_purchase: "Card purchase",
+    card_fee: "Card fee",
     cash_advance: "Cash advance",
     credit_payment: "Credit payment",
+    credit_interest: "Credit interest",
+    credit_late_fee: "Credit late fee",
+    credit_plus_fee: "Credit Plus fee",
+    monthly_fee: "Monthly fee",
     cheque: "Cheque",
+    cheque_clear: "Cheque cleared",
     cheque_deposit: "Cheque deposit",
     credit: "Credit purchase",
     note: "Emerald Note",
+    note_issue: "Emerald Note issued",
+    note_redeem: "Emerald Note redeemed",
     invoice: "Invoice",
+    invoice_payment: "Invoice payment",
     payroll: "Payroll",
     corp_transfer: "Business transfer",
   };
@@ -127,6 +137,31 @@ const EUC = (() => {
       return null;
     }
   }
+
+  function initReveal() {
+    if (!("IntersectionObserver" in window)) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.querySelector(".shell")) return;
+    const nodes = document.querySelectorAll(".card, .tile, .box, .quickfacts, .rateboard, .sidebar, .hero-grid > div").length
+      ? document.querySelectorAll(".card, .tile, .box, .quickfacts, .rateboard, .sidebar, .hero-grid > div")
+      : [];
+    if (!nodes.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("in");
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.06, rootMargin: "0px 0px -24px 0px" });
+    nodes.forEach((node, index) => {
+      if (node.closest(".features")) node.style.transitionDelay = Math.min(index % 4, 3) * 60 + "ms";
+      node.classList.add("reveal");
+      observer.observe(node);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initReveal);
+  else initReveal();
 
   return { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, staffRole, formatPercent, statusPill };
 })();

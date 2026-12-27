@@ -215,6 +215,97 @@ export async function accountHistory(q: Queryable, accountId: string, limit: num
   return { account: accountView(account), entries };
 }
 
+const INSIGHT_LABELS: Record<string, string> = {
+  transfer: "Transfers",
+  interest: "Interest",
+  issue: "Deposits",
+  recall: "Withdrawals",
+  card_purchase: "Card spending",
+  card_fee: "Card fees",
+  cash_advance: "Cash advances",
+  credit_payment: "Credit payments",
+  credit_interest: "Credit interest",
+  credit_late_fee: "Credit late fees",
+  credit_plus_fee: "Credit Plus fee",
+  monthly_fee: "Monthly fees",
+  cheque_clear: "Cheques",
+  cheque_deposit: "Cheques",
+  invoice_payment: "Invoices",
+  payroll: "Payroll",
+  note_redeem: "Emerald Notes",
+  corp_transfer: "Business transfers",
+};
+
+export interface InsightMonth {
+  month: string;
+  label: string;
+  in_cents: number;
+  out_cents: number;
+}
+
+export interface InsightCategory {
+  kind: string;
+  label: string;
+  out_cents: number;
+  in_cents: number;
+}
+
+function monthKey(value: unknown): string {
+  const date = value instanceof Date ? value : new Date(String(value ?? ""));
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString().slice(0, 7);
+}
+
+function monthLabel(key: string): string {
+  const [year, month] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(year, (month || 1) - 1, 1));
+  return date.toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
+}
+
+export async function accountInsights(q: Queryable, accountId: string) {
+  const accountRows = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [accountId]);
+  const account = accountRows.rows[0];
+  if (!account) fail("account_not_found", "Account not found", 404);
+  const rows = await q.query<{ amount_cents: string; created_at: string | Date; kind: string }>(
+    "SELECT e.amount_cents, e.created_at, t.kind FROM ledger_entries e JOIN ledger_tx t ON t.seq = e.tx_seq WHERE e.account_id = $1 AND e.created_at >= now() - interval '180 days' ORDER BY e.id ASC LIMIT 3000",
+    [accountId],
+  );
+  const now = new Date();
+  const months: InsightMonth[] = [];
+  const byMonth = new Map<string, InsightMonth>();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const key = d.toISOString().slice(0, 7);
+    const item = { month: key, label: monthLabel(key), in_cents: 0, out_cents: 0 };
+    months.push(item);
+    byMonth.set(key, item);
+  }
+  const byKind = new Map<string, InsightCategory>();
+  let totalIn = 0;
+  let totalOut = 0;
+  for (const row of rows.rows) {
+    const amount = Number(row.amount_cents);
+    const key = monthKey(row.created_at);
+    const bucket = byMonth.get(key);
+    if (bucket) {
+      if (amount >= 0) bucket.in_cents += amount;
+      else bucket.out_cents += -amount;
+    }
+    const kind = row.kind || "other";
+    const cat = byKind.get(kind) ?? { kind, label: INSIGHT_LABELS[kind] ?? kind.replace(/_/g, " ").replace(/^./, (ch) => ch.toUpperCase()), out_cents: 0, in_cents: 0 };
+    if (amount >= 0) {
+      cat.in_cents += amount;
+      totalIn += amount;
+    } else {
+      cat.out_cents += -amount;
+      totalOut += -amount;
+    }
+    byKind.set(kind, cat);
+  }
+  const categories = [...byKind.values()].sort((a, b) => b.out_cents - a.out_cents || b.in_cents - a.in_cents);
+  return { account: accountView(account), months, categories, totals: { in_cents: totalIn, out_cents: totalOut } };
+}
+
 function cleanMemo(value: unknown): string {
   if (value === undefined || value === null) return "";
   const memo = String(value).trim();

@@ -168,7 +168,7 @@ export function buildApp(options: { db: Db; config: Config }) {
   app.get("/cards", async (_request, reply) => reply.redirect("/app#cards"));
   app.get("/services", async (_request, reply) => reply.redirect("/app"));
   app.get("/help", async (_request, reply) => reply.redirect("/helpdesk"));
-  app.get("/business", async (_request, reply) => sendWeb(reply, "business.html"));
+  app.get("/business", async (_request, reply) => reply.redirect("/app#business"));
   app.get("/mint", async (_request, reply) => sendWeb(reply, "mint.html"));
   app.get("/assets/:file", async (request, reply) => sendWeb(reply, (request.params as { file: string }).file));
 
@@ -177,7 +177,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     return {
       ok: true,
       name: "Emerald Union of Credit Core",
-      version: "12.0.0",
+      version: "12.1.0",
       time: new Date().toISOString(),
       ledger: { seq: Number(state.rows[0]?.seq ?? 0), head: state.rows[0]?.head_hash ?? "" },
     };
@@ -256,8 +256,23 @@ export function buildApp(options: { db: Db; config: Config }) {
     const { id } = request.params as { id: string };
     const q = queryOf(request);
     const limitValue = Math.min(200, Math.max(1, Number(q.limit ?? 50) || 50));
-    await bank.getAccountOwned(db, id, member.id);
+    await statements.accountForMember(db, id, member.id);
     return { ok: true, ...(await bank.accountHistory(db, id, limitValue)) };
+  });
+
+  app.get("/v1/accounts/:id/insights", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const { id } = request.params as { id: string };
+    await statements.accountForMember(db, id, member.id);
+    return { ok: true, ...(await bank.accountInsights(db, id)) };
+  });
+
+  app.get("/v1/accounts/:id/history.csv", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const res = await statements.historyCsv(db, (request.params as { id: string }).id.replace(/\.csv$/, ""), member.id);
+    return reply.type("text/csv; charset=utf-8").header("content-disposition", `attachment; filename="${res.filename}"`).send(res.csv);
   });
 
   app.post("/v1/transfers", async (request) => {
@@ -858,6 +873,12 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, corporation: res };
   });
 
+  app.get("/v1/corporations/:id/overview", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await corps.corpOverview(db, (request.params as { id: string }).id, member.id)) };
+  });
+
   app.post("/v1/corporations/:id/transfers", async (request) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
@@ -919,6 +940,13 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const member = asMember(actor);
     return { ok: true, invoices: await corps.listMyInvoices(db, member.id) };
+  });
+
+  app.get("/v1/invoices/:id/pdf", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const res = await statements.invoicePdf(db, (request.params as { id: string }).id.replace(/\.pdf$/, ""), member.id);
+    return reply.type("application/pdf").header("content-disposition", `attachment; filename="${res.filename}"`).send(res.pdf);
   });
 
   app.post("/v1/invoices/:id/pay", async (request) => {

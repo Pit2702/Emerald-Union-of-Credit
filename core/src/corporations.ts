@@ -4,7 +4,7 @@ import { fail, formatMoney, isCents, newId } from "./util.js";
 import { post } from "./ledger.js";
 import { getTier } from "./tiers.js";
 import { notify } from "./notifications.js";
-import { accountView, newAccountId, transfer, type AccountRow } from "./bank.js";
+import { accountView, accountInsights, accountHistory, newAccountId, transfer, type AccountRow } from "./bank.js";
 import { createCard, cardDetail, cardView, type CardRow } from "./cards.js";
 
 interface CorpRow {
@@ -34,6 +34,7 @@ interface InvoiceRow {
 
 export function invoiceView(row: InvoiceRow, extra: { customer_handle?: string | null; corporation_name?: string | null } = {}) {
   const cents = Number(row.amount_cents);
+  const dueTime = row.due_at ? new Date(row.due_at).getTime() : NaN;
   return {
     id: row.id,
     corporation_id: row.corporation_id,
@@ -44,6 +45,7 @@ export function invoiceView(row: InvoiceRow, extra: { customer_handle?: string |
     amount: formatMoney(cents),
     memo: row.memo,
     status: row.status,
+    overdue: row.status === "open" && !Number.isNaN(dueTime) && dueTime < Date.now(),
     issued_at: row.issued_at,
     due_at: row.due_at,
     paid_at: row.paid_at,
@@ -392,4 +394,63 @@ export async function runPayroll(
     }
     return { tx_id: res.txId, replayed: res.replayed, total_cents: total, total: formatMoney(total), count: paid.length, items: paid.map((p) => ({ handle: p.handle, amount_cents: p.amount_cents, amount: formatMoney(p.amount_cents) })) };
   });
+}
+
+export async function corpOverview(db: Db, corpId: string, memberId: string) {
+  const corporation = await getCorporation(db, corpId, memberId);
+  const treasuryId = corporation.treasury.id;
+  const insights = await accountInsights(db, treasuryId);
+  const recent = await accountHistory(db, treasuryId, 8);
+  const invRows = await db.query<{ status: string; count: string; total: string; overdue_count: string; overdue_total: string }>(
+    "SELECT status, COUNT(*) AS count, COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) FILTER (WHERE due_at IS NOT NULL AND due_at < now()) AS overdue_count, COALESCE(SUM(amount_cents) FILTER (WHERE due_at IS NOT NULL AND due_at < now()), 0) AS overdue_total FROM invoices WHERE corporation_id = $1 GROUP BY status",
+    [corpId],
+  );
+  const summary = {
+    open_count: 0,
+    open_cents: 0,
+    open: formatMoney(0),
+    overdue_count: 0,
+    overdue_cents: 0,
+    overdue: formatMoney(0),
+    paid_count: 0,
+    paid_cents: 0,
+    paid: formatMoney(0),
+    void_count: 0,
+    void_cents: 0,
+    void: formatMoney(0),
+  };
+  for (const row of invRows.rows) {
+    const count = Number(row.count);
+    const total = Number(row.total);
+    if (row.status === "open") {
+      summary.open_count = count;
+      summary.open_cents = total;
+      summary.open = formatMoney(total);
+      summary.overdue_count = Number(row.overdue_count);
+      summary.overdue_cents = Number(row.overdue_total);
+      summary.overdue = formatMoney(Number(row.overdue_total));
+    } else if (row.status === "paid") {
+      summary.paid_count = count;
+      summary.paid_cents = total;
+      summary.paid = formatMoney(total);
+    } else if (row.status === "void") {
+      summary.void_count = count;
+      summary.void_cents = total;
+      summary.void = formatMoney(total);
+    }
+  }
+  const payroll = await db.query<{ id: string; total_cents: string; recipient_count: number; tx_id: string; created_at: string | Date }>(
+    "SELECT id, total_cents, recipient_count, tx_id, created_at FROM payroll_runs WHERE corporation_id = $1 ORDER BY created_at DESC LIMIT 12",
+    [corpId],
+  );
+  return {
+    corporation,
+    treasury_insights: insights,
+    recent_entries: recent.entries,
+    invoices_summary: summary,
+    payroll_runs: payroll.rows.map((p) => {
+      const cents = Number(p.total_cents);
+      return { id: p.id, total_cents: cents, total: formatMoney(cents), recipient_count: Number(p.recipient_count), tx_id: p.tx_id, created_at: p.created_at };
+    }),
+  };
 }

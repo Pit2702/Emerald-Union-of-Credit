@@ -77,6 +77,24 @@
         node.append(values[key]);
       }
     }
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function countUp(selector, target, format) {
+      const node = document.querySelector(selector);
+      if (!node || !Number.isFinite(target) || reduceMotion) return;
+      const started = Date.now();
+      function tick() {
+        const part = Math.min(1, (Date.now() - started) / 850);
+        const eased = 1 - Math.pow(1 - part, 3);
+        node.textContent = format(target * eased);
+        if (part < 1) window.requestAnimationFrame(tick);
+      }
+      window.requestAnimationFrame(tick);
+    }
+    countUp("[data-stat='members']", Number(stats.members || 0), (n) => String(Math.round(n)));
+    countUp("[data-stat='accounts']", Number(stats.accounts || 0), (n) => String(Math.round(n)));
+    countUp("[data-stat='deposits']", Number(stats.deposits_cents || 0), (n) => formatMoney(Math.round(n)));
+    countUp("[data-stat='notes']", Number(stats.notes_outstanding_cents || 0), (n) => formatMoney(Math.round(n)));
+    countUp("[data-stat='credit']", Number(stats.credit_outstanding_cents || 0), (n) => formatMoney(Math.round(n)));
     for (const node of document.querySelectorAll("[data-rate]")) {
       const key = "rate-" + node.getAttribute("data-rate");
       if (values[key]) {

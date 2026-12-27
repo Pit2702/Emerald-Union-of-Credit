@@ -39,11 +39,12 @@ Member (session)
 - Cheques: `GET /v1/cheques` (`issued`, `received`), `POST /v1/cheques/:id/deposit`, `POST /v1/cheques/:id/cancel`. Members do not write cheques; staff write them at the mint desk.
 - Notes: `POST /v1/notes/redeem` — `serial`, `code`, `account_id`
 - Statements: `GET /v1/accounts/:id/statements`, `GET /v1/statements/:id`, `GET /v1/statements/:id.csv`, `GET /v1/statements/:id.pdf`, `GET /v1/entries/:id/receipt.pdf`
+- Account history and charts: `GET /v1/accounts/:id/history?limit=50`, `GET /v1/accounts/:id/history.csv`, `GET /v1/accounts/:id/insights` (months in and out for 6 months, categories, totals). Members and corporation officers can read the accounts of their corporation.
 - HelpDesk: `GET /v1/support/tickets`, `POST /v1/support/tickets` `{ subject, category, message }`, `GET /v1/support/tickets/:id`, `POST /v1/support/tickets/:id/messages` `{ message }`, `POST /v1/support/tickets/:id/close`. A ticket from a member who holds an active Credit Plus account is marked `priority: true`.
 - Notifications: `GET /v1/notifications`, `POST /v1/notifications/:id/read`, `POST /v1/notifications/read-all`
 - Standing payments: `GET /v1/recurring`, `POST /v1/recurring`, `POST /v1/recurring/:id/cancel`
-- Corporations: `GET /v1/corporations`, `POST /v1/corporations`, `GET /v1/corporations/:id`, `POST /v1/corporations/:id/officers`, `DELETE /v1/corporations/:id/officers/:memberId`, `POST /v1/corporations/:id/transfers`, `POST /v1/corporations/:id/cards`, `GET|POST /v1/corporations/:id/invoices`, `POST /v1/corporations/:id/invoices/:invoiceId/void`, `POST /v1/corporations/:id/payroll`
-- Invoices: `GET /v1/invoices`, `POST /v1/invoices/:id/pay`
+- Corporations: `GET /v1/corporations`, `POST /v1/corporations`, `GET /v1/corporations/:id`, `GET /v1/corporations/:id/overview` (corporation, treasury insights, recent entries, invoice summary, payroll runs), `POST /v1/corporations/:id/officers`, `DELETE /v1/corporations/:id/officers/:memberId`, `POST /v1/corporations/:id/transfers`, `POST /v1/corporations/:id/cards`, `GET|POST /v1/corporations/:id/invoices`, `POST /v1/corporations/:id/invoices/:invoiceId/void`, `POST /v1/corporations/:id/payroll`
+- Invoices: `GET /v1/invoices`, `POST /v1/invoices/:id/pay`, `GET /v1/invoices/:id/pdf` (the customer or a corporation officer). Invoice views include `overdue`.
 
 Devices (device key)
 - `POST /v1/pos/pay` — `card_key` or `card_number`, `pin`, `amount_cents`, `memo`; pays the pocket owner's checking account (or adds to the credit balance for credit cards)

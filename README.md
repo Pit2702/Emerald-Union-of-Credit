@@ -78,7 +78,7 @@ The installer checks the Core version from `/health`, downloads only the files o
 - Cheques and notes: paper cheques written and printed by staff at the mint desk, deposited or cancelled on the website; Emerald Notes issued by the ATM and mint desk.
 - Payments: multi-step transfer wizard (own account, member handle, account number) with a review step, standing payments, invoices.
 - Corporations: treasury account, officers, company cards, invoices, payroll.
-- Statements and receipts: monthly statements per account as PDF and CSV, and a PDF receipt for every single entry.
+- Statements, receipts and invoices: branded colour PDF files (statements, a receipt for every entry, invoices), CSV statement and activity exports, and charts in online banking for balances, money in and out and spending.
 - HelpDesk: FAQ and support tickets sent to staff; Credit Plus tickets get priority.
 - Notifications: in-app list plus an email copy when `RESEND_API_KEY` and `EMAIL_FROM` are set.
 - Public dashboard and `/v1/public/stats` for monitors and web widgets.

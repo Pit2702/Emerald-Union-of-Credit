@@ -1,7 +1,7 @@
 (function () {
   const { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, formatPercent, statusPill } = EUC;
 
-  const SECTIONS = ["accounts", "transfers", "cards", "credit", "cheques", "statements", "helpdesk", "settings"];
+  const SECTIONS = ["accounts", "transfers", "cards", "credit", "business", "cheques", "statements", "helpdesk", "settings"];
   const PERSONAL_TYPES = ["freedom", "freedom_plus", "century"];
   const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "Credit Plus" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
@@ -103,6 +103,61 @@
             }),
             el("span", { class: "hint", text: tier && tier.savings_monthly_fee_cents > 0 ? "Monthly savings fee: " + formatMoney(tier.savings_monthly_fee_cents) + ". Interest is paid every day." : "No monthly savings fee on your account type. Interest is paid every day." }))
         : null));
+
+    const insightSelect = el("select");
+    fillAccountSelect(insightSelect, profile.accounts);
+    const insightGrid = el("div", { class: "chart-grid" });
+    const insightLinks = el("div", { class: "row", style: "margin-top: 12px;" });
+    async function loadInsights() {
+      const accountId = insightSelect.value;
+      clear(insightGrid);
+      clear(insightLinks);
+      if (!accountId || !window.EUCCharts) return;
+      insightGrid.append(el("p", { class: "muted loading", text: "Building charts..." }));
+      try {
+        const [ins, hist] = await Promise.all([
+          api("/v1/accounts/" + encodeURIComponent(accountId) + "/insights"),
+          api("/v1/accounts/" + encodeURIComponent(accountId) + "/history?limit=60"),
+        ]);
+        clear(insightGrid);
+        const points = [...hist.entries].reverse().map((e) => ({
+          label: new Date(e.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+          value: e.balance_after_cents,
+        }));
+        insightGrid.append(
+          el("div", { class: "chart-card chart-wide" },
+            el("h3", { text: "Balance trend" }),
+            el("p", { class: "hint", text: points.length ? "Last " + points.length + " entries." : "No entries yet." }),
+            EUC.charts.line({ points, label: "Balance trend" })),
+          el("div", { class: "chart-card" },
+            el("h3", { text: "Money in and out" }),
+            el("p", { class: "hint", text: "Last 6 months." }),
+            EUC.charts.bars({
+              groups: ins.months.map((m) => ({ label: m.label, values: [m.in_cents, m.out_cents] })),
+              series: [{ name: "Money in", color: "#0f6742" }, { name: "Money out", color: "#c9a54e" }],
+              label: "Money in and out",
+            })),
+          el("div", { class: "chart-card" },
+            el("h3", { text: "Where your money went" }),
+            el("p", { class: "hint", text: "Money out, last 180 days." }),
+            EUC.charts.donut({
+              slices: EUC.charts.topSlices(ins.categories),
+              centerLabel: "Money out",
+              centerValue: formatMoney(ins.totals.out_cents),
+            })));
+        insightLinks.append(el("a", { class: "btn ghost small", href: "/v1/accounts/" + encodeURIComponent(accountId) + "/history.csv", text: "Download activity (CSV)" }));
+      } catch (e) {
+        clear(insightGrid);
+        insightGrid.append(el("p", { class: "msg error", text: e.message }));
+      }
+    }
+    insightSelect.addEventListener("change", loadInsights);
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" },
+      el("h2", { text: "Account insights" }),
+      el("div", { class: "field biz-narrow", style: "margin-bottom: 14px;" }, el("label", { text: "Account" }), insightSelect),
+      insightGrid,
+      insightLinks));
+    if (window.EUCCharts) loadInsights();
 
     const typeRows = el("tbody");
     for (const t of personal) {
@@ -616,6 +671,10 @@
         a.product === "credit_plus"
           ? el("p", { class: "hint", text: "Credit Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account on day 1. Cash advances from the ATM have no daily limit and replacement cards are free." })
           : el("p", { class: "hint", text: "Credit limit up to " + formatMoney(rates.credit_card_max_cents) + ". A late payment adds " + formatMoney(rates.credit_late_fee_cents) + " to your balance." }));
+      const usedPct = a.credit_limit_cents > 0 ? Math.max(0, Math.min(100, Math.round((a.balance_cents / a.credit_limit_cents) * 100))) : 0;
+      section.append(el("div", { class: "meter", title: usedPct + "% of the credit limit is in use" },
+        el("div", { class: "meter-fill" + (usedPct >= 80 ? " high" : ""), style: "width: " + usedPct + "%" }),
+        el("span", { class: "meter-label", text: usedPct + "% of your credit limit is in use" })));
       if (a.status === "active" && a.balance_cents > 0 && accounts.length) {
         const fromSelect = el("select");
         fillAccountSelect(fromSelect, accounts, accounts[0].id);
@@ -821,6 +880,8 @@
           }
           histBox.append(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { text: "Type" }), el("th", { class: "num", text: "Amount" }), el("th", { class: "num", text: "Balance after" }), el("th", { text: "Receipt" }))), rows)));
         }
+        histBox.append(el("div", { class: "row", style: "margin-top: 10px;" },
+          el("a", { class: "btn ghost small", href: "/v1/accounts/" + encodeURIComponent(accountId) + "/history.csv", text: "Download activity (CSV)" })));
       } catch (e) {
         listBox.append(el("p", { class: "msg error", text: e.message }));
       }
@@ -1021,7 +1082,7 @@
         el("div", { style: "margin-top: 10px;" }, pairForm, pairMsg)),
       el("section", { class: "card", style: "margin-top: 20px;" },
         el("h2", { text: "More" }),
-        el("p", { class: "small" }, el("a", { href: "/business", text: "Business banking" })),
+        el("p", { class: "small" }, el("a", { href: "/app#business", text: "Business banking" })),
         el("p", { class: "small" }, el("a", { href: "/helpdesk", text: "Public HelpDesk and FAQ" }))));
     renderTotp(totpBox);
   }
@@ -1031,6 +1092,7 @@
     transfers: renderTransfers,
     cards: renderCards,
     credit: renderCredit,
+    business: (root) => (window.EUCBusiness ? window.EUCBusiness.render(root) : Promise.resolve()),
     cheques: renderCheques,
     statements: renderStatements,
     helpdesk: renderHelpdesk,
@@ -1047,6 +1109,7 @@
     for (const s of SECTIONS) byId("sec-" + s).classList.toggle("hidden", s !== name);
     for (const a of document.querySelectorAll("#sidenav a")) a.classList.toggle("active", a.dataset.section === name);
     try {
+      await loadProfile();
       await RENDER[name](byId("sec-" + name));
       showError("");
       byId("loading").classList.add("hidden");

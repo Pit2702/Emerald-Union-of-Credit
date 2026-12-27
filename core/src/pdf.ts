@@ -1,9 +1,38 @@
+export type Rgb = [number, number, number];
+
+function hex(value: string): Rgb {
+  const clean = value.replace("#", "");
+  return [parseInt(clean.slice(0, 2), 16) / 255, parseInt(clean.slice(2, 4), 16) / 255, parseInt(clean.slice(4, 6), 16) / 255];
+}
+
+export const COLORS = {
+  green: hex("#0b4a30"),
+  green2: hex("#0f6742"),
+  green3: hex("#178052"),
+  greenDark: hex("#073824"),
+  mint: hex("#e4f0e8"),
+  mintLight: hex("#f2f8f4"),
+  zebra: hex("#f5f9f7"),
+  gold: hex("#c9a54e"),
+  gold2: hex("#f0dc9e"),
+  goldLight: hex("#fbf3dc"),
+  cream: hex("#fff9e3"),
+  ink: hex("#16211b"),
+  muted: hex("#54645a"),
+  line: hex("#b6c9bc"),
+  line2: hex("#d7e2da"),
+  white: hex("#ffffff"),
+  danger: hex("#a32626"),
+  ok: hex("#0c6b3f"),
+  blue: hex("#1d5598"),
+} as const;
+
 function ascii(value: string): string {
   return String(value ?? "")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"')
     .replace(/[\u2013\u2014]/g, "-")
-    .replace(/[^\x20-\x7e]/g, "?");
+    .replace(/[^\\x20-\\x7e]/g, "?");
 }
 
 function escapeText(value: string): string {
@@ -26,10 +55,21 @@ function wrapText(text: string, maxChars: number): string[] {
   return lines.length ? lines : [""];
 }
 
+function rgb(color: Rgb): string {
+  return `${color[0].toFixed(3)} ${color[1].toFixed(3)} ${color[2].toFixed(3)}`;
+}
+
 export interface PdfTextOptions {
   size?: number;
   bold?: boolean;
   align?: "left" | "right";
+  color?: Rgb;
+}
+
+export interface PdfRectOptions {
+  fill?: Rgb;
+  stroke?: Rgb;
+  lineWidth?: number;
 }
 
 export class PdfDoc {
@@ -52,12 +92,24 @@ export class PdfDoc {
     return this.pageNumber;
   }
 
+  static widthOf(value: string, size: number, bold = false): number {
+    return ascii(value).length * size * (bold ? 0.54 : 0.5);
+  }
+
+  rect(x: number, y: number, w: number, h: number, opts: PdfRectOptions = {}): this {
+    const py = (this.height - y - h).toFixed(2);
+    if (opts.fill) this.ops.push(`${rgb(opts.fill)} rg ${x.toFixed(2)} ${py} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
+    if (opts.stroke) this.ops.push(`${rgb(opts.stroke)} RG ${(opts.lineWidth ?? 0.6).toFixed(2)} w ${x.toFixed(2)} ${py} ${w.toFixed(2)} ${h.toFixed(2)} re S`);
+    return this;
+  }
+
   text(x: number, y: number, value: string, opts: PdfTextOptions = {}): this {
     const size = opts.size ?? 10;
     const clean = ascii(value);
-    const width = clean.length * size * (opts.bold ? 0.54 : 0.5);
+    const width = PdfDoc.widthOf(value, size, Boolean(opts.bold));
     const px = opts.align === "right" ? x - width : x;
-    this.ops.push(`BT /${opts.bold ? "F2" : "F1"} ${size} Tf 0 0 0 rg ${px.toFixed(2)} ${(this.height - y).toFixed(2)} Td (${escapeText(clean)}) Tj ET`);
+    const color = opts.color ?? COLORS.ink;
+    this.ops.push(`BT /${opts.bold ? "F2" : "F1"} ${size} Tf ${rgb(color)} rg ${px.toFixed(2)} ${(this.height - y).toFixed(2)} Td (${escapeText(clean)}) Tj ET`);
     return this;
   }
 
@@ -76,8 +128,38 @@ export class PdfDoc {
     return cy;
   }
 
-  line(x1: number, y1: number, x2: number, y2: number, gray = 0.7): this {
-    this.ops.push(`${gray.toFixed(2)} G 0.6 w ${x1.toFixed(2)} ${(this.height - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.height - y2).toFixed(2)} l S 0 G`);
+  line(x1: number, y1: number, x2: number, y2: number, color: Rgb | number = COLORS.line, lineWidth = 0.6): this {
+    const strokeColor = typeof color === "number" ? ([color, color, color] as Rgb) : color;
+    this.ops.push(`${rgb(strokeColor)} RG ${lineWidth.toFixed(2)} w ${x1.toFixed(2)} ${(this.height - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.height - y2).toFixed(2)} l S`);
+    return this;
+  }
+
+  brandMark(x: number, y: number, size: number): this {
+    this.rect(x, y, size, size, { fill: COLORS.gold });
+    this.rect(x + size * 0.12, y + size * 0.12, size * 0.76, size * 0.76, { fill: COLORS.green });
+    this.rect(x + size * 0.34, y + size * 0.34, size * 0.32, size * 0.32, { fill: COLORS.gold2 });
+    return this;
+  }
+
+  brandHeader(subtitle: string, rightMain = "", rightSmall = "Online banking, kept outside the game"): this {
+    const w = this.width;
+    this.rect(0, 0, w, 108, { fill: COLORS.green });
+    this.rect(0, 0, w, 6, { fill: COLORS.gold });
+    this.rect(0, 108, w, 3, { fill: COLORS.gold });
+    this.brandMark(44, 30, 38);
+    this.text(94, 48, "Emerald Union of Credit", { size: 19, bold: true, color: COLORS.white });
+    this.text(94, 68, subtitle, { size: 10.5, color: COLORS.gold2 });
+    if (rightMain) this.right(w - 44, 50, rightMain, { size: 12, bold: true, color: COLORS.white });
+    if (rightSmall) this.right(w - 44, 68, rightSmall, { size: 8, color: COLORS.mint });
+    return this;
+  }
+
+  brandFooter(left: string): this {
+    const w = this.width;
+    this.rect(0, this.height - 30, w, 30, { fill: COLORS.greenDark });
+    this.rect(0, this.height - 30, w, 2, { fill: COLORS.gold });
+    this.text(44, this.height - 11, left, { size: 8, color: COLORS.mint });
+    this.right(w - 44, this.height - 11, `Page ${this.page}`, { size: 8, bold: true, color: COLORS.gold2 });
     return this;
   }
 
