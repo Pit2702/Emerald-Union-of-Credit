@@ -1,5 +1,6 @@
 local httpc = require("lib.http")
 local ui = require("lib.ui")
+local carddisk = require("lib.disk")
 local M = {}
 
 function M.run(cfg)
@@ -18,20 +19,30 @@ function M.run(cfg)
       ui.bad("Enter an amount like 12.50")
       ui.pause()
     else
-      local number = (ui.ask("Card number") or ""):gsub("%s", "")
-      local pin = ui.secret("PIN") or ""
-      local memo = ui.ask("Memo (optional)") or ""
-      local res, err = httpc.request(cfg, "POST", "/v1/pos/pay", {
-        card_number = number,
-        pin = pin,
+      local card = carddisk.read()
+      local body = {
+        pin = "",
         amount_cents = amount,
-        memo = memo,
         idempotency_key = ui.key(),
-      })
+      }
+      if card then
+        body.card_key = card.key
+        print("Card disk read: " .. tostring(card.kind or "card") .. " ...." .. tostring(card.last4 or ""))
+      else
+        body.card_number = (ui.ask("Card number") or ""):gsub("%s", "")
+      end
+      body.pin = ui.secret("PIN") or ""
+      local memo = ui.ask("Memo (optional)") or ""
+      body.memo = memo
+      local res, err = httpc.request(cfg, "POST", "/v1/pos/pay", body)
       if res then
         ui.good("PAID " .. res.amount)
         print("Card: **** " .. tostring(res.card and res.card.last4 or ""))
-        print("Your balance: " .. ui.money(res.account_balance_cents))
+        if res.account_balance_cents then
+          print("Your balance: " .. ui.money(res.account_balance_cents))
+        elseif res.credit_balance_cents then
+          print("Credit balance: " .. ui.money(res.credit_balance_cents))
+        end
         if res.replayed then
           print("Repeated request: charged once.")
         end

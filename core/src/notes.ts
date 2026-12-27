@@ -12,7 +12,7 @@ export async function noteDenominations(q: Queryable): Promise<number[]> {
   return list.filter((n) => isCents(n) && n > 0);
 }
 
-function noteSig(secret: string, serial: string, denominationCents: number, series: string): string {
+export function noteSig(secret: string, serial: string, denominationCents: number, series: string): string {
   return hmacHex(secret, `note|${serial}|${denominationCents}|${series}`);
 }
 
@@ -39,6 +39,7 @@ async function checkingAccountFor(q: Queryable, memberId: string, accountId?: un
   if (!account || account.kind === "gl") fail("account_not_found", "Checking account not found", 404);
   if (account.member_id !== memberId) fail("forbidden", "That account is not yours", 403);
   if (account.kind !== "checking") fail("invalid", "Emerald Notes come from a checking account");
+  if (account.status !== "open") fail("account_frozen", "This account cannot send money right now", 403);
   return account;
 }
 
@@ -65,6 +66,7 @@ export async function issueNote(db: Db, config: Config, input: { memberId: strin
       actor: { type: "member", id: input.memberId },
       now,
     });
+    await q.query("UPDATE notes SET issue_tx_id = $2 WHERE serial = $1", [serial, res.txId]);
     await notify(q, input.memberId, "note_issue", "Emerald Note printed", `${formatMoney(denomination)} note ${serial} was taken from your checking account.`);
     const after = (await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [account.id])).rows[0];
     return {

@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import type { Db, Queryable } from "./db.js";
-import { fail, formatMoney, isCents, MAX_CENTS } from "./util.js";
+import { fail, formatMoney, isCents, newId, MAX_CENTS } from "./util.js";
 import { hashPassword, verifyPassword, dummyPasswordCheck, verifyTotp, pinHash } from "./crypto.js";
 import { post, GL, verifyLedger, auditBalances } from "./ledger.js";
-import { getSetting, getTier, listTiers, updateTier, toTierView, type TierRow } from "./tiers.js";
+import { getSetting, getTier, listTiers, updateTier, toTierView, checkingAccountName, savingsAccountName, PERSONAL_TYPES, type TierRow } from "./tiers.js";
 import { createSession, deleteSession, type MemberRow, type StaffRow } from "./auth.js";
 import { notify } from "./notifications.js";
 
@@ -73,15 +73,9 @@ export async function newAccountId(q: Queryable): Promise<string> {
 
 async function openAccounts(q: Queryable, memberId: string, tierId: string): Promise<AccountRow[]> {
   const checkingId = await newAccountId(q);
-  let savingsId = await newAccountId(q);
-  while (savingsId === checkingId) savingsId = await newAccountId(q);
-  const rows: AccountRow[] = [
-    { id: checkingId, kind: "checking", member_id: memberId, corporation_id: null, tier_id: tierId, name: "Everyday Checking", balance_cents: "0", status: "open", opened_at: new Date().toISOString(), closed_at: null },
-    { id: savingsId, kind: "savings", member_id: memberId, corporation_id: null, tier_id: tierId, name: "Emerald Savings", balance_cents: "0", status: "open", opened_at: new Date().toISOString(), closed_at: null },
-  ];
-  const checking = await q.query<AccountRow>("INSERT INTO accounts (id, kind, member_id, tier_id, name) VALUES ($1,'checking',$2,$3,$4) RETURNING *", [checkingId, memberId, tierId, rows[0].name]);
-  const savings = await q.query<AccountRow>("INSERT INTO accounts (id, kind, member_id, tier_id, name) VALUES ($1,'savings',$2,$3,$4) RETURNING *", [savingsId, memberId, tierId, rows[1].name]);
-  return [checking.rows[0], savings.rows[0]];
+  const name = checkingAccountName(tierId);
+  const checking = await q.query<AccountRow>("INSERT INTO accounts (id, kind, member_id, tier_id, name) VALUES ($1,'checking',$2,$3,$4) RETURNING *", [checkingId, memberId, tierId, name]);
+  return [checking.rows[0]];
 }
 
 export interface RegisterInput {
@@ -114,10 +108,10 @@ export async function registerMember(db: Db, input: RegisterInput, ttlSec: numbe
       if (dupEmail.rows[0]) fail("email_taken", "That email is already in use", 409);
     }
     const inserted = await q.query<MemberRow>(
-      "INSERT INTO members (id, handle, email, mc_name, password_hash, tier_id) VALUES ($1,$2,$3,$4,$5,'member') RETURNING *",
+      "INSERT INTO members (id, handle, email, mc_name, password_hash, tier_id) VALUES ($1,$2,$3,$4,$5,'freedom') RETURNING *",
       [memberId, handle, email, mcName, passwordHash],
     );
-    const accounts = await openAccounts(q, memberId, "member");
+    const accounts = await openAccounts(q, memberId, "freedom");
     const session = await createSession(q, "member", memberId, ttlSec, now);
     return { member: inserted.rows[0], accounts, session };
   });
@@ -206,6 +200,7 @@ export async function accountHistory(q: Queryable, accountId: string, limit: num
     const after = running;
     running -= amount;
     return {
+      id: Number(r.id),
       tx_id: r.tx_id,
       seq: Number(r.seq),
       kind: r.kind,
@@ -281,7 +276,7 @@ export async function transfer(db: Db, input: TransferInput) {
             [input.memberId, startOfDay],
           );
           const limit = tier.transfer_limit_day_cents;
-          if (Number(used.rows[0]?.total ?? 0) + amount > limit) fail("transfer_limit", `Your tier can send ${formatMoney(limit)} a day`, 403);
+          if (Number(used.rows[0]?.total ?? 0) + amount > limit) fail("transfer_limit", `Your account type can send ${formatMoney(limit)} a day`, 403);
         }
       }
     }
@@ -328,6 +323,7 @@ export async function transfer(db: Db, input: TransferInput) {
     const map = new Map(after.rows.map((a) => [a.id, a]));
     const fromAfter = map.get(from.id)!;
     const toAfter = map.get(to.id)!;
+    const entry = await q.query<{ id: string }>("SELECT id FROM ledger_entries WHERE tx_id = $1 AND account_id = $2 ORDER BY id ASC LIMIT 1", [res.txId, from.id]);
     return {
       tx_id: res.txId,
       seq: res.seq,
@@ -337,6 +333,7 @@ export async function transfer(db: Db, input: TransferInput) {
       memo,
       from: accountView(fromAfter),
       to: accountView(toAfter),
+      from_entry_id: entry.rows[0] ? Number(entry.rows[0].id) : null,
     };
   });
 }
@@ -382,19 +379,123 @@ export async function setAccountStatus(db: Db, input: { accountId: string; statu
   return { account: accountView(updated.rows[0]) };
 }
 
-export async function setMemberTier(db: Db, input: { memberId: string; tierId?: unknown; auto?: unknown }) {
+export async function openSavings(db: Db, memberId: string) {
+  return db.tx(async (q) => {
+    const member = await getMemberRow(q, memberId);
+    if (member.status !== "active") fail("forbidden", "This membership is not active", 403);
+    const existing = await q.query("SELECT 1 FROM accounts WHERE member_id = $1 AND kind = 'savings' AND status <> 'closed'", [memberId]);
+    if (existing.rows[0]) fail("savings_exists", "You already have a savings account", 409);
+    const typeId = member.tier_override ?? member.tier_id;
+    const id = await newAccountId(q);
+    const name = savingsAccountName(typeId);
+    const rows = await q.query<AccountRow>("INSERT INTO accounts (id, kind, member_id, tier_id, name) VALUES ($1,'savings',$2,$3,$4) RETURNING *", [id, memberId, typeId, name]);
+    await notify(q, memberId, "savings_opened", "Savings account opened", `Your ${name} account ${id} is open.`);
+    return { account: accountView(rows.rows[0]) };
+  });
+}
+
+export async function applyMemberType(q: Queryable, memberId: string, typeId: string): Promise<void> {
+  await q.query("UPDATE members SET tier_id = $2, tier_override = NULL WHERE id = $1", [memberId, typeId]);
+  await q.query(
+    "UPDATE accounts SET tier_id = $2, name = CASE WHEN kind = 'checking' THEN $3 WHEN kind = 'savings' THEN $4 ELSE name END WHERE member_id = $1 AND kind IN ('checking','savings')",
+    [memberId, typeId, checkingAccountName(typeId), savingsAccountName(typeId)],
+  );
+}
+
+interface TypeApplicationRow {
+  id: string;
+  member_id: string;
+  requested_type_id: string;
+  status: string;
+  staff_note: string;
+  decided_at: string | null;
+  created_at: string;
+  type_name?: string | null;
+  handle?: string | null;
+}
+
+function typeApplicationView(row: TypeApplicationRow) {
+  return {
+    id: row.id,
+    member_id: row.member_id,
+    requested_type_id: row.requested_type_id,
+    type_name: row.type_name ?? null,
+    handle: row.handle ?? null,
+    status: row.status,
+    staff_note: row.staff_note,
+    decided_at: row.decided_at,
+    created_at: row.created_at,
+  };
+}
+
+export async function requestAccountType(db: Db, input: { memberId: string; typeId?: unknown }) {
+  const typeId = String(input.typeId ?? "");
+  if (!PERSONAL_TYPES.includes(typeId)) fail("invalid", "Pick Freedom Checking, Freedom Plus or Century Checking");
   return db.tx(async (q) => {
     const member = await getMemberRow(q, input.memberId);
-    let override: string | null = null;
-    if (input.auto !== true) {
-      const tierId = String(input.tierId ?? "");
-      if (!(await getTier(q, tierId))) fail("tier_not_found", "Tier not found", 404);
-      override = tierId;
-    }
-    const effective = override ?? member.tier_id;
-    await q.query("UPDATE members SET tier_override = $2 WHERE id = $1", [member.id, override]);
-    await q.query("UPDATE accounts SET tier_id = $2 WHERE member_id = $1", [member.id, effective]);
-    return memberProfile(q, member.id);
+    if (member.status !== "active") fail("forbidden", "This membership is not active", 403);
+    const current = member.tier_override ?? member.tier_id;
+    if (current === typeId) fail("same_type", "You already have that account type");
+    const pending = await q.query("SELECT 1 FROM account_type_applications WHERE member_id = $1 AND status = 'pending'", [input.memberId]);
+    if (pending.rows[0]) fail("request_pending", "You already have a request with staff", 409);
+    const id = newId("ATR", 4);
+    const rows = await q.query<TypeApplicationRow>("INSERT INTO account_type_applications (id, member_id, requested_type_id) VALUES ($1,$2,$3) RETURNING *", [id, input.memberId, typeId]);
+    const type = await getTier(q, typeId);
+    return typeApplicationView({ ...rows.rows[0], type_name: type ? type.name : null });
+  });
+}
+
+export async function listAccountTypeApplications(q: Queryable, opts: { memberId?: string; status?: string | null; limit?: number } = {}) {
+  const params: unknown[] = [opts.limit ?? 50];
+  const where: string[] = [];
+  if (opts.memberId) {
+    params.push(opts.memberId);
+    where.push(`r.member_id = $${params.length}`);
+  }
+  if (opts.status) {
+    params.push(opts.status);
+    where.push(`r.status = $${params.length}`);
+  }
+  const rows = await q.query<TypeApplicationRow>(
+    `SELECT r.*, t.name AS type_name, m.handle FROM account_type_applications r JOIN tiers t ON t.id = r.requested_type_id JOIN members m ON m.id = r.member_id${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY r.created_at DESC LIMIT $1`,
+    params,
+  );
+  return rows.rows.map(typeApplicationView);
+}
+
+export async function decideAccountTypeApplication(db: Db, input: { id: string; approve?: unknown; note?: unknown; staffId: string }) {
+  return db.tx(async (q) => {
+    const rows = await q.query<TypeApplicationRow>("SELECT * FROM account_type_applications WHERE id = $1 FOR UPDATE", [input.id]);
+    const app = rows.rows[0];
+    if (!app) fail("request_not_found", "Request not found", 404);
+    if (app.status !== "pending") fail("request_closed", "That request was already decided", 409);
+    const approve = input.approve !== false;
+    const note = String(input.note ?? "").trim().slice(0, 200);
+    const type = await getTier(q, app.requested_type_id);
+    if (approve) await applyMemberType(q, app.member_id, app.requested_type_id);
+    await q.query("UPDATE account_type_applications SET status = $2, staff_note = $3, decided_by = $4, decided_at = now() WHERE id = $1", [app.id, approve ? "approved" : "declined", note, input.staffId]);
+    if (approve) await notify(q, app.member_id, "account_type", "Account type changed", `Your account type is now ${type ? type.name : app.requested_type_id}.${note ? ` Note from staff: ${note}` : ""}`);
+    else await notify(q, app.member_id, "account_type", "Account type request declined", note || "Staff declined your request. You can ask again at any time.");
+    return { id: app.id, status: approve ? "approved" : "declined" };
+  });
+}
+
+export async function withdrawAccountTypeApplication(db: Db, input: { memberId: string; id: string }) {
+  const res = await db.query("UPDATE account_type_applications SET status = 'withdrawn', decided_at = now() WHERE id = $1 AND member_id = $2 AND status = 'pending'", [input.id, input.memberId]);
+  if (res.rowCount === 0) fail("request_not_found", "Request not found", 404);
+  return { id: input.id, status: "withdrawn" };
+}
+
+export async function setMemberTier(db: Db, input: { memberId: string; tierId?: unknown }) {
+  return db.tx(async (q) => {
+    await getMemberRow(q, input.memberId);
+    const tierId = String(input.tierId ?? "");
+    if (!PERSONAL_TYPES.includes(tierId)) fail("invalid", "Personal members take Freedom Checking, Freedom Plus or Century Checking");
+    const type = await getTier(q, tierId);
+    if (!type) fail("tier_not_found", "Account type not found", 404);
+    await applyMemberType(q, input.memberId, tierId);
+    await notify(q, input.memberId, "account_type", "Account type changed", `Staff set your account type to ${type.name}.`);
+    return memberProfile(q, input.memberId);
   });
 }
 
@@ -418,15 +519,15 @@ export async function staffAudit(q: Queryable) {
 
 export async function updateTierFields(db: Db, tierId: string, fields: Record<string, unknown>) {
   const tier = await getTier(db, tierId);
-  if (!tier) fail("tier_not_found", "Tier not found", 404);
+  if (!tier) fail("tier_not_found", "Account type not found", 404);
   const patch: Partial<Omit<TierRow, "id">> = {};
   const numeric: (keyof TierRow)[] = [
     "monthly_fee_cents",
-    "savings_bonus_bps",
+    "savings_monthly_fee_cents",
+    "checking_apr_bps",
+    "savings_apr_bps",
     "transfer_limit_day_cents",
     "debit_daily_limit_cents",
-    "credit_limit_cents",
-    "credit_apr_bps",
     "min_deposit_cents",
     "rank",
   ];

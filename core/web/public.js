@@ -5,15 +5,7 @@
     return (bps / 100).toFixed(2) + "%";
   }
 
-  function tierRow(tier, kind) {
-    const auto = tier.auto ? formatMoney(tier.min_deposit_cents) : "Staff only";
-    if (kind === "credit") {
-      return el("tr", {},
-        el("td", { text: tier.name }),
-        el("td", { class: "num", text: formatMoney(tier.credit_limit_cents) }),
-        el("td", { class: "num", text: percent(tier.credit_apr_bps) }),
-      );
-    }
+  function typeRow(tier, kind) {
     if (kind === "limits") {
       return el("tr", {},
         el("td", { text: tier.name }),
@@ -21,23 +13,23 @@
         el("td", { class: "num", text: formatMoney(tier.transfer_limit_day_cents) }),
       );
     }
-    if (kind === "bonus") {
+    if (kind === "types") {
       return el("tr", {},
         el("td", { text: tier.name }),
         el("td", { class: "num", text: formatMoney(tier.monthly_fee_cents) }),
-        el("td", { class: "num", text: "+" + percent(tier.savings_bonus_bps) }),
-        el("td", { class: "num", text: auto }),
+        el("td", { class: "num", text: tier.savings_monthly_fee_cents > 0 ? formatMoney(tier.savings_monthly_fee_cents) : "Free" }),
+        el("td", { class: "num", text: percent(tier.checking_apr_bps) }),
+        el("td", { class: "num", text: percent(tier.savings_apr_bps) }),
       );
     }
     return el("tr", {},
       el("td", { text: tier.name }),
       el("td", { class: "num", text: formatMoney(tier.monthly_fee_cents) }),
-      el("td", { class: "num", text: "+" + percent(tier.savings_bonus_bps) }),
-      el("td", { class: "num", text: formatMoney(tier.transfer_limit_day_cents) }),
+      el("td", { class: "num", text: tier.savings_monthly_fee_cents > 0 ? formatMoney(tier.savings_monthly_fee_cents) : "Free" }),
+      el("td", { class: "num", text: percent(tier.checking_apr_bps) }),
+      el("td", { class: "num", text: percent(tier.savings_apr_bps) }),
       el("td", { class: "num", text: formatMoney(tier.debit_daily_limit_cents) }),
-      el("td", { class: "num", text: formatMoney(tier.credit_limit_cents) }),
-      el("td", { class: "num", text: percent(tier.credit_apr_bps) }),
-      el("td", { class: "num", text: auto }),
+      el("td", { class: "num", text: formatMoney(tier.transfer_limit_day_cents) }),
     );
   }
 
@@ -48,11 +40,12 @@
       const kind = table.getAttribute("data-tier-table") || "full";
       clear(tbody);
       if (!tiers.length) continue;
-      for (const tier of tiers) tbody.append(tierRow(tier, kind));
+      for (const tier of tiers) tbody.append(typeRow(tier, kind));
     }
   }
 
   function fillStats(stats) {
+    const r = stats.rates || {};
     const values = {
       members: String(stats.members),
       accounts: String(stats.accounts),
@@ -60,11 +53,21 @@
       notes: stats.notes_outstanding,
       credit: stats.credit_outstanding,
       updated: formatDate(stats.updated_at),
-      "rate-savings": stats.rates ? percent(stats.rates.savings_apr_bps) : "",
-      "rate-checking": stats.rates ? percent(stats.rates.checking_apr_bps) : "",
-      "rate-transfer-fee": stats.rates ? percent(stats.rates.transfer_fee_bps) : "",
-      "rate-note-denominations": stats.rates && stats.rates.note_denominations_cents
-        ? stats.rates.note_denominations_cents.map((c) => formatMoney(c).replace(".00", "")).join(", ")
+      "rate-savings": r.savings_apr_bps !== undefined ? percent(r.savings_apr_bps) : "",
+      "rate-checking": r.checking_apr_bps !== undefined ? percent(r.checking_apr_bps) : "",
+      "rate-transfer-fee": r.transfer_fee_bps !== undefined ? percent(r.transfer_fee_bps) : "",
+      "rate-credit-apr": r.credit_apr_bps !== undefined ? percent(r.credit_apr_bps) : "",
+      "rate-card-fee": r.card_fee_cents !== undefined ? formatMoney(r.card_fee_cents) : "",
+      "rate-cash-advance-fee": r.cash_advance_fee_bps !== undefined ? percent(r.cash_advance_fee_bps) : "",
+      "rate-cash-advance-min": r.cash_advance_min_fee_cents !== undefined ? formatMoney(r.cash_advance_min_fee_cents) : "",
+      "rate-credit-late-fee": r.credit_late_fee_cents !== undefined ? formatMoney(r.credit_late_fee_cents) : "",
+      "rate-credit-plus-fee": r.credit_plus_fee_cents !== undefined ? formatMoney(r.credit_plus_fee_cents) : "",
+      "rate-credit-card-max": r.credit_card_max_cents !== undefined ? formatMoney(r.credit_card_max_cents) : "",
+      "rate-credit-plus-max": r.credit_plus_max_cents !== undefined ? formatMoney(r.credit_plus_max_cents) : "",
+      "rate-rush-cheque-fee": r.rush_cheque_fee_cents !== undefined ? formatMoney(r.rush_cheque_fee_cents) : "",
+      "rate-returned-payment-fee": r.returned_payment_fee_cents !== undefined ? formatMoney(r.returned_payment_fee_cents) : "",
+      "rate-note-denominations": r.note_denominations_cents
+        ? r.note_denominations_cents.map((c) => formatMoney(c).replace(".00", "")).join(", ")
         : "",
     };
     for (const node of document.querySelectorAll("[data-stat]")) {
@@ -81,7 +84,7 @@
         node.append(values[key]);
       }
     }
-    fillTiers(stats.tiers || []);
+    fillTiers(stats.account_types || stats.tiers || []);
     for (const note of document.querySelectorAll("[data-rates-note]")) {
       note.textContent = "Figures come from the live schedule in the Core. Page read: " + (values.updated || "just now") + ".";
     }

@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
 import type { Db, Queryable } from "./db.js";
 import type { Config } from "./config.js";
-import { fail, formatMoney, isCents, newId } from "./util.js";
+import { fail, formatMoney, isCents, newId, randomToken } from "./util.js";
 import { encryptSecret, decryptSecret, pinHash, safeEqual, hmacHex } from "./crypto.js";
 import { post, GL } from "./ledger.js";
-import { getTier } from "./tiers.js";
+import { getTier, getSetting } from "./tiers.js";
 import { notify } from "./notifications.js";
 import { accountView, type AccountRow } from "./bank.js";
 import { createSession, type MemberRow } from "./auth.js";
@@ -26,8 +26,25 @@ export interface CardRow {
   pin_hash: string;
   status: string;
   daily_limit_cents: string;
+  disk_key_hash: string | null;
   created_at: string;
   cancelled_at: string | null;
+}
+
+export const CARD_KIND_NAMES: Record<string, string> = {
+  debit: "Emerald Card",
+  credit: "Credit Card",
+  credit_plus: "Credit Plus",
+};
+
+function diskKeyHash(config: Config, key: string): string {
+  return hmacHex(config.secret, `disk:${key}`);
+}
+
+export async function cardByKey(q: Queryable, config: Config, key: string, lock = false): Promise<CardRow | undefined> {
+  if (!key || key.length > 200) return undefined;
+  const rows = await q.query<CardRow>(`SELECT * FROM cards WHERE disk_key_hash = $1${lock ? " FOR UPDATE" : ""}`, [diskKeyHash(config, key)]);
+  return rows.rows[0];
 }
 
 export function luhnCheckDigit(prefix: string): string {
@@ -80,7 +97,7 @@ function normalizeCardNumber(input: unknown): string {
   return String(input ?? "").replace(/[^0-9]/g, "");
 }
 
-function cardExpired(card: { exp_month: number; exp_year: number }, now: Date): boolean {
+export function cardExpired(card: { exp_month: number; exp_year: number }, now: Date): boolean {
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
   return year > card.exp_year || (year === card.exp_year && month > card.exp_month);
@@ -128,7 +145,7 @@ async function canManageCard(q: Queryable, card: CardRow, memberId: string): Pro
 }
 
 export async function cardDailyLimit(q: Queryable, card: CardRow): Promise<number> {
-  if (card.kind === "credit") return Number.MAX_SAFE_INTEGER;
+  if (card.kind !== "debit") return Number.MAX_SAFE_INTEGER;
   let tierId: string | null = null;
   if (card.corporation_id) tierId = "business";
   else if (card.member_id) {
@@ -145,14 +162,14 @@ export async function cardDailyLimit(q: Queryable, card: CardRow): Promise<numbe
 export async function createCard(
   q: Queryable,
   config: Config,
-  input: { kind: "debit" | "credit"; memberId: string; accountId?: string | null; creditAccountId?: string | null; corporationId?: string | null; label?: string; pin: string; dailyLimitCents?: number; now?: Date },
+  input: { kind: "debit" | "credit" | "credit_plus"; memberId: string; accountId?: string | null; creditAccountId?: string | null; corporationId?: string | null; label?: string; pin: string; dailyLimitCents?: number; now?: Date; feeWaived?: boolean },
 ): Promise<CardRow> {
   if (!/^\d{4}$/.test(input.pin)) fail("invalid", "PIN must be 4 digits");
   const now = input.now ?? new Date();
   const number = newCardNumber();
   const cvv = randomDigits(3).padStart(3, "0");
   const id = newId("CARD", 4);
-  const label = (input.label ?? "").trim().slice(0, 40) || (input.kind === "debit" ? "Emerald Debit" : "Emerald Credit");
+  const label = (input.label ?? "").trim().slice(0, 40) || CARD_KIND_NAMES[input.kind] || "Card";
   const expMonth = now.getUTCMonth() + 1;
   const expYear = now.getUTCFullYear() + 3;
   const rows = await q.query<CardRow>(
@@ -175,6 +192,22 @@ export async function createCard(
       input.dailyLimitCents ?? 0,
     ],
   );
+  if (!input.feeWaived && !input.corporationId) {
+    const fee = Number(await getSetting<number>(q, "card_fee_cents", 1500));
+    if (fee > 0) {
+      const cash = await q.query<AccountRow>("SELECT * FROM accounts WHERE member_id = $1 AND kind = 'checking' AND status = 'open' ORDER BY opened_at, id LIMIT 1", [input.memberId]);
+      const payer = cash.rows[0];
+      if (!payer || Number(payer.balance_cents) < fee) fail("insufficient_funds", `Your checking account needs ${formatMoney(fee)} for the card fee`, 403);
+      await post(q, {
+        kind: "card_fee",
+        memo: `Card fee: ${label}`,
+        legs: [{ account: payer.id, amount: -fee }, { account: GL.fees, amount: fee }],
+        actor: { type: "member", id: input.memberId },
+        now,
+      });
+      await notify(q, input.memberId, "card_fee", "Card fee", `${formatMoney(fee)} was taken from ${payer.id} for your new card ending ${number.slice(-4)}.`);
+    }
+  }
   return rows.rows[0];
 }
 
@@ -196,12 +229,57 @@ export async function issueCreditCard(db: Db, config: Config, input: { memberId:
   if (String(input.pin ?? "").length !== 4) fail("invalid", "PIN must be 4 digits");
   const creditAccountId = String(input.creditAccountId ?? "");
   return db.tx(async (q) => {
-    const rows = await q.query<{ id: string; member_id: string; status: string }>("SELECT id, member_id, status FROM credit_accounts WHERE id = $1", [creditAccountId]);
+    const rows = await q.query<{ id: string; member_id: string; status: string; product: string }>("SELECT id, member_id, status, product FROM credit_accounts WHERE id = $1", [creditAccountId]);
     const credit = rows.rows[0];
     if (!credit || credit.member_id !== input.memberId) fail("account_not_found", "Credit account not found", 404);
     if (credit.status !== "active") fail("account_frozen", "This credit account is not active");
-    const card = await createCard(q, config, { kind: "credit", memberId: input.memberId, creditAccountId: credit.id, label: input.label ? String(input.label) : undefined, pin: String(input.pin) });
+    const kind = credit.product === "credit_plus" ? "credit_plus" : "credit";
+    const card = await createCard(q, config, { kind, memberId: input.memberId, creditAccountId: credit.id, label: input.label ? String(input.label) : undefined, pin: String(input.pin) });
     return cardDetail(config, card);
+  });
+}
+
+export async function replaceCard(db: Db, config: Config, input: { memberId: string; cardId: string; pin?: unknown; label?: unknown }) {
+  if (!/^\d{4}$/.test(String(input.pin ?? ""))) fail("invalid", "PIN must be 4 digits");
+  return db.tx(async (q) => {
+    const rows = await q.query<CardRow>("SELECT * FROM cards WHERE id = $1 FOR UPDATE", [input.cardId]);
+    const old = rows.rows[0];
+    if (!old) fail("card_not_found", "Card not found", 404);
+    if (!(await canManageCard(q, old, input.memberId))) fail("forbidden", "That card is not yours", 403);
+    if (old.member_id !== input.memberId) fail("forbidden", "Only the card holder can replace this card", 403);
+    if (old.kind !== "debit") {
+      const creditRows = await q.query<{ status: string }>("SELECT status FROM credit_accounts WHERE id = $1", [old.credit_account_id]);
+      if (!creditRows.rows[0] || creditRows.rows[0].status !== "active") fail("account_frozen", "This credit account is not active", 403);
+    }
+    await q.query("UPDATE cards SET status = 'cancelled', cancelled_at = now(), disk_key_hash = NULL WHERE id = $1", [old.id]);
+    const card = await createCard(q, config, {
+      kind: old.kind as "debit" | "credit" | "credit_plus",
+      memberId: old.member_id,
+      accountId: old.account_id,
+      creditAccountId: old.credit_account_id,
+      label: input.label ? String(input.label) : old.label,
+      pin: String(input.pin),
+      dailyLimitCents: Number(old.daily_limit_cents),
+      feeWaived: old.kind === "credit_plus",
+    });
+    return cardDetail(config, card);
+  });
+}
+
+export async function issueCardDisk(db: Db, config: Config, input: { cardId: string; memberId?: string; staff?: boolean }) {
+  return db.tx(async (q) => {
+    const rows = await q.query<CardRow>("SELECT * FROM cards WHERE id = $1 FOR UPDATE", [input.cardId]);
+    const card = rows.rows[0];
+    if (!card) fail("card_not_found", "Card not found", 404);
+    if (!input.staff && !(await canManageCard(q, card, String(input.memberId ?? "")))) fail("forbidden", "That card is not yours", 403);
+    if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 409);
+    if (card.member_id) {
+      const owner = await q.query<{ status: string }>("SELECT status FROM members WHERE id = $1", [card.member_id]);
+      if (!owner.rows[0] || owner.rows[0].status === "closed") fail("account_closed", "This membership is closed", 403);
+    }
+    const key = `euc_card_${randomToken(24)}`;
+    await q.query("UPDATE cards SET disk_key_hash = $2 WHERE id = $1", [card.id, diskKeyHash(config, key)]);
+    return { card: cardView(card), card_key: key, color: card.kind === "debit" ? "green" : card.kind === "credit" ? "blue" : "gold" };
   });
 }
 
@@ -257,26 +335,29 @@ export async function cancelCard(db: Db, input: { memberId: string; cardId: stri
   });
 }
 
-export async function cardSignin(db: Db, config: Config, input: { card_number?: unknown; pin?: unknown }, ttlSec: number, now = new Date()) {
-  const number = normalizeCardNumber(input.card_number);
+export async function cardSignin(db: Db, config: Config, input: { card_number?: unknown; card_key?: unknown; pin?: unknown }, ttlSec: number, now = new Date()) {
   const pin = String(input.pin ?? "");
-  if (!luhnValid(number) || !/^\d{4}$/.test(pin)) fail("invalid_credentials", "Wrong card number or PIN", 401);
-  const rows = await db.query<CardRow>("SELECT * FROM cards WHERE number_hash = $1", [hmacHex(config.secret, `card:${number}`)]);
-  const card = rows.rows[0];
-  if (!card || !safeEqual(pinHash(config.secret, card.id, pin), card.pin_hash)) fail("invalid_credentials", "Wrong card number or PIN", 401);
+  if (!/^\d{4}$/.test(pin)) fail("invalid_credentials", "Wrong card or PIN", 401);
+  let card: CardRow | undefined;
+  const key = typeof input.card_key === "string" ? input.card_key.trim() : "";
+  if (key) {
+    card = await cardByKey(db, config, key);
+  } else {
+    const number = normalizeCardNumber(input.card_number);
+    if (!luhnValid(number)) fail("invalid_credentials", "Wrong card number or PIN", 401);
+    const rows = await db.query<CardRow>("SELECT * FROM cards WHERE number_hash = $1", [hmacHex(config.secret, `card:${number}`)]);
+    card = rows.rows[0];
+  }
+  if (!card || !safeEqual(pinHash(config.secret, card.id, pin), card.pin_hash)) fail("invalid_credentials", "Wrong card or PIN", 401);
+  if (card.kind !== "debit") fail("not_a_debit_card", "Credit cards cannot sign in. Use Cash advance at the ATM.", 403);
   if (card.status === "frozen") fail("card_frozen", "This card is frozen", 403);
   if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 403);
   if (cardExpired(card, now)) fail("card_expired", "This card has expired", 403);
   const memberRows = await db.query<MemberRow>("SELECT * FROM members WHERE id = $1", [card.member_id]);
   const member = memberRows.rows[0];
   if (!member || member.status === "closed") fail("account_closed", "This membership is closed", 403);
-  if (card.kind === "debit") {
-    const account = await db.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [card.account_id]);
-    if (!account.rows[0] || account.rows[0].status !== "open") fail("account_frozen", "This card's account cannot send money right now", 403);
-  } else {
-    const credit = await db.query<{ status: string }>("SELECT status FROM credit_accounts WHERE id = $1", [card.credit_account_id]);
-    if (!credit.rows[0] || credit.rows[0].status !== "active") fail("account_frozen", "This credit account is not active", 403);
-  }
+  const account = await db.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [card.account_id]);
+  if (!account.rows[0] || account.rows[0].status !== "open") fail("account_frozen", "This card's account cannot send money right now", 403);
   const session = await createSession(db, "member", member.id, ttlSec, now);
   return { member, card: cardView(card), session };
 }
@@ -284,6 +365,7 @@ export async function cardSignin(db: Db, config: Config, input: { card_number?: 
 export interface CardPaymentInput {
   cardId?: string;
   cardNumber?: string;
+  cardKey?: string;
   pin: string;
   payeeAccountId: string;
   amountCents: number;
@@ -303,6 +385,8 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
     if (input.cardId) {
       const rows = await q.query<CardRow>("SELECT * FROM cards WHERE id = $1 FOR UPDATE", [input.cardId]);
       card = rows.rows[0];
+    } else if (input.cardKey) {
+      card = await cardByKey(q, config, input.cardKey, true);
     } else {
       const number = normalizeCardNumber(input.cardNumber);
       if (!luhnValid(number)) fail("invalid_credentials", "Wrong card number or PIN", 401);
@@ -421,7 +505,7 @@ export async function cardPayByMember(db: Db, config: Config, input: { memberId:
   });
 }
 
-export async function payWithCardAtPos(db: Db, config: Config, device: { kind: string; owner_type: string | null; owner_id: string | null }, input: { card_number?: unknown; pin?: unknown; amountCents?: unknown; memo?: unknown; idempotencyKey?: unknown }) {
+export async function payWithCardAtPos(db: Db, config: Config, device: { kind: string; owner_type: string | null; owner_id: string | null }, input: { card_number?: unknown; card_key?: unknown; pin?: unknown; amountCents?: unknown; memo?: unknown; idempotencyKey?: unknown }) {
   if (device.kind !== "pocket" || device.owner_type !== "member" || !device.owner_id) fail("forbidden", "This device cannot take card payments", 403);
   const merchant = await db.query<AccountRow>(
     "SELECT * FROM accounts WHERE member_id = $1 AND kind = 'checking' AND status <> 'closed' ORDER BY opened_at, id LIMIT 1",
@@ -431,8 +515,10 @@ export async function payWithCardAtPos(db: Db, config: Config, device: { kind: s
   const amount = input.amountCents;
   if (typeof amount !== "number") fail("invalid", "Invalid amount_cents");
   const key = typeof input.idempotencyKey === "string" && input.idempotencyKey.length >= 8 ? `pos:${device.owner_id}:${input.idempotencyKey}` : null;
+  const cardKey = typeof input.card_key === "string" && input.card_key.trim() ? input.card_key.trim() : undefined;
   return performCardPayment(db, config, {
-    cardNumber: String(input.card_number ?? ""),
+    cardKey,
+    cardNumber: cardKey ? undefined : String(input.card_number ?? ""),
     pin: String(input.pin ?? ""),
     payeeAccountId: merchant.rows[0].id,
     amountCents: amount,

@@ -2,9 +2,10 @@ const NAV = [
   ["/personal", "Personal", "personal"],
   ["/business-banking", "Business", "business"],
   ["/rates", "Rates & Fees", "rates"],
-  ["/membership", "Membership", "membership"],
-  ["/emerald-card", "Emerald Card", "card"],
+  ["/membership", "Account types", "membership"],
+  ["/emerald-card", "Cards", "card"],
   ["/borrowing", "Borrowing", "borrowing"],
+  ["/helpdesk", "HelpDesk", "helpdesk"],
   ["/about", "About", "about"],
 ];
 
@@ -12,7 +13,7 @@ export function mast(active) {
   const links = NAV.map(([href, label, key]) => `<a${key === active ? ' class="active"' : ""} href="${href}">${label}</a>`).join("\n    ");
   return `<div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
-  <nav><a href="/help">Help</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
+  <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
 </div></div>
 <header class="masthead"><div class="wrap">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
@@ -28,11 +29,11 @@ export function foot() {
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Savings, cards, credit, cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Emerald Card</a></li><li><a href="/borrowing">Borrowing</a></li><li><a href="/membership">Membership</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -40,12 +41,12 @@ export function foot() {
     </div>
     <div>
       <h4>About the Union</h4>
-      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/help">Help</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
+      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/helpdesk">HelpDesk</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
     </div>
   </div>
   <div class="footbase">
     <span>Emerald Union of Credit. Member accounts are held by the EUC Core.</span>
-    <nav><a href="/rates">Rates &amp; Fees</a><a href="/help">Help</a><a href="/legal">Legal</a></nav>
+    <nav><a href="/rates">Rates &amp; Fees</a><a href="/helpdesk">HelpDesk</a><a href="/legal">Legal</a></nav>
   </div>
 </div></footer>`;
 }
@@ -111,7 +112,7 @@ export function loginForm() {
   </form>`;
 }
 
-export const SIDEBAR_HELP = box("Need a hand?", `<p>Read the <a href="/help">answers to common questions</a>, or find out <a href="/contact">how to reach the Union</a>.</p>`);
-export const SIDEBAR_OPEN = box("Open an account", `<p>A new membership opens with an Everyday Checking account and an Emerald Savings account. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p>`);
-export const SIDEBAR_RATES = linkBox("Rates and products", [["/rates", "Rates & Fees"], ["/membership", "Membership tiers"], ["/personal", "Personal banking"], ["/emerald-card", "Emerald Card"], ["/borrowing", "Borrowing"]]);
-export const SIDEBAR_BUSINESS = linkBox("Business banking", [["/business-banking", "Business banking"], ["/rates", "Rates & Fees"], ["/membership", "Membership tiers"], ["/help", "Business questions"]]);
+export const SIDEBAR_HELP = box("Need a hand?", `<p>Read <a href="/helpdesk">HelpDesk</a> for answers to common questions. Sign in and open HelpDesk to send a ticket to staff.</p>`);
+export const SIDEBAR_OPEN = box("Open an account", `<p>A new membership opens with a Freedom Checking account. Add a Freedom Savings account any time. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p>`);
+export const SIDEBAR_RATES = linkBox("Rates and products", [[ "/rates", "Rates & Fees" ], [ "/membership", "Account types" ], [ "/personal", "Personal banking" ], [ "/emerald-card", "Cards" ], [ "/borrowing", "Borrowing" ]]);
+export const SIDEBAR_BUSINESS = linkBox("Business banking", [[ "/business-banking", "Business banking" ], [ "/rates", "Rates & Fees" ], [ "/membership", "Account types" ], [ "/helpdesk", "HelpDesk" ]]);

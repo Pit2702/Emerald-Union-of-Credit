@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rates & Fees | Emerald Union of Credit</title>
-<meta name="description" content="Live savings and checking rates, tier limits, credit rates, card limits and the fees charged by the Emerald Union of Credit.">
+<meta name="description" content="Live savings and checking rates, account types, credit rates, Credit Plus, card and cash advance fees charged by the Emerald Union of Credit.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
 <div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
-  <nav><a href="/help">Help</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
+  <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
 </div></div>
 <header class="masthead"><div class="wrap">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
@@ -19,9 +19,10 @@
     <a href="/personal">Personal</a>
     <a href="/business-banking">Business</a>
     <a class="active" href="/rates">Rates & Fees</a>
-    <a href="/membership">Membership</a>
-    <a href="/emerald-card">Emerald Card</a>
+    <a href="/membership">Account types</a>
+    <a href="/emerald-card">Cards</a>
     <a href="/borrowing">Borrowing</a>
+    <a href="/helpdesk">HelpDesk</a>
     <a href="/about">About</a>
   </nav>
   <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
@@ -38,21 +39,30 @@
 
     <h2>Interest rates</h2>
     <div class="rateboard">
-      <div class="rb"><p class="k">Savings, base rate</p><p class="v" data-rate="savings">...</p><p class="s">a year, before your tier bonus</p></div>
-      <div class="rb"><p class="k">Checking, base rate</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Freedom Savings</p><p class="v" data-rate="savings">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Freedom Checking</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Credit and Credit Plus</p><p class="v" data-rate="credit-apr">...</p><p class="s">a year</p></div>
       <div class="rb"><p class="k">Transfer fee</p><p class="v" data-rate="transfer-fee">...</p><p class="s">of each transfer</p></div>
     </div>
-    <p style="margin-top:12px;">Interest is worked out daily on the balance and posted once a day. Emerald Savings pays the savings base rate plus your tier's bonus. Everyday Checking pays the checking base rate with no bonus. Credit is charged differently, as described below.</p>
+    <p style="margin-top:12px;">Interest is worked out daily on the balance and posted once a day. Each account type has its own checking and savings rate. Credit is charged differently, as described below.</p>
 
-    <h2>Tier schedule</h2>
+    <h2>Account types</h2>
     <div class="table-wrap">
-      <table data-tier-table="full">
-        <thead><tr><th>Tier</th><th class="num">Monthly fee</th><th class="num">Savings bonus</th><th class="num">Transfers a day</th><th class="num">Debit card a day</th><th class="num">Credit limit</th><th class="num">Credit APR</th><th class="num">Auto tier at</th></tr></thead>
+      <table data-tier-table="types">
+        <thead><tr><th>Account type</th><th class="num">Monthly checking fee</th><th class="num">Savings monthly fee</th><th class="num">Checking APR</th><th class="num">Savings APR</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <p class="fineprint" data-rates-note>Figures come from the live schedule in the Core.</p>
-    <p><strong>Auto tier at</strong> is the total of your checking and savings balances at which the tier starts by itself. "Staff only" means a member of staff sets that tier. Business is set for registered corporations.</p>
+    <p>Monthly fees come from your checking account on day 1 of each month. The savings monthly fee comes from your savings account, and is free on Century Savings.</p>
+
+    <h2>Limits by account type</h2>
+    <div class="table-wrap">
+      <table data-tier-table="limits">
+        <thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
 
     <h2>Fees</h2>
     <div class="table-wrap">
@@ -60,30 +70,40 @@
         <thead><tr><th>Service</th><th>Fee today</th></tr></thead>
         <tbody>
           <tr><td>Transfer to another account or member</td><td data-rate="transfer-fee">...</td></tr>
-          <tr><td>Monthly tier fee</td><td>Shown for each tier in the schedule above</td></tr>
+          <tr><td>Monthly checking fee</td><td>Shown for each account type above</td></tr>
+          <tr><td>Monthly savings fee</td><td>Shown for each account type above</td></tr>
+          <tr><td>Card fee (new card or replacement)</td><td data-rate="card-fee">...</td></tr>
+          <tr><td>Credit Plus card replacement</td><td>Free</td></tr>
+          <tr><td>Credit Plus monthly fee</td><td data-rate="credit-plus-fee">... from checking on day 1</td></tr>
+          <tr><td>Cash advance fee</td><td data-rate="cash-advance-fee">... of the advance, minimum <span data-rate="cash-advance-min">...</span></td></tr>
+          <tr><td>Late credit card payment</td><td data-rate="credit-late-fee">...</td></tr>
+          <tr><td>Rush cheque</td><td data-rate="rush-cheque-fee">...</td></tr>
+          <tr><td>Returned payment</td><td data-rate="returned-payment-fee">...</td></tr>
         </tbody>
       </table>
     </div>
-    <p>No other fee is set in the system today. Writing and depositing cheques, redeeming Emerald Notes, standing payments, statements, freezing or cancelling a card, opening a Credit Line, registering a corporation, invoices and payroll carry no charge. If the Union adds a fee, it is listed on this page.</p>
+    <p>Writing and depositing cheques, redeeming Emerald Notes, standing payments, statements and receipts, freezing or cancelling a card, and bank charges on Emerald Notes carry no fee. If the Union adds a fee, it is listed on this page.</p>
 
     <h2>Notes in circulation</h2>
-    <p>Emerald Notes are printed in these values: <strong data-rate="note-denominations">...</strong>. Notes are issued by the Mint desk and redeemed for their full value.</p>
+    <p>Emerald Notes are printed in these values: <strong data-rate="note-denominations">...</strong>. Notes are issued by the ATM and the Mint desk and redeemed for their full value.</p>
 
-    <h2>Credit interest and payments</h2>
+    <h2>Credit, Credit Plus and cash advances</h2>
     <ul>
-      <li>Each tier sets a credit limit and a credit APR. The APR is the yearly rate.</li>
+      <li>Credit and Credit Plus share one APR. The APR is the yearly rate.</li>
+      <li>The Emerald Credit Card limit is up to <strong data-rate="credit-card-max">...</strong>. Credit Plus is up to <strong data-rate="credit-plus-max">...</strong> and is open to Freedom Plus and Century Checking members.</li>
+      <li>Send a credit request in online banking. Staff approve it at your requested limit, or offer a lower limit that you can accept or decline.</li>
       <li>Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later.</li>
       <li>The minimum payment is the larger of $10.00 or 5% of the statement balance.</li>
-      <li>If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
-      <li>You can pay the Credit Line from your accounts at any time, before or after the statement.</li>
+      <li>A late payment adds the late fee to your balance. If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
+      <li>A cash advance at the ATM adds the cash advance fee to your credit balance, and interest starts that day.</li>
     </ul>
-    <p>Questions about a figure? See <a href="/help">Help</a> or <a href="/contact">Contact</a>.</p>
+    <p>Questions about a figure? See <a href="/helpdesk">HelpDesk</a> or <a href="/contact">Contact</a>.</p>
   </div>
   <aside class="sidebar">
-    <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with an Everyday Checking account and an Emerald Savings account. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
-    <div class="box"><h2 class="box-head">More on rates</h2><div class="box-body"><ul class="linklist"><li><a href="/membership">How tiers work</a></li><li><a href="/borrowing">Credit Line</a></li><li><a href="/emerald-card">Card limits</a></li><li><a href="/help">Help</a></li></ul></div></div>
+    <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with a Freedom Checking account. Add a Freedom Savings account any time. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
+    <div class="box"><h2 class="box-head">More on rates</h2><div class="box-body"><ul class="linklist"><li><a href="/membership">How account types work</a></li><li><a href="/borrowing">Credit and Credit Plus</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/helpdesk">HelpDesk</a></li></ul></div></div>
     <div class="box"><h2 class="box-head">Rates can change</h2><div class="box-body"><p>The Union sets rates and fees and may change them. The schedule on this page is the one in force now.</p></div></div>
-    <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read the <a href="/help">answers to common questions</a>, or find out <a href="/contact">how to reach the Union</a>.</p></div></div>
+    <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read <a href="/helpdesk">HelpDesk</a> for answers to common questions. Sign in and open HelpDesk to send a ticket to staff.</p></div></div>
   </aside>
 </section>
 
@@ -91,11 +111,11 @@
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Savings, cards, credit, cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Emerald Card</a></li><li><a href="/borrowing">Borrowing</a></li><li><a href="/membership">Membership</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -103,12 +123,12 @@
     </div>
     <div>
       <h4>About the Union</h4>
-      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/help">Help</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
+      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/helpdesk">HelpDesk</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
     </div>
   </div>
   <div class="footbase">
     <span>Emerald Union of Credit. Member accounts are held by the EUC Core.</span>
-    <nav><a href="/rates">Rates &amp; Fees</a><a href="/help">Help</a><a href="/legal">Legal</a></nav>
+    <nav><a href="/rates">Rates &amp; Fees</a><a href="/helpdesk">HelpDesk</a><a href="/legal">Legal</a></nav>
   </div>
 </div></footer>
 

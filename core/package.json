@@ -1,6 +1,6 @@
 {
   "name": "@euc/core",
-  "version": "11.5.1",
+  "version": "12.0.0",
   "private": true,
   "type": "module",
   "engines": {

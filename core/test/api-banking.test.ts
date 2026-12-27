@@ -4,14 +4,17 @@ import { freshDb, addStaff, testConfig } from "./helper.js";
 import { buildApp } from "../src/app.js";
 import { totpCode } from "../src/crypto.js";
 import { pairStart, pairApprove, pairClaim } from "../src/devices.js";
+import { runMonthlyStatements } from "../src/statements.js";
 
-test("cards, credit, cheques, notes, recurring, corporations and public stats over HTTP", async () => {
+test("cards, credit, cheques, notes, recurring, support, corporations and public stats over HTTP", async () => {
   const db = await freshDb();
   const app = buildApp({ db, config: testConfig });
   const teller = await addStaff(db, "teller2", "teller");
   const manager = await addStaff(db, "manager2", "manager");
-  const staffToken = (await app.inject({ method: "POST", url: "/v1/staff/login", payload: { handle: "teller2", password: teller.password, totp: totpCode(teller.secret) } })).json().session;
+  const tellerToken = (await app.inject({ method: "POST", url: "/v1/staff/login", payload: { handle: "teller2", password: teller.password, totp: totpCode(teller.secret) } })).json().session;
   const managerToken = (await app.inject({ method: "POST", url: "/v1/staff/login", payload: { handle: "manager2", password: manager.password, totp: totpCode(manager.secret) } })).json().session;
+  const tellerAuth = { authorization: `Bearer ${tellerToken}` };
+  const managerAuth = { authorization: `Bearer ${managerToken}` };
 
   const regA = await app.inject({ method: "POST", url: "/v1/members/register", payload: { handle: "alice", password: "alice-password-1", email: "alice@example.com" } });
   const alice = regA.json();
@@ -22,51 +25,82 @@ test("cards, credit, cheques, notes, recurring, corporations and public stats ov
   const bobAuth = { authorization: `Bearer ${bob.session}` };
   const bobChecking = bob.accounts.find((a: { kind: string }) => a.kind === "checking");
 
-  const issue = await app.inject({ method: "POST", url: "/v1/staff/issue", headers: { authorization: `Bearer ${staffToken}` }, payload: { account_id: aliceChecking.id, amount_cents: 200_000, reason: "Seed funds" } });
+  const savings = await app.inject({ method: "POST", url: "/v1/accounts/savings", headers: aliceAuth });
+  assert.equal(savings.statusCode, 201);
+  assert.equal(savings.json().account.name, "Freedom Savings");
+  assert.equal((await app.inject({ method: "POST", url: "/v1/accounts/savings", headers: aliceAuth })).statusCode, 409);
+
+  const issue = await app.inject({ method: "POST", url: "/v1/staff/issue", headers: tellerAuth, payload: { account_id: aliceChecking.id, amount_cents: 300_000, reason: "Seed funds" } });
   assert.equal(issue.statusCode, 200);
+
+  const typeReq = await app.inject({ method: "POST", url: "/v1/account-type/requests", headers: aliceAuth, payload: { type_id: "freedom_plus" } });
+  assert.equal(typeReq.statusCode, 201);
+  const pendingTypes = await app.inject({ method: "GET", url: "/v1/staff/account-type-requests?status=pending", headers: managerAuth });
+  assert.equal(pendingTypes.json().requests.length, 1);
+  const typeDecide = await app.inject({ method: "POST", url: `/v1/staff/account-type-requests/${typeReq.json().request.id}/decide`, headers: managerAuth, payload: { approve: true, note: "Welcome" } });
+  assert.equal(typeDecide.statusCode, 200);
+  const meAfterType = await app.inject({ method: "GET", url: "/v1/me", headers: aliceAuth });
+  assert.equal(meAfterType.json().member.tier_id, "freedom_plus");
+  assert.equal(meAfterType.json().accounts.find((a: { id: string }) => a.id === aliceChecking.id).name, "Freedom Plus");
+  assert.equal(meAfterType.json().tier.name, "Freedom Plus");
 
   const debit = await app.inject({ method: "POST", url: "/v1/cards", headers: aliceAuth, payload: { account_id: aliceChecking.id, pin: "1234", label: "Everyday" } });
   assert.equal(debit.statusCode, 201);
   const debitCard = debit.json().card;
+  assert.equal(debitCard.kind, "debit");
   assert.ok(debitCard.number && debitCard.cvv);
   const cardList = await app.inject({ method: "GET", url: "/v1/cards", headers: aliceAuth });
   assert.equal(cardList.json().cards.length, 1);
   assert.equal(cardList.json().cards[0].number, undefined);
   const cardDetail = await app.inject({ method: "GET", url: `/v1/cards/${debitCard.id}`, headers: aliceAuth });
   assert.equal(cardDetail.json().card.number, debitCard.number);
-  const cardSignin = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_number: debitCard.number, pin: "1234" } });
+  const disk = await app.inject({ method: "POST", url: `/v1/cards/${debitCard.id}/disk`, headers: aliceAuth });
+  assert.equal(disk.statusCode, 200);
+  const cardKey = disk.json().card_key;
+  assert.ok(cardKey.startsWith("euc_card_"));
+  assert.equal(disk.json().color, "green");
+  const cardSignin = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: cardKey, pin: "1234" } });
   assert.equal(cardSignin.statusCode, 200);
   assert.ok(String(cardSignin.headers["set-cookie"]).includes("euc_session="));
   const meByCard = await app.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${cardSignin.json().session}` } });
   assert.equal(meByCard.statusCode, 200);
   assert.equal(meByCard.json().member.handle, "alice");
-  const badSignin = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_number: debitCard.number, pin: "9999" } });
+  const badSignin = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: cardKey, pin: "9999" } });
   assert.equal(badSignin.statusCode, 401);
 
   const pocket = await pairStart(db, { kind: "pocket", label: "Bob Stall" }, 600);
   await pairApprove(db, pocket.code, { type: "member", id: bob.member.id });
   const claimed = await pairClaim(db, { device_id: pocket.device_id, claim_token: pocket.claim_token });
   const posAuth = { authorization: `Bearer ${claimed.device_key}` };
-  const posPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: { ...posAuth, "idempotency-key": "pos-api-0001" }, payload: { card_number: debitCard.number, pin: "1234", amount_cents: 3_000, memo: "Apples" } });
+  const posPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: { ...posAuth, "idempotency-key": "pos-api-0001" }, payload: { card_key: cardKey, pin: "1234", amount_cents: 3_000, memo: "Apples" } });
   assert.equal(posPay.statusCode, 200);
   assert.equal(posPay.json().amount_cents, 3_000);
-  const posReplay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: { ...posAuth, "idempotency-key": "pos-api-0001" }, payload: { card_number: debitCard.number, pin: "1234", amount_cents: 3_000, memo: "Apples" } });
+  const posReplay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: { ...posAuth, "idempotency-key": "pos-api-0001" }, payload: { card_key: cardKey, pin: "1234", amount_cents: 3_000, memo: "Apples" } });
   assert.equal(posReplay.json().replayed, true);
   assert.equal((await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobChecking.id).balance_cents, 3_000);
 
   const freeze = await app.inject({ method: "POST", url: `/v1/cards/${debitCard.id}/freeze`, headers: aliceAuth, payload: { frozen: true } });
   assert.equal(freeze.json().card.status, "frozen");
-  const frozenPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_number: debitCard.number, pin: "1234", amount_cents: 100 } });
+  const frozenPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: cardKey, pin: "1234", amount_cents: 100 } });
   assert.equal(frozenPay.statusCode, 403);
   assert.equal(frozenPay.json().code, "card_frozen");
   await app.inject({ method: "POST", url: `/v1/cards/${debitCard.id}/freeze`, headers: aliceAuth, payload: { frozen: false } });
   const pinChange = await app.inject({ method: "POST", url: `/v1/cards/${debitCard.id}/pin`, headers: aliceAuth, payload: { old_pin: "1234", new_pin: "5678" } });
   assert.equal(pinChange.statusCode, 200);
 
-  const creditOpen = await app.inject({ method: "POST", url: "/v1/credit/open", headers: aliceAuth, payload: { pin: "4321", label: "Emerald Credit" } });
-  assert.equal(creditOpen.statusCode, 201);
-  const creditAccount = creditOpen.json().credit;
-  const creditCard = creditOpen.json().card;
+  const creditApp = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: aliceAuth, payload: { product: "credit", requested_limit_cents: 50_000 } });
+  assert.equal(creditApp.statusCode, 201);
+  assert.equal(creditApp.json().application.status, "pending");
+  const staffApps = await app.inject({ method: "GET", url: "/v1/staff/credit/applications?status=pending", headers: managerAuth });
+  assert.equal(staffApps.json().applications.length, 1);
+  const creditDecide = await app.inject({ method: "POST", url: `/v1/staff/credit/applications/${creditApp.json().application.id}/decide`, headers: managerAuth, payload: { action: "approve" } });
+  assert.equal(creditDecide.statusCode, 200);
+  const creditAccount = creditDecide.json().credit;
+  assert.equal(creditAccount.product, "credit");
+  assert.equal(creditAccount.apr_bps, 1899);
+  const creditCardRes = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, pin: "4321", label: "Emerald Credit" } });
+  assert.equal(creditCardRes.statusCode, 201);
+  const creditCard = creditCardRes.json().card;
   assert.equal(creditCard.kind, "credit");
   const creditPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_number: creditCard.number, pin: "4321", amount_cents: 5_000, memo: "Gloves" } });
   assert.equal(creditPay.statusCode, 200);
@@ -75,37 +109,67 @@ test("cards, credit, cheques, notes, recurring, corporations and public stats ov
   assert.equal(creditList.json().accounts.length, 1);
   assert.equal(creditList.json().accounts[0].balance_cents, 5_000);
   assert.equal(creditList.json().credit_score, 600);
+  assert.equal(creditList.json().applications.length, 1);
   const creditPayoff = await app.inject({ method: "POST", url: "/v1/credit/pay", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, from_account: aliceChecking.id, amount_cents: 5_000 } });
   assert.equal(creditPayoff.statusCode, 200);
   assert.equal(creditPayoff.json().credit.balance_cents, 0);
+  assert.ok(creditPayoff.json().from_entry_id);
   creditList = await app.inject({ method: "GET", url: "/v1/credit", headers: aliceAuth });
   assert.equal(creditList.json().accounts[0].balance_cents, 0);
   const extraCreditCard = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, pin: "2468", label: "Second" } });
   assert.equal(extraCreditCard.statusCode, 201);
 
-  const cheque = await app.inject({ method: "POST", url: "/v1/cheques", headers: aliceAuth, payload: { payee_handle: "bob", amount_cents: 4_000, memo: "Wood" } });
+  const plusApp = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: aliceAuth, payload: { product: "credit_plus", requested_limit_cents: 100_000 } });
+  assert.equal(plusApp.statusCode, 201);
+  const plusDecide = await app.inject({ method: "POST", url: `/v1/staff/credit/applications/${plusApp.json().application.id}/decide`, headers: managerAuth, payload: { action: "approve", limit_cents: 80_000 } });
+  assert.equal(plusDecide.json().status, "offered");
+  const plusAccept = await app.inject({ method: "POST", url: `/v1/credit/applications/${plusApp.json().application.id}/accept`, headers: aliceAuth });
+  assert.equal(plusAccept.statusCode, 200);
+  assert.equal(plusAccept.json().credit.product, "credit_plus");
+  assert.equal(plusAccept.json().credit.credit_limit_cents, 80_000);
+  const plusCardRes = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: plusAccept.json().credit.id, pin: "9753" } });
+  assert.equal(plusCardRes.statusCode, 201);
+  const plusCard = plusCardRes.json().card;
+  assert.equal(plusCard.kind, "credit_plus");
+  const plusDisk = await app.inject({ method: "POST", url: `/v1/cards/${plusCard.id}/disk`, headers: aliceAuth });
+  assert.equal(plusDisk.json().color, "gold");
+  const plusSignin = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: plusDisk.json().card_key, pin: "9753" } });
+  assert.equal(plusSignin.statusCode, 403);
+  assert.equal(plusSignin.json().code, "not_a_debit_card");
+  const advance = await app.inject({ method: "POST", url: "/v1/atm/cash-advance", payload: { card_key: plusDisk.json().card_key, pin: "9753", amount_cents: 10_000, idempotency_key: "atm-adv-0001" } });
+  assert.equal(advance.statusCode, 200);
+  assert.equal(advance.json().fee_cents, 1_000);
+  assert.equal(advance.json().credit.balance_cents, 11_000);
+  assert.equal(advance.json().notes.length, 1);
+  assert.equal(advance.json().notes[0].denomination_cents, 10_000);
+  const advanceReplay = await app.inject({ method: "POST", url: "/v1/atm/cash-advance", payload: { card_key: plusDisk.json().card_key, pin: "9753", amount_cents: 10_000, idempotency_key: "atm-adv-0001" } });
+  assert.equal(advanceReplay.json().replayed, true);
+  assert.equal(advanceReplay.json().tx_id, advance.json().tx_id);
+
+  const cheque = await app.inject({ method: "POST", url: "/v1/staff/cheques", headers: tellerAuth, payload: { handle: "alice", payee_handle: "bob", amount_cents: 4_000, memo: "Wood" } });
   assert.equal(cheque.statusCode, 201);
   const chequeId = cheque.json().cheque.id;
+  const memberCheque = await app.inject({ method: "POST", url: "/v1/cheques", headers: aliceAuth, payload: { payee_handle: "bob", amount_cents: 1_000 } });
+  assert.equal(memberCheque.statusCode, 404);
   const aliceCheques = await app.inject({ method: "GET", url: "/v1/cheques", headers: aliceAuth });
   assert.equal(aliceCheques.json().issued.length, 1);
   const bobCheques = await app.inject({ method: "GET", url: "/v1/cheques", headers: bobAuth });
   assert.equal(bobCheques.json().received.length, 1);
   const deposit = await app.inject({ method: "POST", url: `/v1/cheques/${chequeId}/deposit`, headers: bobAuth, payload: {} });
   assert.equal(deposit.statusCode, 200);
-  assert.equal(deposit.json().account.balance_cents, 12_000);
+  const bobAfterCheque = (await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobChecking.id).balance_cents;
+  assert.equal(bobAfterCheque, 3_000 + 5_000 + 4_000);
 
-  const note = await app.inject({ method: "POST", url: "/v1/staff/notes", headers: { authorization: `Bearer ${staffToken}` }, payload: { handle: "alice", denomination_cents: 1_000 } });
+  const note = await app.inject({ method: "POST", url: "/v1/staff/notes", headers: tellerAuth, payload: { handle: "alice", denomination_cents: 1_000 } });
   assert.equal(note.statusCode, 201);
   const noteData = note.json().note;
   const redeem = await app.inject({ method: "POST", url: "/v1/notes/redeem", headers: bobAuth, payload: { serial: noteData.serial, code: noteData.code } });
   assert.equal(redeem.statusCode, 200);
   assert.equal(redeem.json().account.balance_cents, 13_000);
-  const staffNotes = await app.inject({ method: "GET", url: "/v1/staff/notes?status=redeemed", headers: { authorization: `Bearer ${staffToken}` } });
+  const staffNotes = await app.inject({ method: "GET", url: "/v1/staff/notes?status=redeemed", headers: tellerAuth });
   assert.equal(staffNotes.json().notes.length, 1);
-  const staffCheque = await app.inject({ method: "POST", url: "/v1/staff/cheques", headers: { authorization: `Bearer ${staffToken}` }, payload: { handle: "alice", payee_handle: "bob", amount_cents: 500 } });
-  assert.equal(staffCheque.statusCode, 201);
-  const staffCheques = await app.inject({ method: "GET", url: "/v1/staff/cheques", headers: { authorization: `Bearer ${staffToken}` } });
-  assert.equal(staffCheques.json().cheques.length, 2);
+  const staffCheques = await app.inject({ method: "GET", url: "/v1/staff/cheques", headers: tellerAuth });
+  assert.equal(staffCheques.json().cheques.length, 1);
 
   const recurring = await app.inject({ method: "POST", url: "/v1/recurring", headers: aliceAuth, payload: { from_account: aliceChecking.id, to_handle: "bob", amount_cents: 500, interval_sec: 3600, remaining: 2, memo: "Stipend" } });
   assert.equal(recurring.statusCode, 201);
@@ -121,15 +185,51 @@ test("cards, credit, cheques, notes, recurring, corporations and public stats ov
   await app.inject({ method: "POST", url: "/v1/notifications/read-all", headers: bobAuth });
   assert.equal((await app.inject({ method: "GET", url: "/v1/notifications", headers: bobAuth })).json().unread, 0);
 
+  const ticket = await app.inject({ method: "POST", url: "/v1/support/tickets", headers: bobAuth, payload: { subject: "Card disk question", category: "cards", message: "My card disk does not read at the ATM." } });
+  assert.equal(ticket.statusCode, 201);
+  assert.equal(ticket.json().ticket.priority, false);
+  const ticketId = ticket.json().ticket.id;
+  const aliceTicket = await app.inject({ method: "GET", url: `/v1/support/tickets/${ticketId}`, headers: aliceAuth });
+  assert.equal(aliceTicket.statusCode, 404);
+  const staffTickets = await app.inject({ method: "GET", url: "/v1/staff/support/tickets", headers: tellerAuth });
+  assert.equal(staffTickets.json().tickets.length, 1);
+  const reply = await app.inject({ method: "POST", url: `/v1/staff/support/tickets/${ticketId}/messages`, headers: tellerAuth, payload: { message: "Try the card desk again." } });
+  assert.equal(reply.statusCode, 200);
+  assert.equal(reply.json().ticket.status, "answered");
+  const memberReply = await app.inject({ method: "POST", url: `/v1/support/tickets/${ticketId}/messages`, headers: bobAuth, payload: { message: "Still not working." } });
+  assert.equal(memberReply.json().ticket.status, "open");
+  assert.equal(memberReply.json().messages.length, 3);
+  const closeTicket = await app.inject({ method: "POST", url: `/v1/support/tickets/${ticketId}/close`, headers: bobAuth });
+  assert.equal(closeTicket.json().status, "closed");
+  const afterClose = await app.inject({ method: "POST", url: `/v1/support/tickets/${ticketId}/messages`, headers: bobAuth, payload: { message: "Hello?" } });
+  assert.equal(afterClose.statusCode, 409);
+
+  await runMonthlyStatements(db, new Date("2027-01-01T01:00:00Z"));
   const statementList = await app.inject({ method: "GET", url: `/v1/accounts/${bobChecking.id}/statements`, headers: bobAuth });
   assert.equal(statementList.statusCode, 200);
-  assert.ok(Array.isArray(statementList.json().statements));
+  assert.ok(statementList.json().statements.length >= 1);
+  const statementId = statementList.json().statements[0].id;
+  const statementPdfRes = await app.inject({ method: "GET", url: `/v1/statements/${statementId}.pdf`, headers: bobAuth });
+  assert.equal(statementPdfRes.statusCode, 200);
+  assert.ok(String(statementPdfRes.headers["content-type"]).includes("application/pdf"));
+  assert.equal(statementPdfRes.rawPayload.subarray(0, 5).toString(), "%PDF-");
+  const forbiddenPdf = await app.inject({ method: "GET", url: `/v1/statements/${statementId}.pdf`, headers: aliceAuth });
+  assert.equal(forbiddenPdf.statusCode, 403);
+  const bobHistory = await app.inject({ method: "GET", url: `/v1/accounts/${bobChecking.id}/history`, headers: bobAuth });
+  const entryId = bobHistory.json().entries[0].id;
+  assert.ok(entryId > 0);
+  const receiptRes = await app.inject({ method: "GET", url: `/v1/entries/${entryId}/receipt.pdf`, headers: bobAuth });
+  assert.equal(receiptRes.statusCode, 200);
+  assert.ok(String(receiptRes.headers["content-type"]).includes("application/pdf"));
+  assert.equal(receiptRes.rawPayload.subarray(0, 5).toString(), "%PDF-");
+  const forbiddenReceipt = await app.inject({ method: "GET", url: `/v1/entries/${entryId}/receipt.pdf`, headers: aliceAuth });
+  assert.equal(forbiddenReceipt.statusCode, 403);
 
   const corpRes = await app.inject({ method: "POST", url: "/v1/corporations", headers: aliceAuth, payload: { name: "Emerald Mining Guild", industry: "Mining" } });
   assert.equal(corpRes.statusCode, 201);
   const corp = corpRes.json().corporation;
   await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/officers`, headers: aliceAuth, payload: { handle: "bob", role: "treasurer" } });
-  await app.inject({ method: "POST", url: "/v1/staff/issue", headers: { authorization: `Bearer ${staffToken}` }, payload: { account_id: corp.treasury.id, amount_cents: 20_000, reason: "Capital" } });
+  await app.inject({ method: "POST", url: "/v1/staff/issue", headers: tellerAuth, payload: { account_id: corp.treasury.id, amount_cents: 20_000, reason: "Capital" } });
   const corpTransfer = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/transfers`, headers: bobAuth, payload: { to_handle: "alice", amount_cents: 1_000, memo: "Draw" } });
   assert.equal(corpTransfer.statusCode, 200);
   assert.equal(corpTransfer.json().from.balance_cents, 19_000);
@@ -161,13 +261,86 @@ test("cards, credit, cheques, notes, recurring, corporations and public stats ov
   assert.equal(stats.statusCode, 200);
   assert.equal(stats.json().stats.members, 2);
   assert.equal(stats.json().stats.tiers.length, 4);
+  assert.equal(stats.json().stats.account_types.length, 4);
+  assert.equal(stats.json().stats.rates.credit_apr_bps, 1899);
+  assert.equal(stats.json().stats.rates.card_fee_cents, 1500);
+  assert.equal(stats.json().stats.rates.cash_advance_fee_bps, 500);
   assert.ok(stats.json().stats.deposits_cents > 0);
+  const accountTypes = await app.inject({ method: "GET", url: "/v1/account-types" });
+  assert.equal(accountTypes.json().account_types[0].id, "freedom");
 
-  const audit = await app.inject({ method: "GET", url: "/v1/staff/audit", headers: { authorization: `Bearer ${managerToken}` } });
+  const memberCards = await app.inject({ method: "GET", url: `/v1/staff/members/${alice.member.id}/cards`, headers: tellerAuth });
+  assert.equal(memberCards.json().cards.length, 4);
+  const staffDisk = await app.inject({ method: "POST", url: `/v1/staff/cards/${debitCard.id}/disk`, headers: tellerAuth });
+  assert.equal(staffDisk.statusCode, 200);
+  assert.notEqual(staffDisk.json().card_key, cardKey);
+
+  for (const [url, needle] of [["/", "Emerald Union of Credit"], ["/app", "Move money"], ["/staff", "Staff console"], ["/helpdesk", "HelpDesk"], ["/assets/styles.css", "--green"], ["/assets/app.js", "wizard"], ["/assets/common.js", "EUC"]] as const) {
+    const page = await app.inject({ method: "GET", url });
+    assert.equal(page.statusCode, 200, url);
+    assert.ok(page.body.includes(needle), url);
+  }
+  const helpRedirect = await app.inject({ method: "GET", url: "/help" });
+  assert.equal(helpRedirect.statusCode, 302);
+  const cardsRedirect = await app.inject({ method: "GET", url: "/cards" });
+  assert.equal(cardsRedirect.statusCode, 302);
+  const servicesRedirect = await app.inject({ method: "GET", url: "/services" });
+  assert.equal(servicesRedirect.statusCode, 302);
+
+  const audit = await app.inject({ method: "GET", url: "/v1/staff/audit", headers: managerAuth });
   assert.equal(audit.statusCode, 200);
   assert.equal(audit.json().ok, true);
-  const tellerAudit = await app.inject({ method: "GET", url: "/v1/staff/audit", headers: { authorization: `Bearer ${staffToken}` } });
+  const tellerAudit = await app.inject({ method: "GET", url: "/v1/staff/audit", headers: tellerAuth });
   assert.equal(tellerAudit.statusCode, 403);
+
+  await app.close();
+  await db.close();
+});
+
+test("device pairing needs the right approver", async () => {
+  const db = await freshDb();
+  const app = buildApp({ db, config: testConfig });
+  const reg = await app.inject({ method: "POST", url: "/v1/members/register", payload: { handle: "carol", password: "carol-password-1" } });
+  const carolToken = reg.json().session;
+  const staff = await addStaff(db, "manager2", "manager");
+  const staffToken = (await app.inject({ method: "POST", url: "/v1/staff/login", payload: { handle: "manager2", password: staff.password, totp: totpCode(staff.secret) } })).json().session;
+
+  const atm = (await app.inject({ method: "POST", url: "/v1/pair/start", payload: { kind: "atm", label: "ATM 1" } })).json();
+  assert.match(atm.code, /^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
+  assert.equal((await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } })).json().status, "pending");
+
+  const memberTries = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: atm.code } });
+  assert.equal(memberTries.statusCode, 403);
+  const staffApproves = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${staffToken}` }, payload: { code: atm.code } });
+  assert.equal(staffApproves.statusCode, 200);
+  const wrongClaim = await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: "wrong" } });
+  assert.equal(wrongClaim.statusCode, 403);
+  const claim = (await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } })).json();
+  assert.equal(claim.status, "active");
+  assert.ok(claim.device_key.startsWith("euc_dev_"));
+  const deviceMe = await app.inject({ method: "GET", url: "/v1/device/me", headers: { authorization: `Bearer ${claim.device_key}` } });
+  assert.equal(deviceMe.statusCode, 200);
+  assert.equal(deviceMe.json().device.kind, "atm");
+  assert.equal(deviceMe.json().device.owner_type, "bank");
+  const secondClaim = await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } });
+  assert.equal(secondClaim.statusCode, 409);
+
+  const pocket = (await app.inject({ method: "POST", url: "/v1/pair/start", payload: { kind: "pocket", label: "Carol's pocket computer" } })).json();
+  const staffTriesPocket = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${staffToken}` }, payload: { code: pocket.code } });
+  assert.equal(staffTriesPocket.statusCode, 403);
+  const memberApproves = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code.toLowerCase() } });
+  assert.equal(memberApproves.statusCode, 200);
+  const pocketClaim = (await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: pocket.device_id, claim_token: pocket.claim_token } })).json();
+  assert.equal(pocketClaim.status, "active");
+  const pocketMe = (await app.inject({ method: "GET", url: "/v1/device/me", headers: { authorization: `Bearer ${pocketClaim.device_key}` } })).json();
+  assert.equal(pocketMe.device.owner_type, "member");
+
+  const devices = (await app.inject({ method: "GET", url: "/v1/staff/devices", headers: { authorization: `Bearer ${staffToken}` } })).json();
+  assert.equal(devices.devices.length, 2);
+  const revoke = await app.inject({ method: "POST", url: `/v1/staff/devices/${atm.device_id}/revoke`, headers: { authorization: `Bearer ${staffToken}` } });
+  assert.equal(revoke.statusCode, 200);
+  const afterRevoke = await app.inject({ method: "GET", url: "/v1/device/me", headers: { authorization: `Bearer ${claim.device_key}` } });
+  assert.equal(afterRevoke.statusCode, 401);
 
   await app.close();
   await db.close();

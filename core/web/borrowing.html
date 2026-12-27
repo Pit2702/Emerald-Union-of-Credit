@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Borrowing and the Credit Line | Emerald Union of Credit</title>
-<meta name="description" content="How the Credit Line works at the Emerald Union of Credit: limits by tier, monthly statements, minimum payments, interest after the due date and the credit score.">
+<title>Borrowing, Credit Card and Credit Plus | Emerald Union of Credit</title>
+<meta name="description" content="How credit works at the Emerald Union of Credit: credit requests, the Emerald Credit Card, Credit Plus, monthly statements, late fees, cash advances and the credit score.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
 <div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
-  <nav><a href="/help">Help</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
+  <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
 </div></div>
 <header class="masthead"><div class="wrap">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
@@ -19,9 +19,10 @@
     <a href="/personal">Personal</a>
     <a href="/business-banking">Business</a>
     <a href="/rates">Rates & Fees</a>
-    <a href="/membership">Membership</a>
-    <a href="/emerald-card">Emerald Card</a>
+    <a href="/membership">Account types</a>
+    <a href="/emerald-card">Cards</a>
     <a class="active" href="/borrowing">Borrowing</a>
+    <a href="/helpdesk">HelpDesk</a>
     <a href="/about">About</a>
   </nav>
   <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
@@ -30,24 +31,47 @@
 <section class="pagehead"><div class="wrap">
   <p class="crumbs"><a href="/">Home</a> / Borrowing</p>
   <h1>Borrowing</h1>
-  <p>The Credit Line lets you spend up to a limit set by your tier, then pay it back on a monthly schedule. On-time payments build your credit score.</p>
+  <p>Send a credit request from online banking. Staff approve it or offer a lower limit. Spend with a blue Credit Card or a gold Credit Plus card, then pay it back on a monthly schedule.</p>
 </div></section>
 <section class="wrap layout">
   <div class="prose">
-    <h2>The Credit Line</h2>
-    <p>A Credit Line is a credit account in your name. Open it from the cards page. Its limit and yearly rate (APR) start from your tier.</p>
+    <h2>Two credit lines</h2>
     <ul>
-      <li><strong>Spend.</strong> A credit card issued on the account spends up to the limit. Payments at a Pocket POS count toward the limit.</li>
-      <li><strong>Statements.</strong> Once a month, on your statement day, the Union makes a statement. It shows the balance, a minimum payment and a due date 21 days later.</li>
-      <li><strong>Minimum payment.</strong> The larger of $10.00 or 5% of the statement balance. You can pay more, or the whole balance, at any time.</li>
-      <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
-      <li><strong>Payments.</strong> Pay from your checking or savings account on the cards page. A payment shows on your account history and on the Credit Line at once.</li>
+      <li><strong>Emerald Credit Card (blue disk).</strong> Open to every member, up to <strong data-rate="credit-card-max">...</strong>. Spend at a Pocket POS, or take a cash advance at the ATM.</li>
+      <li><strong>Credit Plus (gold disk).</strong> Up to <strong data-rate="credit-plus-max">...</strong>, open to Freedom Plus and Century Checking members. Costs <strong data-rate="credit-plus-fee">...</strong> a month from your checking account, gives priority HelpDesk, has no daily cash advance limit and free card replacement.</li>
+      <li>You can hold both a Credit Card and Credit Plus at the same time.</li>
+      <li>Both share the same APR: <strong data-rate="credit-apr">...</strong> a year.</li>
     </ul>
 
-    <h2>Limits and rates by tier</h2>
+    <h2>How to get credit</h2>
+    <ol class="steps">
+      <li>Open Credit in online banking and choose the card and the limit you want.</li>
+      <li>Staff check your request. They approve it at the limit you asked for, or offer you a lower limit.</li>
+      <li>If staff offer a lower limit, accept or decline the offer on the Credit page.</li>
+      <li>Once approved, make a card for the credit account. A card fee of <strong data-rate="card-fee">...</strong> comes from your checking account. Then write a disk at the Card Desk or the Mint desk.</li>
+    </ol>
+
+    <h2>Statements and payments</h2>
+    <ul>
+      <li><strong>Statements.</strong> Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later.</li>
+      <li><strong>Minimum payment.</strong> The larger of $10.00 or 5% of the statement balance. You can pay more, or the whole balance, at any time.</li>
+      <li><strong>Late fee.</strong> If the full statement balance is not paid by the due date, <strong data-rate="credit-late-fee">...</strong> is added to your balance.</li>
+      <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
+      <li><strong>Payments.</strong> Pay from your checking or savings account on the Credit page. Every payment gives you a PDF receipt.</li>
+    </ul>
+
+    <h2>Cash advances</h2>
+    <ul>
+      <li>Put a blue or gold disk in the ATM, enter the PIN and pick Cash advance. Credit disks at the ATM only offer a cash advance.</li>
+      <li>The ATM pays out Emerald Notes, and the amount must fit the note values. The printer must hold notes.</li>
+      <li>A cash advance fee of <strong data-rate="cash-advance-fee">...</strong> applies, minimum <strong data-rate="cash-advance-min">...</strong>. It is added to your credit balance.</li>
+      <li>Interest on a cash advance starts that day, not at the statement.</li>
+    </ul>
+
+    <h2>Limits by account type</h2>
     <div class="table-wrap">
-      <table data-tier-table="credit">
-        <thead><tr><th>Tier</th><th class="num">Credit limit</th><th class="num">Credit APR</th></tr></thead>
+      <table data-tier-table="limits">
+        <thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -58,20 +82,20 @@
     <ul>
       <li>Paying the statement in full by the due date raises the score.</li>
       <li>Paying the minimum, or paying late, lowers it.</li>
-      <li>The score is shown with your Credit Line on the cards page.</li>
+      <li>The score is shown on the Credit page in online banking.</li>
     </ul>
 
     <h2>Borrow with care</h2>
-    <p>A Credit Line is a loan, not extra income. Interest is charged on what you do not pay back by the due date. Borrow only what you can repay from your next income, and pay the full statement whenever you can.</p>
+    <p>Credit is a loan, not extra income. Interest is charged on what you do not pay back by the due date. Borrow only what you can repay from your next income, and pay the full statement whenever you can.</p>
 
-    <h2>Ready to open one?</h2>
-    <p><a class="btn" href="/cards">Go to cards and credit</a> <a class="btn ghost" href="/signin">Sign in first</a></p>
+    <h2>Ready to apply?</h2>
+    <p><a class="btn" href="/app#credit">Go to Credit</a> <a class="btn ghost" href="/signin">Sign in first</a></p>
   </div>
   <aside class="sidebar">
-    <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with an Everyday Checking account and an Emerald Savings account. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
-    <div class="box"><h2 class="box-head">Credit</h2><div class="box-body"><ul class="linklist"><li><a href="/emerald-card">Emerald Card</a></li><li><a href="/cards">Cards page</a></li><li><a href="/rates">Rates & Fees</a></li><li><a href="/help">Help with credit</a></li></ul></div></div>
+    <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with a Freedom Checking account. Add a Freedom Savings account any time. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
+    <div class="box"><h2 class="box-head">Credit</h2><div class="box-body"><ul class="linklist"><li><a href="/emerald-card">Cards</a></li><li><a href="/app#credit">Credit page</a></li><li><a href="/rates">Rates & Fees</a></li><li><a href="/helpdesk">HelpDesk with credit</a></li></ul></div></div>
     <div class="box"><h2 class="box-head">Due dates</h2><div class="box-body"><p>A statement is due 21 days after it is made. Interest is charged only on the part still unpaid after that date.</p></div></div>
-    <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read the <a href="/help">answers to common questions</a>, or find out <a href="/contact">how to reach the Union</a>.</p></div></div>
+    <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read <a href="/helpdesk">HelpDesk</a> for answers to common questions. Sign in and open HelpDesk to send a ticket to staff.</p></div></div>
   </aside>
 </section>
 
@@ -79,11 +103,11 @@
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Savings, cards, credit, cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Emerald Card</a></li><li><a href="/borrowing">Borrowing</a></li><li><a href="/membership">Membership</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -91,12 +115,12 @@
     </div>
     <div>
       <h4>About the Union</h4>
-      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/help">Help</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
+      <ul><li><a href="/about">About</a></li><li><a href="/security">Security</a></li><li><a href="/helpdesk">HelpDesk</a></li><li><a href="/contact">Contact</a></li><li><a href="/legal">Legal</a></li></ul>
     </div>
   </div>
   <div class="footbase">
     <span>Emerald Union of Credit. Member accounts are held by the EUC Core.</span>
-    <nav><a href="/rates">Rates &amp; Fees</a><a href="/help">Help</a><a href="/legal">Legal</a></nav>
+    <nav><a href="/rates">Rates &amp; Fees</a><a href="/helpdesk">HelpDesk</a><a href="/legal">Legal</a></nav>
   </div>
 </div></footer>
 

@@ -1,6 +1,10 @@
 local httpc = require("lib.http")
 local ui = require("lib.ui")
+local carddisk = require("lib.disk")
 local M = {}
+
+local KIND_NAMES = { debit = "Emerald Card (debit)", credit = "Credit Card", credit_plus = "Credit Plus" }
+local COLORS = { debit = "GREEN", credit = "BLUE", credit_plus = "GOLD" }
 
 local function signIn(cfg)
   while true do
@@ -141,6 +145,82 @@ local function writeCheque(cfg, token)
   showPrinted("Cheque", lines, "EUC Cheque " .. cheque.id)
 end
 
+local function writeCardDisk(cfg, token)
+  if not peripheral.find("drive") then
+    ui.bad("No disk drive found.")
+    ui.pause()
+    return nil
+  end
+  ui.title("Write a card disk")
+  local handle = (ui.ask("Member handle") or ""):gsub("^@", "")
+  if handle == "" then
+    return nil
+  end
+  local found, err = httpc.request(cfg, "GET", "/v1/staff/members?q=" .. handle, nil, { key = token })
+  if not found then
+    ui.bad(tostring(err.error))
+    ui.pause()
+    return err
+  end
+  local member = nil
+  for _, m in ipairs(found.members) do
+    if m.handle:lower() == handle:lower() then
+      member = m
+    end
+  end
+  if not member then
+    ui.bad("No member with that handle.")
+    ui.pause()
+    return nil
+  end
+  local cards, err2 = httpc.request(cfg, "GET", "/v1/staff/members/" .. member.id .. "/cards", nil, { key = token })
+  if not cards then
+    ui.bad(tostring(err2.error))
+    ui.pause()
+    return err2
+  end
+  local usable = {}
+  for _, c in ipairs(cards.cards) do
+    if c.status ~= "cancelled" then
+      table.insert(usable, c)
+    end
+  end
+  if #usable == 0 then
+    print("@" .. member.handle .. " has no card to write.")
+    ui.pause()
+    return nil
+  end
+  for i, c in ipairs(usable) do
+    print(i .. ". " .. (KIND_NAMES[c.kind] or c.kind) .. " " .. (c.label or "") .. " ...." .. c.last4 .. " (" .. COLORS[c.kind] .. " disk)" .. (c.status ~= "active" and (" [" .. c.status .. "]") or ""))
+  end
+  write("Card number: ")
+  local card = usable[tonumber(read() or "")]
+  if not card then
+    return nil
+  end
+  print("")
+  print("Put a " .. COLORS[card.kind] .. " floppy disk in the drive.")
+  local confirm = (ui.ask("Write the disk now? (y/n)") or ""):lower()
+  if confirm ~= "y" then
+    return nil
+  end
+  local res, err3 = httpc.request(cfg, "POST", "/v1/staff/cards/" .. card.id .. "/disk", {}, { key = token })
+  if not res then
+    ui.bad(tostring(err3.error))
+    ui.pause()
+    return err3
+  end
+  local written, werr = carddisk.write(res.card, res.card_key)
+  if not written then
+    ui.bad(tostring(werr or "Could not write the disk."))
+    ui.pause()
+    return nil
+  end
+  ui.good(COLORS[card.kind] .. " disk written for " .. (KIND_NAMES[card.kind] or card.kind) .. " ...." .. card.last4 .. " of @" .. member.handle .. ".")
+  print("Give the disk to @" .. member.handle .. ". The old disk for this card no longer works.")
+  ui.pause()
+end
+
 local function recentNotes(cfg, token)
   local data, err = httpc.request(cfg, "GET", "/v1/staff/notes?limit=10", nil, { key = token })
   if not data then
@@ -181,7 +261,7 @@ function M.run(cfg)
     ui.bad("This computer is not paired. Run the EUC installer.")
     return
   end
-  local handlers = { issueNote, writeCheque, recentNotes, recentCheques }
+  local handlers = { issueNote, writeCheque, writeCardDisk, recentNotes, recentCheques }
   while true do
     local token = signIn(cfg)
     if not token then
@@ -191,8 +271,8 @@ function M.run(cfg)
     while keep and token do
       ui.title("Mint and cheque desk")
       print("Signed in to the Core.")
-      local choice = ui.menu({ "Print an Emerald Note", "Write a cheque", "Recent Emerald Notes", "Recent cheques", "Sign out" })
-      if choice == 5 then
+      local choice = ui.menu({ "Print an Emerald Note", "Write a cheque", "Write a card disk", "Recent Emerald Notes", "Recent cheques", "Sign out" })
+      if choice == 6 then
         pcall(httpc.request, cfg, "POST", "/v1/auth/logout", {}, { key = token })
         token = nil
       elseif choice and handlers[choice] then

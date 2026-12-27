@@ -2,7 +2,7 @@
 
 The Emerald Union of Credit bank service. It runs outside Minecraft, 24/7. It holds members, accounts, the ledger, cards, credit, corporations, notes, cheques and statements in one database. The Core is the only program that talks to that database. The web pages and the in-game computers both use its HTTP API, so they always share the same data.
 
-Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.5.1.
+Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 12.0.0.
 
 ## Run
 

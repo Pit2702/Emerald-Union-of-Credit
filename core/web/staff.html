@@ -88,25 +88,82 @@
       <div id="member-detail" class="stack"></div>
     </section>
 
+    <section class="card">
+      <div class="summary" style="margin-bottom: 0;">
+        <h2>Account type requests</h2>
+        <div class="row">
+          <div class="field">
+            <label for="type-requests-status">Status</label>
+            <select id="type-requests-status">
+              <option value="pending">Pending</option>
+              <option value="">All</option>
+            </select>
+          </div>
+          <button id="type-requests-refresh" class="btn ghost small" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="msg" id="type-requests-msg"></p>
+      <div id="type-requests"></div>
+    </section>
+
+    <section class="card">
+      <div class="summary" style="margin-bottom: 0;">
+        <h2>Credit applications</h2>
+        <div class="row">
+          <div class="field">
+            <label for="credit-apps-status">Status</label>
+            <select id="credit-apps-status">
+              <option value="pending">Pending</option>
+              <option value="">All</option>
+            </select>
+          </div>
+          <button id="credit-apps-refresh" class="btn ghost small" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="msg" id="credit-apps-msg"></p>
+      <div id="credit-apps"></div>
+    </section>
+
     <section class="card wide">
-      <h2>Tier table</h2>
+      <div class="summary" style="margin-bottom: 0;">
+        <h2>HelpDesk tickets</h2>
+        <div class="row">
+          <div class="field">
+            <label for="tickets-status">Status</label>
+            <select id="tickets-status">
+              <option value="">All</option>
+              <option value="open">Open</option>
+              <option value="answered">Answered</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <button id="tickets-refresh" class="btn ghost small" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="msg" id="tickets-msg"></p>
+      <div id="ticket-list"></div>
+      <div id="ticket-detail" style="margin-top: 12px;"></div>
+    </section>
+
+    <section class="card wide">
+      <h2>Account types</h2>
       <div class="table-wrap">
         <table id="staff-tiers">
           <thead>
             <tr>
-              <th>Tier</th>
-              <th class="num">Monthly fee</th>
-              <th class="num">Savings bonus</th>
+              <th>Account type</th>
+              <th class="num">Monthly checking fee</th>
+              <th class="num">Savings monthly fee</th>
+              <th class="num">Checking APR</th>
+              <th class="num">Savings APR</th>
               <th class="num">Transfers a day</th>
               <th class="num">Debit card a day</th>
-              <th class="num">Credit limit</th>
-              <th class="num">Credit APR</th>
-              <th class="num">Auto tier at</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
+      <p class="hint" style="margin-top: 10px;">Managers and admins can change rates and fees through the account types API. Credit APR, card fees, cash advance fees and Credit Plus are in the Core settings.</p>
     </section>
   </div>
 </main>

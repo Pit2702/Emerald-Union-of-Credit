@@ -3,7 +3,7 @@ import json
 import os
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROLE_NAMES = ["atm", "mint", "pos", "viewer"]
+ROLE_NAMES = ["atm", "carddesk", "mint", "pos", "viewer"]
 
 
 def rel(path):

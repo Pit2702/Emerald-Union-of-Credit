@@ -3,11 +3,12 @@ import { page, head, box, linkBox, loginForm, SIDEBAR_HELP, SIDEBAR_OPEN, SIDEBA
 
 const OUT = "core/web";
 const files = {};
-const TIER_HEAD = '<thead><tr><th>Tier</th><th class="num">Monthly fee</th><th class="num">Savings bonus</th><th class="num">Transfers a day</th><th class="num">Debit card a day</th><th class="num">Credit limit</th><th class="num">Credit APR</th><th class="num">Auto tier at</th></tr></thead>';
+const TYPE_HEAD = '<thead><tr><th>Account type</th><th class="num">Monthly checking fee</th><th class="num">Savings monthly fee</th><th class="num">Checking APR</th><th class="num">Savings APR</th></tr></thead>';
+const LIMIT_HEAD = '<thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>';
 
 files["index.html"] = page({
   title: "Emerald Union of Credit | Member banking, open 24 hours",
-  desc: "The Emerald Union of Credit is a member-owned bank for the realm. Savings and checking accounts, debit and credit cards, cheques, Emerald Notes and business banking, open around the clock.",
+  desc: "The Emerald Union of Credit is a member-owned bank for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking, open around the clock.",
   active: "home",
   scripts: ["public.js", "index.js"],
   body: `<section class="hero">
@@ -15,7 +16,7 @@ files["index.html"] = page({
     <div>
       <p class="eyebrow">Member owned. Open 24 hours.</p>
       <h1>A member-owned bank<br>for the realm.</h1>
-      <p class="lead">Savings and checking accounts, debit and credit cards, cheques, Emerald Notes and business banking. The Union keeps its books outside the game, so your money keeps working while the server is off.</p>
+      <p class="lead">Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking. The Union keeps its books outside the game, so your money keeps working while the server is off.</p>
       <div class="hero-actions">
         <a class="btn gold" href="/open">Open an account</a>
         <a class="btn ghost-light" href="/personal">See personal banking</a>
@@ -41,13 +42,13 @@ files["index.html"] = page({
   <div class="tilegrid">
     <article class="tile">
       <h3>Personal banking</h3>
-      <p>An Everyday Checking account and an Emerald Savings account from day one. Interest posts every day, and your tier grows as your balance does.</p>
+      <p>Choose Freedom Checking, Freedom Plus or Century Checking, and add a savings account of the same family. Each account type sets its own rates, fees and limits.</p>
       <a class="more" href="/personal">Personal banking</a>
     </article>
     <article class="tile">
-      <h3>Cards and credit</h3>
-      <p>The Emerald Card spends from your account, online or at a Pocket POS. A Credit Line gives you a limit set by your tier, with monthly statements.</p>
-      <a class="more" href="/emerald-card">Emerald Card</a>
+      <h3>Cards on disks</h3>
+      <p>Green floppy disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are Credit Plus cards. Write a disk at the Card Desk and use it at the ATM or a Pocket POS.</p>
+      <a class="more" href="/emerald-card">Cards</a>
     </article>
     <article class="tile">
       <h3>Business banking</h3>
@@ -61,29 +62,30 @@ files["index.html"] = page({
   <div class="prose">
     <h2>What the Union does</h2>
     <div class="service-grid">
-      <div class="service"><h3>Everyday accounts</h3><p>Checking and savings with daily interest, a monthly statement and a CSV download for your records.</p></div>
-      <div class="service"><h3>Emerald Card</h3><p>A debit card linked to your account. Set a PIN, pay in shops, freeze or cancel it at any time.</p></div>
-      <div class="service"><h3>Credit Line</h3><p>A credit account with a limit and an interest rate set by your tier. Statements each month, and a credit score from 300 to 850.</p></div>
-      <div class="service"><h3>Cheques and Emerald Notes</h3><p>Write a cheque to another member, or hold printed Emerald Notes and redeem them at the web page, an ATM or a Mint desk.</p></div>
-      <div class="service"><h3>Standing payments</h3><p>Send a fixed amount on a timer. Each payment is a normal transfer, and you can cancel it whenever you like.</p></div>
-      <div class="service"><h3>Business banking</h3><p>A Treasury Account, officers, company cards, invoices and payroll for registered corporations.</p></div>
+      <div class="service"><h3>Account types</h3><p>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account. Daily interest, monthly fees and a PDF statement for every month.</p></div>
+      <div class="service"><h3>Cards and disks</h3><p>The Emerald Card debit card, the Credit Card and the Credit Plus card live on floppy disks. Use the card PIN at an ATM or a Pocket POS.</p></div>
+      <div class="service"><h3>Credit and Credit Plus</h3><p>Send a credit request from online banking. Staff approve it or offer a lower limit. Credit Plus is a gold-disk credit line for Freedom Plus and Century Checking members.</p></div>
+      <div class="service"><h3>Cheques and Emerald Notes</h3><p>Cheques are paper items written and printed at the Mint desk. Emerald Notes are printed cash for the game, paid out by the ATM and redeemed for their full value.</p></div>
+      <div class="service"><h3>Transfers and PDFs</h3><p>Move money with a step-by-step wizard: your own accounts, a member handle or an account number. Download statements and single receipts as PDF files.</p></div>
+      <div class="service"><h3>HelpDesk</h3><p>Answers to common questions, and a ticket you can send straight to staff from online banking. Credit Plus members get priority.</p></div>
     </div>
 
     <h2>Rates at a glance</h2>
     <div class="rateboard">
-      <div class="rb"><p class="k">Savings, base rate</p><p class="v" data-rate="savings">...</p><p class="s">a year, plus your tier bonus</p></div>
-      <div class="rb"><p class="k">Checking, base rate</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
-      <div class="rb"><p class="k">Transfer fee</p><p class="v" data-rate="transfer-fee">...</p><p class="s">of each transfer</p></div>
+      <div class="rb"><p class="k">Freedom Savings</p><p class="v" data-rate="savings">...</p><p class="s">a year. Century Savings pays more</p></div>
+      <div class="rb"><p class="k">Freedom Checking</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Credit and Credit Plus</p><p class="v" data-rate="credit-apr">...</p><p class="s">a year on credit balances</p></div>
+      <div class="rb"><p class="k">Card fee</p><p class="v" data-rate="card-fee">...</p><p class="s">each new or replaced card</p></div>
     </div>
-    <p style="margin-top:12px;">Interest posts once a day. Every tier adds its own bonus to the savings rate and brings higher limits on cards, transfers and credit.</p>
+    <p style="margin-top:12px;">Interest posts once a day. Monthly checking and savings fees come from your checking account on day 1 of each month.</p>
     <div class="table-wrap">
-      <table data-tier-table="full">
-        ${TIER_HEAD}
+      <table data-tier-table="types">
+        ${TYPE_HEAD}
         <tbody></tbody>
       </table>
     </div>
     <p class="fineprint" data-rates-note>Figures come from the live schedule in the Core.</p>
-    <p><a href="/rates">Full rates and fees</a> &middot; <a href="/membership">How tiers work</a></p>
+    <p><a href="/rates">Full rates and fees</a> &middot; <a href="/membership">How account types work</a></p>
 
     <h2>How the Union works</h2>
     <h3>Books outside the game</h3>
@@ -95,7 +97,7 @@ files["index.html"] = page({
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    ${linkBox("Products", [["/personal", "Personal banking"], ["/business-banking", "Business banking"], ["/emerald-card", "Emerald Card"], ["/borrowing", "Borrowing"], ["/rates", "Rates & Fees"]])}
+    ${linkBox("Products", [["/personal", "Personal banking"], ["/business-banking", "Business banking"], ["/emerald-card", "Cards"], ["/borrowing", "Credit and Credit Plus"], ["/rates", "Rates & Fees"]])}
     ${box("The Union by the numbers", `<p><strong data-stat="notes">...</strong> in Emerald Notes outstanding.</p><p><strong data-stat="credit">...</strong> in credit balances outstanding.</p><p class="fineprint">Updated from the Core on each visit.</p>`)}
     ${SIDEBAR_HELP}
   </aside>
@@ -104,46 +106,54 @@ files["index.html"] = page({
 
 files["personal.html"] = page({
   title: "Personal banking | Emerald Union of Credit",
-  desc: "Everyday Checking, Emerald Savings, the Emerald Card, the Credit Line, cheques and Emerald Notes for members of the Emerald Union of Credit.",
+  desc: "Freedom Checking, Freedom Plus, Century Checking and savings, the Emerald Card, credit and Credit Plus, cheques and Emerald Notes for members of the Emerald Union of Credit.",
   active: "personal",
-  body: `${head("Personal banking", "One membership gives you checking and savings, a debit card and access to credit. Everything works from a browser or from a Branch computer in the game.", "Personal")}
+  body: `${head("Personal banking", "One membership gives you a checking account, an optional savings account, cards on disks and access to credit. Everything works from a browser or from a Branch computer in the game.", "Personal")}
 <section class="wrap layout">
   <div class="prose">
-    <h2>Everyday Checking</h2>
-    <p>Every membership opens with an Everyday Checking account. It is the account you spend from day to day.</p>
+    <h2>Freedom Checking</h2>
+    <p>Every membership opens with a Freedom Checking account. It is the account you spend from day to day.</p>
     <ul>
-      <li>No minimum balance. Interest posts once a day at the checking base rate.</li>
-      <li>Send money to any account or to another member by handle, up to your tier's daily transfer limit.</li>
-      <li>Pay with the Emerald Card, by standing payments, or by cheque.</li>
+      <li>Interest posts once a day at the Freedom Checking rate.</li>
+      <li>Send money to your own accounts, to another member by handle, or to an account number, with a step-by-step wizard.</li>
+      <li>Pay with an Emerald Card, a standing payment, or a paper cheque.</li>
       <li>Frozen accounts can still receive money, but cannot send it.</li>
     </ul>
 
-    <h2>Emerald Savings</h2>
-    <p>Emerald Savings is the account that pays you more the higher your tier.</p>
+    <h2>Savings account</h2>
+    <p>Add a savings account that matches your account type: Freedom Savings, or Century Savings on Century Checking.</p>
     <ul>
-      <li>Interest is the savings base rate plus your tier's savings bonus, posted once a day on any open savings balance.</li>
-      <li>Higher tiers open automatically as your total checking and savings grow, or staff can set a tier for you.</li>
+      <li>Interest posts once a day on any open savings balance, at the savings rate of your account type.</li>
       <li>Move money between your two accounts at any time, with no fee.</li>
+      <li>Century Savings has no monthly savings fee. Other savings accounts pay a monthly savings fee.</li>
     </ul>
-    <p>See the current rates on the <a href="/rates">Rates &amp; Fees</a> page, and how each tier is set on the <a href="/membership">Membership</a> page.</p>
 
-    <h2>Emerald Card</h2>
-    <p>A debit card that spends from your account. Open it from the cards page, set a PIN, and use it in shops at a Pocket POS or to sign in quickly. Each tier sets a daily card limit. See <a href="/emerald-card">Emerald Card</a>.</p>
+    <h2>Account types</h2>
+    <ul>
+      <li><strong>Freedom Checking.</strong> The standard account type, with Freedom Savings as an optional partner.</li>
+      <li><strong>Freedom Plus.</strong> A higher checking and savings rate, and access to Credit Plus.</li>
+      <li><strong>Century Checking.</strong> The top customer account type, with Century Savings, the highest rates and access to Credit Plus.</li>
+      <li>Ask for a new account type under Account types in online banking. Staff approve or decline the request.</li>
+    </ul>
+    <p>See the current rates on <a href="/rates">Rates &amp; Fees</a> and how each type works on <a href="/membership">Account types</a>.</p>
 
-    <h2>Credit Line</h2>
-    <p>A credit account with a limit and an interest rate set by your tier. You get a monthly statement with a minimum payment and a due date, you can pay from your accounts at any time, and your credit score moves with the results. See <a href="/borrowing">Borrowing</a>.</p>
+    <h2>Cards</h2>
+    <p>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk or at the Mint desk, then use it with your card PIN at the ATM or at a Pocket POS. See <a href="/emerald-card">Cards</a>.</p>
+
+    <h2>Credit and Credit Plus</h2>
+    <p>Send a credit request from online banking. Staff approve it at the limit you asked for, or offer a lower limit that you can accept or decline. Your blue Credit Card spends up to $5,000. A gold Credit Plus card goes up to $50,000 for Freedom Plus and Century Checking members. See <a href="/borrowing">Borrowing</a>.</p>
 
     <h2>Cheques and Emerald Notes</h2>
     <ul>
-      <li><strong>Cheques.</strong> Write a cheque to another member by handle. The money stays in your account until the payee deposits it. A cheque expires 180 days after it is written.</li>
-      <li><strong>Emerald Notes.</strong> Printed notes issued in fixed values, from the Mint desk or the web pages. Redeem them at the web page, an ATM or a Mint desk.</li>
+      <li><strong>Cheques.</strong> Paper cheques, written and printed by staff at the Mint desk. The money stays in the writer's account until the payee deposits the cheque. You can deposit a cheque you received, or cancel one you wrote, on the Cheques page.</li>
+      <li><strong>Emerald Notes.</strong> Printed notes in fixed values. Take them from the ATM with a card, or redeem them at the web page or a Mint desk for their full value.</li>
     </ul>
 
-    <h2>Standing payments, statements and alerts</h2>
+    <h2>Transfers, statements and HelpDesk</h2>
     <ul>
-      <li>Standing payments send a fixed amount on a schedule. Cancel one at any time.</li>
-      <li>A statement is made each month for every account. Read it on the payments page and download it as a CSV file.</li>
-      <li>Alerts tell you when statements are ready and when payments go through. You can also get copies by email if you add an email address and the Union has mail set up.</li>
+      <li>Transfers run in a wizard: pick the account, pick where the money goes, enter the amount and a memo, then check the details before you send.</li>
+      <li>A statement is made each month for every checking and savings account. Download it as a PDF or CSV file, and download a PDF receipt for any single operation.</li>
+      <li>HelpDesk answers common questions. Sign in to send a ticket to staff and read their reply.</li>
     </ul>
 
     <h2>What you need to join</h2>
@@ -156,11 +166,11 @@ files["personal.html"] = page({
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    <div class="box"><h2 class="box-head">Today's base rates</h2><div class="box-body">
+    <div class="box"><h2 class="box-head">Today's Freedom rates</h2><div class="box-body">
       <p>Savings <strong data-rate="savings">...</strong> a year<br>Checking <strong data-rate="checking">...</strong> a year</p>
-      <p class="fineprint">Your tier bonus is added to the savings rate. <a href="/rates">All rates and fees</a></p>
+      <p class="fineprint">Higher account types pay more. <a href="/rates">All rates and fees</a></p>
     </div></div>
-    ${linkBox("More for members", [["/emerald-card", "Emerald Card"], ["/borrowing", "Borrowing"], ["/membership", "Membership tiers"], ["/business-banking", "Business banking"]])}
+    ${linkBox("More for members", [["/emerald-card", "Cards"], ["/borrowing", "Borrowing"], ["/membership", "Account types"], ["/business-banking", "Business banking"]])}
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
@@ -174,21 +184,21 @@ files["business-banking.html"] = page({
 <section class="wrap layout">
   <div class="prose">
     <h2>Treasury Account</h2>
-    <p>Every registered corporation gets a Treasury Account on the Business tier. It holds the corporation's money, separate from any member's own accounts.</p>
+    <p>Every registered corporation gets a Treasury Account on the Business account type. It holds the corporation's money, separate from any member's own accounts.</p>
     <ul>
       <li>Transfers from the Treasury pay officers, companies or members. They do not count toward any member's personal daily limit.</li>
-      <li>The Business tier sets the treasury's daily card limit, transfer limit, credit limit and credit rate. See the <a href="/rates">Rates &amp; Fees</a> page.</li>
-      <li>Business is a staff-set tier. A corporation needs to be registered before it is applied.</li>
+      <li>The Business account type sets the treasury's daily card limit and transfer limit. See the <a href="/rates">Rates &amp; Fees</a> page.</li>
+      <li>Business is a staff-set account type for registered corporations.</li>
     </ul>
 
     <h2>Officers</h2>
     <p>Name the members who may act for the corporation. Officers can move treasury money, open company cards, create invoices and run payroll. Remove an officer when they step down.</p>
 
     <h2>Company cards</h2>
-    <p>Issue an Emerald Card against the Treasury Account for a member of staff. Each card has its own PIN and spends from the treasury up to the Business daily card limit. Freeze or cancel a card at any time.</p>
+    <p>Issue an Emerald Card on a green floppy disk against the Treasury Account for a member of staff. Each card has its own PIN and spends from the treasury up to the Business daily card limit. Freeze or cancel a card at any time.</p>
 
     <h2>Invoices</h2>
-    <p>Create an invoice to another member, with the amount and what it is for. The member pays it from their account on their payments page. Void an invoice if it was sent in error.</p>
+    <p>Create an invoice to another member, with the amount and what it is for. The member pays it from their account in online banking. Void an invoice if it was sent in error.</p>
 
     <h2>Payroll</h2>
     <p>One payroll run pays a list of members from the Treasury in a single step. Enter one line for each payment, check the total, and run it. Each payment is a normal transfer and appears on the member's history.</p>
@@ -196,16 +206,16 @@ files["business-banking.html"] = page({
     <h2>Who can use it</h2>
     <ul>
       <li>Any signed-in member can register a corporation from the business page.</li>
-      <li>The Treasury Account uses the Business tier.</li>
+      <li>The Treasury Account uses the Business account type.</li>
       <li>Invoices, payroll, officers and company cards are on the same page.</li>
     </ul>
-    <p><a class="btn" href="/app">Sign in to business banking</a></p>
+    <p><a class="btn" href="/app#accounts">Sign in to business banking</a></p>
     <p class="fineprint">The business page is inside online banking. Sign in first, then open Business from the menu.</p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_BUSINESS}
-    <div class="box"><h2 class="box-head">Business tier at a glance</h2><div class="box-body">
-      <p>Monthly fee, card limit, transfer limit and credit terms for the Business tier come from the live schedule.</p>
+    <div class="box"><h2 class="box-head">Business account type</h2><div class="box-body">
+      <p>Monthly fee, card limit and transfer limit for the Business account type come from the live schedule.</p>
       <p><a href="/rates">Rates &amp; Fees</a></p>
     </div></div>
     ${SIDEBAR_HELP}
@@ -215,7 +225,7 @@ files["business-banking.html"] = page({
 
 files["rates.html"] = page({
   title: "Rates & Fees | Emerald Union of Credit",
-  desc: "Live savings and checking rates, tier limits, credit rates, card limits and the fees charged by the Emerald Union of Credit.",
+  desc: "Live savings and checking rates, account types, credit rates, Credit Plus, card and cash advance fees charged by the Emerald Union of Credit.",
   active: "rates",
   body: `${head("Rates &amp; Fees", "The schedule the Core uses today. Rates and limits are set by the Union and can change. This page reads them live from the bank's records.", "Rates &amp; Fees")}
 <section class="wrap layout">
@@ -224,21 +234,30 @@ files["rates.html"] = page({
 
     <h2>Interest rates</h2>
     <div class="rateboard">
-      <div class="rb"><p class="k">Savings, base rate</p><p class="v" data-rate="savings">...</p><p class="s">a year, before your tier bonus</p></div>
-      <div class="rb"><p class="k">Checking, base rate</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Freedom Savings</p><p class="v" data-rate="savings">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Freedom Checking</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Credit and Credit Plus</p><p class="v" data-rate="credit-apr">...</p><p class="s">a year</p></div>
       <div class="rb"><p class="k">Transfer fee</p><p class="v" data-rate="transfer-fee">...</p><p class="s">of each transfer</p></div>
     </div>
-    <p style="margin-top:12px;">Interest is worked out daily on the balance and posted once a day. Emerald Savings pays the savings base rate plus your tier's bonus. Everyday Checking pays the checking base rate with no bonus. Credit is charged differently, as described below.</p>
+    <p style="margin-top:12px;">Interest is worked out daily on the balance and posted once a day. Each account type has its own checking and savings rate. Credit is charged differently, as described below.</p>
 
-    <h2>Tier schedule</h2>
+    <h2>Account types</h2>
     <div class="table-wrap">
-      <table data-tier-table="full">
-        ${TIER_HEAD}
+      <table data-tier-table="types">
+        ${TYPE_HEAD}
         <tbody></tbody>
       </table>
     </div>
     <p class="fineprint" data-rates-note>Figures come from the live schedule in the Core.</p>
-    <p><strong>Auto tier at</strong> is the total of your checking and savings balances at which the tier starts by itself. "Staff only" means a member of staff sets that tier. Business is set for registered corporations.</p>
+    <p>Monthly fees come from your checking account on day 1 of each month. The savings monthly fee comes from your savings account, and is free on Century Savings.</p>
+
+    <h2>Limits by account type</h2>
+    <div class="table-wrap">
+      <table data-tier-table="limits">
+        ${LIMIT_HEAD}
+        <tbody></tbody>
+      </table>
+    </div>
 
     <h2>Fees</h2>
     <div class="table-wrap">
@@ -246,28 +265,38 @@ files["rates.html"] = page({
         <thead><tr><th>Service</th><th>Fee today</th></tr></thead>
         <tbody>
           <tr><td>Transfer to another account or member</td><td data-rate="transfer-fee">...</td></tr>
-          <tr><td>Monthly tier fee</td><td>Shown for each tier in the schedule above</td></tr>
+          <tr><td>Monthly checking fee</td><td>Shown for each account type above</td></tr>
+          <tr><td>Monthly savings fee</td><td>Shown for each account type above</td></tr>
+          <tr><td>Card fee (new card or replacement)</td><td data-rate="card-fee">...</td></tr>
+          <tr><td>Credit Plus card replacement</td><td>Free</td></tr>
+          <tr><td>Credit Plus monthly fee</td><td data-rate="credit-plus-fee">... from checking on day 1</td></tr>
+          <tr><td>Cash advance fee</td><td data-rate="cash-advance-fee">... of the advance, minimum <span data-rate="cash-advance-min">...</span></td></tr>
+          <tr><td>Late credit card payment</td><td data-rate="credit-late-fee">...</td></tr>
+          <tr><td>Rush cheque</td><td data-rate="rush-cheque-fee">...</td></tr>
+          <tr><td>Returned payment</td><td data-rate="returned-payment-fee">...</td></tr>
         </tbody>
       </table>
     </div>
-    <p>No other fee is set in the system today. Writing and depositing cheques, redeeming Emerald Notes, standing payments, statements, freezing or cancelling a card, opening a Credit Line, registering a corporation, invoices and payroll carry no charge. If the Union adds a fee, it is listed on this page.</p>
+    <p>Writing and depositing cheques, redeeming Emerald Notes, standing payments, statements and receipts, freezing or cancelling a card, and bank charges on Emerald Notes carry no fee. If the Union adds a fee, it is listed on this page.</p>
 
     <h2>Notes in circulation</h2>
-    <p>Emerald Notes are printed in these values: <strong data-rate="note-denominations">...</strong>. Notes are issued by the Mint desk and redeemed for their full value.</p>
+    <p>Emerald Notes are printed in these values: <strong data-rate="note-denominations">...</strong>. Notes are issued by the ATM and the Mint desk and redeemed for their full value.</p>
 
-    <h2>Credit interest and payments</h2>
+    <h2>Credit, Credit Plus and cash advances</h2>
     <ul>
-      <li>Each tier sets a credit limit and a credit APR. The APR is the yearly rate.</li>
+      <li>Credit and Credit Plus share one APR. The APR is the yearly rate.</li>
+      <li>The Emerald Credit Card limit is up to <strong data-rate="credit-card-max">...</strong>. Credit Plus is up to <strong data-rate="credit-plus-max">...</strong> and is open to Freedom Plus and Century Checking members.</li>
+      <li>Send a credit request in online banking. Staff approve it at your requested limit, or offer a lower limit that you can accept or decline.</li>
       <li>Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later.</li>
       <li>The minimum payment is the larger of $10.00 or 5% of the statement balance.</li>
-      <li>If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
-      <li>You can pay the Credit Line from your accounts at any time, before or after the statement.</li>
+      <li>A late payment adds the late fee to your balance. If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
+      <li>A cash advance at the ATM adds the cash advance fee to your credit balance, and interest starts that day.</li>
     </ul>
-    <p>Questions about a figure? See <a href="/help">Help</a> or <a href="/contact">Contact</a>.</p>
+    <p>Questions about a figure? See <a href="/helpdesk">HelpDesk</a> or <a href="/contact">Contact</a>.</p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    ${linkBox("More on rates", [["/membership", "How tiers work"], ["/borrowing", "Credit Line"], ["/emerald-card", "Card limits"], ["/help", "Help"]])}
+    ${linkBox("More on rates", [["/membership", "How account types work"], ["/borrowing", "Credit and Credit Plus"], ["/emerald-card", "Cards"], ["/helpdesk", "HelpDesk"]])}
     <div class="box"><h2 class="box-head">Rates can change</h2><div class="box-body"><p>The Union sets rates and fees and may change them. The schedule on this page is the one in force now.</p></div></div>
     ${SIDEBAR_HELP}
   </aside>
@@ -275,94 +304,99 @@ files["rates.html"] = page({
 });
 
 files["membership.html"] = page({
-  title: "Membership and tiers | Emerald Union of Credit",
-  desc: "How membership works at the Emerald Union of Credit, and how the Member, Preferred, Private and Business tiers change your rates, limits and credit line.",
+  title: "Membership and account types | Emerald Union of Credit",
+  desc: "How membership works at the Emerald Union of Credit, and how Freedom Checking, Freedom Plus, Century Checking and Business account types change your rates, fees and limits.",
   active: "membership",
-  body: `${head("Membership and tiers", "Every member belongs to the Union. Your tier is decided by how much you keep with the Union, or by a member of staff.", "Membership")}
+  body: `${head("Membership and account types", "Every member belongs to the Union. Your account type sets your rates, fees and limits. You can ask to change it at any time.", "Account types")}
 <section class="wrap layout">
   <div class="prose">
     <h2>Joining</h2>
     <ol class="steps">
       <li>Open an account with a handle and a password of at least 10 characters. An email address is optional.</li>
-      <li>Your membership starts at once with an Everyday Checking account, an Emerald Savings account and the Member tier.</li>
-      <li>Sign in to see your accounts, move money and download statements.</li>
-      <li>Add an Emerald Card or a Credit Line from the cards page when you need them.</li>
+      <li>Your membership starts at once with a Freedom Checking account on the Freedom Checking account type.</li>
+      <li>Sign in to add a savings account, move money and download statements.</li>
+      <li>Ask the Card Desk or the Mint desk for an Emerald Card on a green disk when you need one.</li>
     </ol>
     <p><a class="btn gold" href="/open">Open an account</a></p>
 
-    <h2>The four tiers</h2>
-    <p>Tiers reward members who keep more with the Union. A higher tier pays more on savings and brings higher limits on transfers, cards and credit, at a different credit rate.</p>
+    <h2>Account types</h2>
+    <p>Account types are not tiers you climb by balance. You choose the one that fits you, and staff approve a change.</p>
+    <ul>
+      <li><strong>Freedom Checking.</strong> The standard account type. Comes with an optional Freedom Savings account.</li>
+      <li><strong>Freedom Plus.</strong> A higher checking and savings rate, and access to Credit Plus. Comes with an optional Freedom Savings account.</li>
+      <li><strong>Century Checking.</strong> The top customer account type, with the highest rates and free Century Savings. Comes with an optional Century Savings account.</li>
+      <li><strong>Business.</strong> For registered corporations and their Treasury Account.</li>
+    </ul>
     <div class="table-wrap">
-      <table data-tier-table="full">
-        ${TIER_HEAD}
+      <table data-tier-table="types">
+        ${TYPE_HEAD}
         <tbody></tbody>
       </table>
     </div>
     <p class="fineprint" data-rates-note>Figures come from the live schedule in the Core.</p>
 
-    <h2>How your tier is set</h2>
+    <h2>How to change your account type</h2>
     <ul>
-      <li><strong>Automatic.</strong> After each day's interest, the Union totals your checking and savings. If the total reaches the "Auto tier at" amount for a higher tier, that tier starts by itself.</li>
-      <li><strong>By staff.</strong> A member of staff can set a tier or fix it in place for a member, for example while a large payment is on its way.</li>
-      <li><strong>Business.</strong> The Business tier belongs to registered corporations and is set by staff only.</li>
+      <li>Open Accounts in online banking and send a request under Account types.</li>
+      <li>Staff approve or decline the request and can add a note. You can withdraw a pending request.</li>
+      <li>When a request is approved, your checking and savings accounts are renamed with the new account type. Your account numbers stay the same.</li>
+      <li>A member of staff can also set your account type for you.</li>
+      <li>The Business account type belongs to registered corporations and is set by staff.</li>
     </ul>
 
-    <h2>What a tier changes</h2>
+    <h2>What an account type sets</h2>
     <ul>
-      <li><strong>Savings bonus.</strong> Added to the savings base rate on your Emerald Savings account.</li>
-      <li><strong>Transfers a day.</strong> The most you can send from your own accounts in one UTC day.</li>
-      <li><strong>Debit card a day.</strong> The most the Emerald Card can spend in one day.</li>
-      <li><strong>Credit limit and APR.</strong> The starting limit and yearly rate on a Credit Line opened on that tier.</li>
-      <li><strong>Monthly fee.</strong> The tier's monthly fee as shown in the schedule.</li>
+      <li><strong>Rates.</strong> Checking and savings APR for your accounts.</li>
+      <li><strong>Monthly fees.</strong> A checking fee, and a savings fee except on Century Savings.</li>
+      <li><strong>Limits.</strong> Transfers a day and debit card spending a day.</li>
+      <li><strong>Credit Plus.</strong> Only Freedom Plus and Century Checking members can apply.</li>
     </ul>
     <p>Transfers from a corporation's Treasury Account do not count toward a member's daily limit.</p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    ${linkBox("Members", [["/personal", "Personal banking"], ["/emerald-card", "Emerald Card"], ["/borrowing", "Borrowing"], ["/rates", "Rates & Fees"]])}
-    <div class="box"><h2 class="box-head">Start at Member</h2><div class="box-body"><p>New members start on the Member tier, which has no monthly fee. Move up as your savings grow.</p></div></div>
+    ${linkBox("Members", [["/personal", "Personal banking"], ["/emerald-card", "Cards"], ["/borrowing", "Borrowing"], ["/rates", "Rates & Fees"]])}
+    <div class="box"><h2 class="box-head">Start at Freedom</h2><div class="box-body"><p>New members start on Freedom Checking. Ask for Freedom Plus or Century Checking under Account types when you want more.</p></div></div>
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
 });
 
 files["emerald-card.html"] = page({
-  title: "Emerald Card, debit and credit cards | Emerald Union of Credit",
-  desc: "The Emerald Card debit card and the credit card from the Emerald Union of Credit: daily limits, credit limits, freezing, PIN changes and Pocket POS payments.",
+  title: "Cards on floppy disks | Emerald Union of Credit",
+  desc: "The Emerald Card, Credit Card and Credit Plus card from the Emerald Union of Credit live on floppy disks: green for debit, blue for credit and gold for Credit Plus.",
   active: "card",
-  body: `${head("The Emerald Card", "A debit card that spends from your account, and a credit card that spends on your Credit Line. Both live on the cards page, behind your sign-in.", "Emerald Card")}
+  body: `${head("Cards on floppy disks", "Every card is a floppy disk in the game: green for the Emerald Card, blue for the Credit Card and gold for the Credit Plus card. Write a disk at the Card Desk or the Mint desk.", "Cards")}
 <section class="wrap layout">
   <div class="prose">
-    <h2>The Emerald Card (debit)</h2>
-    <p>The Emerald Card is a debit card. It spends money you already hold, straight from one of your accounts.</p>
+    <h2>Three disks, three cards</h2>
     <ul>
-      <li><strong>Issue a card.</strong> Open the cards page, pick the account it should spend from, and choose a PIN.</li>
-      <li><strong>Pay in shops.</strong> Give the card number and PIN at a Pocket POS, or sign in with the card number and PIN to use the cards page quickly.</li>
-      <li><strong>Daily limit.</strong> Each tier sets the most the card can spend in one day.</li>
-      <li><strong>Control.</strong> Freeze a card to stop spending, cancel it for good, or change the PIN at any time.</li>
+      <li><strong>Green disk: Emerald Card (debit).</strong> Spends from your checking account. Put the disk in the ATM with your PIN to sign in and use the ATM.</li>
+      <li><strong>Blue disk: Credit Card.</strong> Spends up to your credit limit, up to $5,000. At the ATM a credit disk only offers a cash advance.</li>
+      <li><strong>Gold disk: Credit Plus.</strong> A credit line up to $50,000 for Freedom Plus and Century Checking members. At the ATM it only offers a cash advance, with no daily limit.</li>
     </ul>
 
-    <h2>The credit card</h2>
-    <p>A credit card is issued on a Credit Line. It spends up to your credit limit instead of from your account balance.</p>
-    <ul>
-      <li><strong>Open a Credit Line</strong> from the cards page. Your limit and APR start from your tier.</li>
-      <li><strong>Statements.</strong> Once a month you get a statement with the balance, the minimum payment and the due date. Pay from your checking or savings account.</li>
-      <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
-      <li><strong>Control.</strong> Freeze a card if it goes missing, or cancel it. Payments on the Credit Line still go through.</li>
-    </ul>
-    <p><a href="/borrowing">More about the Credit Line and your credit score</a></p>
+    <h2>Writing a disk</h2>
+    <p>Put a clean floppy disk in the Card Desk computer at a Branch, or ask staff at the Mint desk. The computer writes your card key on the disk. Each disk holds a random card key, and the card PIN is needed for every use. Writing a new disk for a card stops the old disk working.</p>
+    <p>You can also see your card number, expiry and CVV on the Cards page in online banking.</p>
 
-    <h2>Card limits by tier</h2>
+    <h2>Paying in shops</h2>
+    <p>A Pocket POS reads the disk and asks for the card PIN. All three card kinds work at a Pocket POS: debit spends from checking, credit and Credit Plus add to the credit balance.</p>
+
+    <h2>Cash advances</h2>
+    <p>Take a credit disk to the ATM, enter the PIN and pick Cash advance. The ATM pays out Emerald Notes, and the amount must fit the note values. The printer must hold notes. A cash advance fee of <strong data-rate="cash-advance-fee">...</strong> applies, minimum <strong data-rate="cash-advance-min">...</strong>, and interest starts that day.</p>
+
+    <h2>Fees and replacement</h2>
+    <ul>
+      <li><strong>Card fee.</strong> <strong data-rate="card-fee">...</strong> from your checking account each time a card is made or replaced.</li>
+      <li><strong>Credit Plus replacement.</strong> Free, though a cash advance fee still applies.</li>
+      <li><strong>Control.</strong> Freeze a card to stop spending, cancel it for good, change the PIN or replace it on the Cards page.</li>
+    </ul>
+
+    <h2>Limits by account type</h2>
     <div class="table-wrap">
       <table data-tier-table="limits">
-        <thead><tr><th>Tier</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <h2>Credit by tier</h2>
-    <div class="table-wrap">
-      <table data-tier-table="credit">
-        <thead><tr><th>Tier</th><th class="num">Credit limit</th><th class="num">Credit APR</th></tr></thead>
+        ${LIMIT_HEAD}
         <tbody></tbody>
       </table>
     </div>
@@ -372,13 +406,13 @@ files["emerald-card.html"] = page({
     <ul>
       <li>Never share your PIN or card number. The Union never asks for them.</li>
       <li>When you sign in with a card, only sign in at the Union's own address.</li>
-      <li>Freeze a card as soon as you think someone else has it.</li>
+      <li>Freeze a card as soon as you think someone else has it, and write a new disk.</li>
     </ul>
-    <p><a class="btn" href="/cards">Go to cards</a> <a class="btn ghost" href="/signin">Sign in first</a></p>
+    <p><a class="btn" href="/app#cards">Go to Cards</a> <a class="btn ghost" href="/signin">Sign in first</a></p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    ${linkBox("Cards and credit", [["/cards", "Cards page"], ["/borrowing", "Borrowing"], ["/rates", "Rates & Fees"], ["/security", "Security"]])}
+    ${linkBox("Cards and credit", [["/app#cards", "Cards page"], ["/borrowing", "Borrowing"], ["/rates", "Rates & Fees"], ["/security", "Security"]])}
     ${SIDEBAR_HELP}
   </aside>
 </section>`,

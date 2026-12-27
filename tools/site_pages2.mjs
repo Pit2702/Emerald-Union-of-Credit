@@ -1,27 +1,51 @@
 export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, SIDEBAR_OPEN }) {
   const files = {};
+  const LIMIT_HEAD = '<thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>';
 
   files["borrowing.html"] = page({
-    title: "Borrowing and the Credit Line | Emerald Union of Credit",
-    desc: "How the Credit Line works at the Emerald Union of Credit: limits by tier, monthly statements, minimum payments, interest after the due date and the credit score.",
+    title: "Borrowing, Credit Card and Credit Plus | Emerald Union of Credit",
+    desc: "How credit works at the Emerald Union of Credit: credit requests, the Emerald Credit Card, Credit Plus, monthly statements, late fees, cash advances and the credit score.",
     active: "borrowing",
-    body: `${head("Borrowing", "The Credit Line lets you spend up to a limit set by your tier, then pay it back on a monthly schedule. On-time payments build your credit score.", "Borrowing")}
+    body: `${head("Borrowing", "Send a credit request from online banking. Staff approve it or offer a lower limit. Spend with a blue Credit Card or a gold Credit Plus card, then pay it back on a monthly schedule.", "Borrowing")}
 <section class="wrap layout">
   <div class="prose">
-    <h2>The Credit Line</h2>
-    <p>A Credit Line is a credit account in your name. Open it from the cards page. Its limit and yearly rate (APR) start from your tier.</p>
+    <h2>Two credit lines</h2>
     <ul>
-      <li><strong>Spend.</strong> A credit card issued on the account spends up to the limit. Payments at a Pocket POS count toward the limit.</li>
-      <li><strong>Statements.</strong> Once a month, on your statement day, the Union makes a statement. It shows the balance, a minimum payment and a due date 21 days later.</li>
-      <li><strong>Minimum payment.</strong> The larger of $10.00 or 5% of the statement balance. You can pay more, or the whole balance, at any time.</li>
-      <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
-      <li><strong>Payments.</strong> Pay from your checking or savings account on the cards page. A payment shows on your account history and on the Credit Line at once.</li>
+      <li><strong>Emerald Credit Card (blue disk).</strong> Open to every member, up to <strong data-rate="credit-card-max">...</strong>. Spend at a Pocket POS, or take a cash advance at the ATM.</li>
+      <li><strong>Credit Plus (gold disk).</strong> Up to <strong data-rate="credit-plus-max">...</strong>, open to Freedom Plus and Century Checking members. Costs <strong data-rate="credit-plus-fee">...</strong> a month from your checking account, gives priority HelpDesk, has no daily cash advance limit and free card replacement.</li>
+      <li>You can hold both a Credit Card and Credit Plus at the same time.</li>
+      <li>Both share the same APR: <strong data-rate="credit-apr">...</strong> a year.</li>
     </ul>
 
-    <h2>Limits and rates by tier</h2>
+    <h2>How to get credit</h2>
+    <ol class="steps">
+      <li>Open Credit in online banking and choose the card and the limit you want.</li>
+      <li>Staff check your request. They approve it at the limit you asked for, or offer you a lower limit.</li>
+      <li>If staff offer a lower limit, accept or decline the offer on the Credit page.</li>
+      <li>Once approved, make a card for the credit account. A card fee of <strong data-rate="card-fee">...</strong> comes from your checking account. Then write a disk at the Card Desk or the Mint desk.</li>
+    </ol>
+
+    <h2>Statements and payments</h2>
+    <ul>
+      <li><strong>Statements.</strong> Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later.</li>
+      <li><strong>Minimum payment.</strong> The larger of $10.00 or 5% of the statement balance. You can pay more, or the whole balance, at any time.</li>
+      <li><strong>Late fee.</strong> If the full statement balance is not paid by the due date, <strong data-rate="credit-late-fee">...</strong> is added to your balance.</li>
+      <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
+      <li><strong>Payments.</strong> Pay from your checking or savings account on the Credit page. Every payment gives you a PDF receipt.</li>
+    </ul>
+
+    <h2>Cash advances</h2>
+    <ul>
+      <li>Put a blue or gold disk in the ATM, enter the PIN and pick Cash advance. Credit disks at the ATM only offer a cash advance.</li>
+      <li>The ATM pays out Emerald Notes, and the amount must fit the note values. The printer must hold notes.</li>
+      <li>A cash advance fee of <strong data-rate="cash-advance-fee">...</strong> applies, minimum <strong data-rate="cash-advance-min">...</strong>. It is added to your credit balance.</li>
+      <li>Interest on a cash advance starts that day, not at the statement.</li>
+    </ul>
+
+    <h2>Limits by account type</h2>
     <div class="table-wrap">
-      <table data-tier-table="credit">
-        <thead><tr><th>Tier</th><th class="num">Credit limit</th><th class="num">Credit APR</th></tr></thead>
+      <table data-tier-table="limits">
+        ${LIMIT_HEAD}
         <tbody></tbody>
       </table>
     </div>
@@ -32,18 +56,18 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <ul>
       <li>Paying the statement in full by the due date raises the score.</li>
       <li>Paying the minimum, or paying late, lowers it.</li>
-      <li>The score is shown with your Credit Line on the cards page.</li>
+      <li>The score is shown on the Credit page in online banking.</li>
     </ul>
 
     <h2>Borrow with care</h2>
-    <p>A Credit Line is a loan, not extra income. Interest is charged on what you do not pay back by the due date. Borrow only what you can repay from your next income, and pay the full statement whenever you can.</p>
+    <p>Credit is a loan, not extra income. Interest is charged on what you do not pay back by the due date. Borrow only what you can repay from your next income, and pay the full statement whenever you can.</p>
 
-    <h2>Ready to open one?</h2>
-    <p><a class="btn" href="/cards">Go to cards and credit</a> <a class="btn ghost" href="/signin">Sign in first</a></p>
+    <h2>Ready to apply?</h2>
+    <p><a class="btn" href="/app#credit">Go to Credit</a> <a class="btn ghost" href="/signin">Sign in first</a></p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    ${linkBox("Credit", [["/emerald-card", "Emerald Card"], ["/cards", "Cards page"], ["/rates", "Rates & Fees"], ["/help", "Help with credit"]])}
+    ${linkBox("Credit", [["/emerald-card", "Cards"], ["/app#credit", "Credit page"], ["/rates", "Rates & Fees"], ["/helpdesk", "HelpDesk with credit"]])}
     <div class="box"><h2 class="box-head">Due dates</h2><div class="box-body"><p>A statement is due 21 days after it is made. Interest is charged only on the part still unpaid after that date.</p></div></div>
     ${SIDEBAR_HELP}
   </aside>
@@ -66,21 +90,23 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
     <h2>Two-step codes</h2>
     <ul>
-      <li>Members can add a two-step code (TOTP) from an authenticator app. After that, sign-in asks for your password and a fresh 6-digit code.</li>
+      <li>Members can add a two-step code (TOTP) from an authenticator app under Settings in online banking. After that, sign-in asks for your password and a fresh 6-digit code.</li>
       <li>Staff sign-in always needs the 6-digit code as well as the password.</li>
       <li>The Union never asks for a code or a password by message.</li>
     </ul>
 
-    <h2>Cards and accounts</h2>
+    <h2>Cards, disks and accounts</h2>
     <ul>
-      <li>Freeze or cancel an Emerald Card at any time from the cards page. A frozen card cannot spend; the account behind it is not touched.</li>
+      <li>Cards live on floppy disks. Each disk holds a random card key, and the card PIN is needed for every use.</li>
+      <li>A disk can be written again at the Card Desk or the Mint desk. Writing a new disk for a card stops the old disk working.</li>
+      <li>Freeze or cancel a card at any time from the Cards page. A frozen card cannot spend; the account behind it is not touched.</li>
       <li>A staff member can freeze or close an account. A frozen account can still receive money but cannot send it.</li>
       <li>Member accounts cannot go below zero.</li>
     </ul>
 
     <h2>Game computers</h2>
     <ul>
-      <li>ATMs, POS units, Mint desks and dashboards never hold your password. Each one is paired with the Core and gets its own device key.</li>
+      <li>ATMs, POS units, Card Desks, Mint desks and dashboards never hold your password. Each one is paired with the Core and gets its own device key.</li>
       <li>A bank computer is approved in the staff console with a one-time code; a Pocket POS is approved by a signed-in member.</li>
       <li>Staff can see every paired device and revoke one at once if it is lost or misused.</li>
     </ul>
@@ -97,12 +123,12 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <li>Use a password you do not use anywhere else, of at least 10 characters.</li>
       <li>Add a two-step code, especially if you hold a large balance.</li>
       <li>Sign in only at the Union's own address, and never through a link someone sent you.</li>
-      <li>Freeze a card at once if you think someone else has it.</li>
+      <li>Freeze a card at once if you think someone else has it, and write a new disk.</li>
     </ul>
   </div>
   <aside class="sidebar">
-    ${linkBox("Help and policies", [["/help", "Help"], ["/contact", "Contact"], ["/legal", "Legal"], ["/about", "About the Union"]])}
-    <div class="box"><h2 class="box-head">Lost card?</h2><div class="box-body"><p>Sign in and freeze the card on the cards page. Then speak to a member of staff at the Branch or through the staff console.</p></div></div>
+    ${linkBox("Help and policies", [["/helpdesk", "HelpDesk"], ["/contact", "Contact"], ["/legal", "Legal"], ["/about", "About the Union"]])}
+    <div class="box"><h2 class="box-head">Lost card disk?</h2><div class="box-body"><p>Sign in and freeze the card on the Cards page. Then ask for a replacement card and write a new disk at the Card Desk or the Mint desk.</p></div></div>
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
@@ -134,95 +160,108 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
         <thead><tr><th>Part</th><th>Where it runs</th><th>What it does</th></tr></thead>
         <tbody>
           <tr><td>EUC Core</td><td>Hosted server</td><td>Accounts, interest, statements, cards, credit, the ledger and this website.</td></tr>
-          <tr><td>Branch computer</td><td>Minecraft, CC:Tweaked</td><td>Links the ATMs, POS units, Mint desks and kiosks to the Core.</td></tr>
-          <tr><td>ATMs</td><td>Minecraft, CC:Tweaked</td><td>Cash deposits and withdrawals with printed Emerald Notes.</td></tr>
-          <tr><td>Pocket POS</td><td>Minecraft, CC:Tweaked</td><td>Card payments in shops.</td></tr>
-          <tr><td>Mint desk</td><td>Minecraft, CC:Tweaked</td><td>Prints and redeems Emerald Notes.</td></tr>
-          <tr><td>Public dashboard</td><td>In game or a monitor</td><td>Shows members, deposits, notes and credit outstanding, and the tier table.</td></tr>
+          <tr><td>Branch computer</td><td>Minecraft, CC:Tweaked</td><td>Links the ATMs, POS units, Card Desks, Mint desks and kiosks to the Core.</td></tr>
+          <tr><td>ATMs</td><td>Minecraft, CC:Tweaked</td><td>Debit sign-in with a green disk, cash withdrawal with printed Emerald Notes, and cash advances with a blue or gold credit disk.</td></tr>
+          <tr><td>Pocket POS</td><td>Minecraft, CC:Tweaked</td><td>Card payments in shops with any card disk and the card PIN.</td></tr>
+          <tr><td>Card Desk</td><td>Minecraft, CC:Tweaked</td><td>Writes a card key on a floppy disk for a member's card.</td></tr>
+          <tr><td>Mint desk</td><td>Minecraft, CC:Tweaked</td><td>Writes paper cheques, prints and redeems Emerald Notes, and makes card disks.</td></tr>
+          <tr><td>Public dashboard</td><td>In game or a monitor</td><td>Shows members, deposits, notes and credit outstanding, and the account type table.</td></tr>
         </tbody>
       </table>
     </div>
 
     <h2>Members</h2>
-    <p>Members open accounts for themselves, hold Emerald Cards and Credit Lines, write cheques, keep printed Emerald Notes, and can register a corporation for business banking. Tiers reward members who keep more with the Union. See <a href="/membership">Membership</a> and <a href="/rates">Rates &amp; Fees</a>.</p>
+    <p>Members open accounts for themselves, choose an account type, hold cards on disks and credit lines, keep paper cheques and Emerald Notes, and can register a corporation for business banking. See <a href="/membership">Account types</a> and <a href="/rates">Rates &amp; Fees</a>.</p>
 
     <h2>Staff</h2>
-    <p>Staff work in the staff console and at the Branch. They approve bank computers, set tiers, freeze or close accounts, issue and redeem notes and cheques, and check the ledger. See the <a href="/staff">staff console</a>.</p>
+    <p>Staff work in the staff console and at the Branch. They approve bank computers, approve account type and credit requests, set account types, freeze or close accounts, issue and redeem notes and cheques, answer HelpDesk tickets, and check the ledger. See the <a href="/staff">staff console</a>.</p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
-    ${linkBox("About the Union", [["/rates", "Rates &amp; Fees"], ["/membership", "Membership tiers"], ["/security", "Security"], ["/legal", "Legal"], ["/contact", "Contact"]])}
+    ${linkBox("About the Union", [["/rates", "Rates &amp; Fees"], ["/membership", "Account types"], ["/security", "Security"], ["/legal", "Legal"], ["/contact", "Contact"]])}
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
   });
 
   files["help.html"] = page({
-    title: "Help | Emerald Union of Credit",
-    desc: "Answers to common questions about Emerald Union of Credit accounts, tiers, transfers, cards, credit, cheques, Emerald Notes, business banking and game computers.",
-    active: "",
-    body: `${head("Help", "Answers to the questions members ask most. If your question is not here, see Contact.", "Help")}
+    title: "HelpDesk | Emerald Union of Credit",
+    desc: "HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and Credit Plus, cash advances, paper cheques, statements and game computers.",
+    active: "helpdesk",
+    body: `${head("HelpDesk", "Answers to the questions members ask most. Sign in to send a ticket straight to staff from the HelpDesk page in online banking.", "HelpDesk")}
 <section class="wrap layout">
   <div class="prose">
+    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. Credit Plus members get priority.</div>
+
     <h2>Your account</h2>
     <dl class="faq">
       <dt>How do I open an account?</dt>
-      <dd>Go to <a href="/open">Open an account</a>, choose a handle and a password of at least 10 characters, and submit the form. An email address is optional. Your Everyday Checking and Emerald Savings accounts open at once.</dd>
+      <dd>Go to <a href="/open">Open an account</a>, choose a handle and a password of at least 10 characters, and submit the form. An email address is optional. Your Freedom Checking account opens at once. Add Freedom Savings from the Accounts page whenever you like.</dd>
       <dt>I forgot my password. Can I reset it?</dt>
       <dd>There is no self-service reset yet. Speak to a member of staff. They can help you from the staff console.</dd>
       <dt>How do I add a two-step code?</dt>
-      <dd>Sign in, open the accounts page and follow the security steps. You need an authenticator app on your phone or computer. Keep the setup key somewhere safe.</dd>
+      <dd>Sign in, open Settings and follow the two-step sign-in steps. You need an authenticator app on your phone or computer. Keep the setup key somewhere safe.</dd>
       <dt>Why does my balance not match what I expected?</dt>
-      <dd>Open your account history on the accounts page. Every posting is listed with its date, amount and the balance after it. Interest is posted once a day.</dd>
+      <dd>Open Statements in online banking. Account activity lists every posting with its date, amount and the balance after it. Interest is posted once a day, and monthly fees come out on day 1.</dd>
     </dl>
 
-    <h2>Tiers and interest</h2>
+    <h2>Account types and interest</h2>
     <dl class="faq">
-      <dt>How do I move to a higher tier?</dt>
-      <dd>Keep more in your checking and savings. After each day's interest, the Union totals both accounts. When the total reaches the next tier's "Auto tier at" amount, that tier starts by itself. A member of staff can also set your tier.</dd>
+      <dt>What are the account types?</dt>
+      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to Credit Plus. See <a href="/membership">Account types</a>.</dd>
+      <dt>How do I change my account type?</dt>
+      <dd>Open Accounts in online banking and send a request under Account types. Staff approve or decline it. Your checking and savings accounts are renamed with the new type, and your account numbers stay the same.</dd>
       <dt>How is interest paid?</dt>
-      <dd>Once a day, on each open account with a balance. Checking pays the checking base rate. Savings pays the savings base rate plus your tier bonus. See <a href="/rates">Rates &amp; Fees</a> for today's figures.</dd>
-      <dt>What is the monthly tier fee on the schedule?</dt>
-      <dd>The schedule lists a monthly fee for each tier. The figures in force are always the ones on the <a href="/rates">Rates &amp; Fees</a> page.</dd>
+      <dd>Once a day, on each open account with a balance, at the checking or savings rate of your account type. See <a href="/rates">Rates &amp; Fees</a> for today's figures.</dd>
+      <dt>What are the monthly fees?</dt>
+      <dd>Each account type has a monthly checking fee and a monthly savings fee. Century Savings has no savings fee. Fees come from your accounts on day 1 of each month. The figures in force are on the <a href="/rates">Rates &amp; Fees</a> page.</dd>
     </dl>
 
     <h2>Transfers and payments</h2>
     <dl class="faq">
+      <dt>How do I send money?</dt>
+      <dd>Open Transfers in online banking. The wizard asks for the account that sends, where the money goes (your own account, a member handle or an account number), the amount and a memo, then shows the details for you to check before you confirm. You get a link to a PDF receipt.</dd>
       <dt>Why did my transfer fail with a daily limit message?</dt>
-      <dd>Transfers from your own accounts are limited per tier for each UTC day. The message shows your tier's limit. A higher tier gives a higher limit. Transfers from a corporation's Treasury do not count toward a member's limit.</dd>
-      <dt>Can I send money to someone by handle?</dt>
-      <dd>Yes. Enter their handle as the payee on the accounts page. The handle must belong to an active member.</dd>
+      <dd>Transfers from your own accounts are limited by account type for each UTC day. The message shows your limit. Transfers from a corporation's Treasury do not count toward a member's limit.</dd>
       <dt>What is a standing payment?</dt>
-      <dd>A fixed transfer that repeats on a timer. Set it up on the payments page and cancel it there whenever you like. If a payment cannot be made, it is marked as failed and does not use up its remaining count.</dd>
+      <dd>A fixed transfer that repeats on a timer. Set it up under Transfers and stop it there whenever you like. If a payment cannot be made, it is marked as failed and does not use up its remaining count.</dd>
       <dt>Can I download my statement?</dt>
-      <dd>Yes. Statements are made monthly for each account. Open the statements section on the payments page and download the CSV file.</dd>
+      <dd>Yes. Open Statements, pick an account, and download the monthly statement as a PDF or CSV file. Every single entry also has a receipt PDF.</dd>
     </dl>
 
-    <h2>Cards and credit</h2>
+    <h2>Cards, disks and cash advances</h2>
     <dl class="faq">
-      <dt>How do I get an Emerald Card?</dt>
-      <dd>Sign in, open the cards page, choose the account to spend from and set a PIN. You can freeze, cancel or change the PIN at any time.</dd>
+      <dt>What are card disks?</dt>
+      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk or at the Mint desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
+      <dt>How do I sign in at the ATM?</dt>
+      <dd>Put your green debit disk in the ATM and enter your card PIN. Credit disks (blue or gold) only offer Cash advance at the ATM.</dd>
+      <dt>How does a cash advance work?</dt>
+      <dd>Put a blue or gold disk in the ATM, enter the PIN and pick Cash advance. The printer pays out Emerald Notes, and the amount must fit the note values. A fee of 5% applies, minimum $10, and interest starts that day.</dd>
       <dt>Why was my card payment refused?</dt>
-      <dd>Check that the card is not frozen or cancelled, that the account has enough money, and that the payment is within your tier's daily card limit. A Pocket POS also needs the right card number and PIN.</dd>
-      <dt>How do I pay my Credit Line?</dt>
-      <dd>On the cards page, choose the amount and the account to pay from. Paying the full statement by the due date avoids interest. The minimum payment is the larger of $10.00 or 5% of the statement balance.</dd>
+      <dd>Check that the card is not frozen or cancelled, that the disk holds the current card key, that the account has enough money (or credit is available), and that the payment is within your account type's daily card limit. A Pocket POS also needs the right card PIN.</dd>
+      <dt>How much does a card cost?</dt>
+      <dd>Each new or replaced card costs $15 from your checking account. Credit Plus card replacement is free.</dd>
+      <dt>How do I pay my credit card?</dt>
+      <dd>Open Credit in online banking, enter the amount and pick the account to pay from. Paying the full statement by the due date avoids interest and the late fee. The minimum payment is the larger of $10.00 or 5% of the statement balance.</dd>
+      <dt>What is Credit Plus?</dt>
+      <dd>A gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit page.</dd>
       <dt>What does my credit score do?</dt>
-      <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. It is shown with your Credit Line.</dd>
+      <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. It is shown on the Credit page.</dd>
     </dl>
 
     <h2>Cheques, notes and business</h2>
     <dl class="faq">
       <dt>How does a cheque work?</dt>
-      <dd>Write a cheque on the payments page to a member's handle. The money stays in your account until they deposit it. A cheque expires 180 days after it is written. You can cancel one that has not been deposited.</dd>
+      <dd>Cheques are paper items. Bank staff write and print them at the Mint desk. The money stays in the writer's account until the payee deposits the cheque. On the Cheques page you can deposit a cheque you received, or cancel one you wrote. A cheque expires 180 days after it is written.</dd>
       <dt>How do Emerald Notes work?</dt>
-      <dd>Notes are printed in fixed values. You get them from a Mint desk or a withdrawal, they are yours to keep, and anyone can redeem them at the web page, an ATM or a Mint desk for their full value.</dd>
+      <dd>Notes are printed in fixed values. The ATM pays them out, and the Mint desk prints and redeems them. Anyone can redeem a note at the web page or a Mint desk for its full value.</dd>
       <dt>How do I register a corporation?</dt>
       <dd>Sign in and open Business from the menu. Register the corporation, then add officers, company cards, invoices and payroll. See <a href="/business-banking">Business banking</a>.</dd>
     </dl>
 
     <h2>Game computers</h2>
     <dl class="faq">
-      <dt>How do I connect an ATM, POS, Mint desk or dashboard?</dt>
+      <dt>How do I connect an ATM, POS, Card Desk, Mint desk or dashboard?</dt>
       <dd>Run the EUC installer on the computer. It gives a code. A member of staff approves a bank computer in the staff console; a Pocket POS is approved by a signed-in member. The computer then receives its own device key.</dd>
       <dt>A bank computer stopped working.</dt>
       <dd>Ask staff to look at the paired devices in the staff console. If the device was lost or misused, staff can revoke it, and it must be paired again.</dd>
@@ -230,7 +269,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <p><a href="/contact">Still stuck? See Contact.</a></p>
   </div>
   <aside class="sidebar">
-    ${linkBox("Help topics", [["/help", "Your account"], ["/rates", "Rates &amp; Fees"], ["/membership", "Tiers"], ["/emerald-card", "Emerald Card"], ["/borrowing", "Borrowing"], ["/business-banking", "Business"], ["/contact", "Contact"]])}
+    ${linkBox("Help topics", [["/helpdesk", "HelpDesk"], ["/rates", "Rates &amp; Fees"], ["/membership", "Account types"], ["/emerald-card", "Cards"], ["/borrowing", "Borrowing"], ["/business-banking", "Business"], ["/contact", "Contact"]])}
     ${SIDEBAR_OPEN}
   </aside>
 </section>`,
@@ -238,7 +277,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
   files["contact.html"] = page({
     title: "Contact | Emerald Union of Credit",
-    desc: "How to reach the Emerald Union of Credit: at the in-game Branch, through member systems, and the staff console for Union staff.",
+    desc: "How to reach the Emerald Union of Credit: at the in-game Branch, through HelpDesk tickets, and the staff console for Union staff.",
     active: "",
     body: `${head("Contact", "How to reach the Union when you need a hand.", "Contact")}
 <section class="wrap layout">
@@ -246,8 +285,9 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Members</h2>
     <p>The Union has no public phone line or outside office. Support happens inside the game world and through the bank's own systems.</p>
     <ul>
-      <li><strong>At the Branch.</strong> Visit the Branch computer in the game and speak to a member of staff. This is the fastest way for frozen accounts, lost passwords, card problems and anything that needs approval.</li>
-      <li><strong>Web pages first.</strong> Most questions are answered on the <a href="/help">Help</a> page and on the product pages.</li>
+      <li><strong>HelpDesk ticket.</strong> Sign in, open HelpDesk and send a message. Staff answer in the staff console. Credit Plus members get priority.</li>
+      <li><strong>At the Branch.</strong> Visit the Branch computer in the game and speak to a member of staff. This is the fastest way for frozen accounts, lost passwords, card disks and anything that needs approval.</li>
+      <li><strong>Web pages first.</strong> Most questions are answered on the <a href="/helpdesk">HelpDesk</a> page and on the product pages.</li>
       <li><strong>Your account.</strong> Sign in to send a transfer, freeze a card, read statements and see your history.</li>
     </ul>
 
@@ -255,18 +295,19 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <ul>
       <li>Help with sign-in and a forgotten password.</li>
       <li>Freeze or close an account that is at risk.</li>
-      <li>Set your tier, or restore the automatic tier.</li>
+      <li>Approve account type requests and credit requests, and set your account type.</li>
       <li>Approve a bank computer, and revoke one that was lost.</li>
-      <li>Issue and redeem cheques and Emerald Notes.</li>
+      <li>Write cheques and Emerald Notes, and write card disks at the Mint desk.</li>
+      <li>Answer HelpDesk tickets.</li>
       <li>Check the ledger and the audit record.</li>
     </ul>
 
     <h2>Union staff</h2>
-    <p>Staff sign in at the <a href="/staff">staff console</a> with their handle, password and 6-digit code. Approvals, member search, devices, notes, cheques and the ledger check are all there.</p>
+    <p>Staff sign in at the <a href="/staff">staff console</a> with their handle, password and 6-digit code. Approvals, member search, account type requests, credit applications, HelpDesk tickets, devices, notes, cheques and the ledger check are all there.</p>
   </div>
   <aside class="sidebar">
-    ${linkBox("Before you ask", [["/help", "Help"], ["/security", "Security"], ["/legal", "Legal"], ["/about", "About the Union"]])}
-    <div class="box"><h2 class="box-head">Lost or stolen card?</h2><div class="box-body"><p>Sign in and freeze it on the <a href="/cards">cards page</a> now. Then tell staff at the Branch.</p></div></div>
+    ${linkBox("Before you ask", [["/helpdesk", "HelpDesk"], ["/security", "Security"], ["/legal", "Legal"], ["/about", "About the Union"]])}
+    <div class="box"><h2 class="box-head">Lost or stolen card?</h2><div class="box-body"><p>Sign in and freeze it on the <a href="/app#cards">Cards page</a> now. Then tell staff at the Branch.</p></div></div>
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
@@ -289,26 +330,26 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Payments</h2>
     <ul>
       <li>A transfer moves money from one account to another. Once a transfer is posted, it cannot be reversed without the receiver's agreement or a staff correction.</li>
-      <li>Daily limits are set by tier and count from midnight to midnight UTC.</li>
+      <li>Daily limits are set by account type and count from midnight to midnight UTC.</li>
       <li>The transfer fee, if any, is the one on the <a href="/rates">Rates &amp; Fees</a> page when you send the transfer.</li>
     </ul>
 
     <h2>Cheques and Emerald Notes</h2>
     <ul>
-      <li>A cheque is valid for 180 days from the day it is written. The money stays in the writer's account until the payee deposits it. A writer can cancel a cheque that has not been deposited.</li>
-      <li>Emerald Notes are payable to the holder. Lost notes cannot be replaced. A note that has already been redeemed has no value.</li>
+      <li>Cheques are paper items written and printed by staff at the Mint desk. A cheque is valid for 180 days from the day it is written. The money stays in the writer's account until the payee deposits it. A writer can cancel a cheque that has not been deposited.</li>
+      <li>Emerald Notes are payable to the holder. Lost notes cannot be replaced. A note that has already been redeemed has no value. The bank charges no fee on Emerald Notes.</li>
     </ul>
 
     <h2>Interest, credit and fees</h2>
     <ul>
-      <li>Interest, tier limits, credit limits, credit rates and fees are set by the Union and shown on the <a href="/rates">Rates &amp; Fees</a> page. They can change.</li>
-      <li>A Credit Line is a debt. Interest is charged on any statement balance left unpaid after the due date. Not paying does not cancel the debt.</li>
+      <li>Interest, account type limits and fees, credit limits, credit rates, card fees and cash advance fees are set by the Union and shown on the <a href="/rates">Rates &amp; Fees</a> page. They can change.</li>
+      <li>Credit is a debt. Interest is charged on any statement balance left unpaid after the due date, and a late fee is added. A cash advance carries its fee and interest starts the day of the advance. Not paying does not cancel the debt.</li>
       <li>The credit score is set by the Union from your statement results. It is not a guarantee of any future limit.</li>
     </ul>
 
     <h2>Privacy</h2>
     <ul>
-      <li>The Union keeps your handle, an optional email address, your accounts and their history, cards, credit and notes. These are needed to run the bank.</li>
+      <li>The Union keeps your handle, an optional email address, your accounts and their history, cards, credit, support tickets and notes. These are needed to run the bank.</li>
       <li>Staff can see member records to do their work, and every staff action is recorded in the audit log.</li>
       <li>Email is used only for copies of notifications you would get anyway. It is not sold or shared outside the Union.</li>
       <li>This website sets one cookie, your sign-in session. It uses no advertising or tracking cookies.</li>
@@ -321,7 +362,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <p>The Union may change these rules, rates and fees. The current version of this page and the <a href="/rates">Rates &amp; Fees</a> page is the one in force.</p>
   </div>
   <aside class="sidebar">
-    ${linkBox("Related pages", [["/rates", "Rates &amp; Fees"], ["/security", "Security"], ["/help", "Help"], ["/contact", "Contact"]])}
+    ${linkBox("Related pages", [["/rates", "Rates &amp; Fees"], ["/security", "Security"], ["/helpdesk", "HelpDesk"], ["/contact", "Contact"]])}
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
@@ -343,10 +384,10 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
   files["open.html"] = page({
     title: "Open an account | Emerald Union of Credit",
-    desc: "Open a membership at the Emerald Union of Credit. You get an Everyday Checking account and an Emerald Savings account at once.",
+    desc: "Open a membership at the Emerald Union of Credit. You get a Freedom Checking account at once, and can add Freedom Savings any time.",
     active: "",
     scripts: ["public.js", "index.js"],
-    body: `${head("Open an account", "A membership takes a minute. You get an Everyday Checking account and an Emerald Savings account at once.", "Open an account")}
+    body: `${head("Open an account", "A membership takes a minute. You get a Freedom Checking account at once, and can add Freedom Savings any time.", "Open an account")}
 <section class="wrap layout">
   <article class="card">
     <h2>Open a membership</h2>
@@ -372,8 +413,8 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <p class="muted small" style="margin-top:10px;">Already a member? <a href="/signin">Sign in</a>.</p>
   </article>
   <aside class="sidebar">
-    <div class="box"><h2 class="box-head">What you get at once</h2><div class="box-body"><ul><li>Everyday Checking and Emerald Savings.</li><li>The Member tier, with no monthly fee.</li><li>Online banking at any hour.</li></ul></div></div>
-    ${linkBox("Before you join", [["/personal", "Personal banking"], ["/rates", "Rates &amp; Fees"], ["/membership", "How tiers work"], ["/security", "Security"]])}
+    <div class="box"><h2 class="box-head">What you get at once</h2><div class="box-body"><ul><li>A Freedom Checking account.</li><li>Freedom Savings can be added any time.</li><li>Online banking at any hour.</li></ul></div></div>
+    ${linkBox("Before you join", [["/personal", "Personal banking"], ["/rates", "Rates &amp; Fees"], ["/membership", "How account types work"], ["/security", "Security"]])}
     ${SIDEBAR_HELP}
   </aside>
 </section>`,

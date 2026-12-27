@@ -2,7 +2,9 @@ import type { Db, Queryable } from "./db.js";
 import type { Config } from "./config.js";
 import { post, GL } from "./ledger.js";
 import { getSetting } from "./tiers.js";
-import { utcDate } from "./util.js";
+import { formatMoney, utcDate } from "./util.js";
+import { notify } from "./notifications.js";
+import type { AccountRow } from "./bank.js";
 import { runCreditStatements } from "./credit.js";
 import { runMonthlyStatements } from "./statements.js";
 import { runRecurring } from "./recurring.js";
@@ -14,12 +16,11 @@ export async function runInterest(db: Db, now = new Date()) {
   return db.tx(async (q) => {
     const existing = await q.query<{ id: string; seq: string }>("SELECT id, seq FROM ledger_tx WHERE idempotency_key = $1", [key]);
     if (existing.rows[0]) return { date, accounts: 0, total_cents: 0, tx_id: existing.rows[0].id, replayed: true };
-    const baseSavings = Number(await getSetting<number>(q, "base_savings_apr_bps", 2400));
-    const baseChecking = Number(await getSetting<number>(q, "base_checking_apr_bps", 360));
-    const tiers = new Map((await q.query<{ id: string; savings_bonus_bps: number }>("SELECT id, savings_bonus_bps FROM tiers")).rows.map((t) => [t.id, Number(t.savings_bonus_bps)]));
-    const rows = await q.query<{ id: string; kind: string; balance_cents: string; tier: string }>(
-      `SELECT a.id, a.kind, a.balance_cents, COALESCE(m.tier_override, m.tier_id, a.tier_id, 'member') AS tier
-       FROM accounts a LEFT JOIN members m ON m.id = a.member_id
+    const rows = await q.query<{ id: string; kind: string; balance_cents: string; checking_apr_bps: number; savings_apr_bps: number }>(
+      `SELECT a.id, a.kind, a.balance_cents, t.checking_apr_bps, t.savings_apr_bps
+       FROM accounts a
+       LEFT JOIN members m ON m.id = a.member_id
+       LEFT JOIN tiers t ON t.id = COALESCE(m.tier_override, m.tier_id, a.tier_id, 'freedom')
        WHERE a.kind IN ('checking','savings') AND a.status = 'open' AND a.balance_cents > 0
          AND (a.member_id IS NULL OR m.status = 'active')
        ORDER BY a.id`,
@@ -29,8 +30,7 @@ export async function runInterest(db: Db, now = new Date()) {
     let count = 0;
     for (const row of rows.rows) {
       const balance = Number(row.balance_cents);
-      const bonus = row.kind === "savings" ? tiers.get(row.tier) ?? 0 : 0;
-      const aprBps = (row.kind === "savings" ? baseSavings : baseChecking) + bonus;
+      const aprBps = Number(row.kind === "savings" ? row.savings_apr_bps : row.checking_apr_bps) || 0;
       const daily = Math.floor((balance * aprBps) / 10000 / 365);
       if (daily <= 0) continue;
       legs.push({ account: row.id, amount: daily });
@@ -44,27 +44,105 @@ export async function runInterest(db: Db, now = new Date()) {
   });
 }
 
-export async function runTierReview(db: Db, now = new Date()) {
-  return db.tx(async (q) => {
-    const tiers = (await q.query<{ id: string; rank: number; min_deposit_cents: string }>("SELECT id, rank, min_deposit_cents FROM tiers WHERE auto = true ORDER BY rank DESC")).rows.map((t) => ({
-      id: t.id,
-      rank: Number(t.rank),
-      min: Number(t.min_deposit_cents),
-    }));
-    const members = await q.query<{ id: string; tier_id: string; total_cents: string }>(
-      "SELECT m.id, m.tier_id, COALESCE((SELECT SUM(a.balance_cents) FROM accounts a WHERE a.member_id = m.id AND a.kind IN ('checking','savings') AND a.status <> 'closed'), 0) AS total_cents FROM members m WHERE m.status = 'active' AND m.tier_override IS NULL",
-    );
-    let changed = 0;
-    for (const member of members.rows) {
-      const total = Number(member.total_cents);
-      const best = tiers.find((t) => t.min <= total);
-      if (!best || best.id === member.tier_id) continue;
-      await q.query("UPDATE members SET tier_id = $2 WHERE id = $1", [member.id, best.id]);
-      await q.query("UPDATE accounts SET tier_id = $2 WHERE member_id = $1", [member.id, best.id]);
-      changed++;
-    }
-    return { reviewed: members.rows.length, changed, date: utcDate(now) };
-  });
+export async function runMonthlyFees(db: Db, now = new Date()) {
+  const period = now.toISOString().slice(0, 7);
+  const summary = { period, charged: 0, total_cents: 0, skipped: 0 };
+  const rows = await db.query<{ id: string; kind: string; member_id: string | null; balance_cents: string; monthly_fee_cents: number; savings_monthly_fee_cents: number }>(
+    `SELECT a.id, a.kind, a.member_id, a.balance_cents, t.monthly_fee_cents, t.savings_monthly_fee_cents
+     FROM accounts a
+     LEFT JOIN members m ON m.id = a.member_id
+     LEFT JOIN tiers t ON t.id = COALESCE(m.tier_override, m.tier_id, a.tier_id, 'business')
+     WHERE a.kind IN ('checking','savings') AND a.status = 'open'
+     ORDER BY a.id`,
+  );
+  for (const row of rows.rows) {
+    const fee = Number(row.kind === "savings" ? row.savings_monthly_fee_cents : row.monthly_fee_cents);
+    if (!fee || fee <= 0) continue;
+    const key = `monthlyfee:${period}:${row.id}`;
+    await db.tx(async (q) => {
+      const prev = await q.query("SELECT 1 FROM ledger_tx WHERE idempotency_key = $1", [key]);
+      if (prev.rows[0]) return;
+      const own = (await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [row.id])).rows[0];
+      let payer = own && own.status === "open" && Number(own.balance_cents) >= fee ? own : undefined;
+      if (!payer && row.member_id) {
+        const others = await q.query<AccountRow>(
+          "SELECT * FROM accounts WHERE member_id = $1 AND status = 'open' AND kind IN ('checking','savings') AND id <> $2 ORDER BY CASE kind WHEN 'checking' THEN 0 ELSE 1 END, opened_at, id",
+          [row.member_id, row.id],
+        );
+        payer = others.rows.find((a) => Number(a.balance_cents) >= fee);
+      }
+      if (!payer) {
+        summary.skipped++;
+        if (row.member_id) await notify(q, row.member_id, "monthly_fee", "Monthly fee not collected", `The ${formatMoney(fee)} monthly fee for account ${row.id} could not be collected. Put money in an account by hand, then staff can help.`);
+        return;
+      }
+      const res = await post(q, {
+        kind: "monthly_fee",
+        memo: `Monthly fee ${period}`,
+        legs: [{ account: payer.id, amount: -fee }, { account: GL.fees, amount: fee }],
+        idempotencyKey: key,
+        actor: { type: "system", id: "fees" },
+        now,
+      });
+      if (!res.replayed) {
+        summary.charged++;
+        summary.total_cents += fee;
+        if (row.member_id) await notify(q, row.member_id, "monthly_fee", "Monthly account fee", `${formatMoney(fee)} was taken from ${payer.id} as the monthly fee for account ${row.id}.`);
+      }
+    });
+  }
+  return summary;
+}
+
+export async function runCreditPlusFees(db: Db, now = new Date()) {
+  const period = now.toISOString().slice(0, 7);
+  const fee = Number(await getSetting<number>(db, "credit_plus_fee_cents", 2999));
+  const summary = { period, charged: 0, total_cents: 0 };
+  if (fee <= 0) return summary;
+  const rows = await db.query<{ id: string; member_id: string; balance_cents: string }>("SELECT id, member_id, balance_cents FROM credit_accounts WHERE status = 'active' AND product = 'credit_plus' AND member_id IS NOT NULL ORDER BY id");
+  for (const row of rows.rows) {
+    const key = `creditplusfee:${period}:${row.id}`;
+    await db.tx(async (q) => {
+      const prev = await q.query("SELECT 1 FROM ledger_tx WHERE idempotency_key = $1", [key]);
+      if (prev.rows[0]) return;
+      const accounts = await q.query<AccountRow>(
+        "SELECT * FROM accounts WHERE member_id = $1 AND status = 'open' AND kind IN ('checking','savings') ORDER BY CASE kind WHEN 'checking' THEN 0 ELSE 1 END, opened_at, id",
+        [row.member_id],
+      );
+      const payer = accounts.rows.find((a) => Number(a.balance_cents) >= fee);
+      if (payer) {
+        const res = await post(q, {
+          kind: "credit_plus_fee",
+          memo: `Credit Plus monthly fee ${period}`,
+          legs: [{ account: payer.id, amount: -fee }, { account: GL.fees, amount: fee }],
+          idempotencyKey: key,
+          actor: { type: "system", id: "fees" },
+          now,
+        });
+        if (!res.replayed) {
+          summary.charged++;
+          summary.total_cents += fee;
+          await notify(q, row.member_id, "credit_plus_fee", "Credit Plus monthly fee", `${formatMoney(fee)} was taken from ${payer.id} for your Credit Plus card.`);
+        }
+        return;
+      }
+      const res = await post(q, {
+        kind: "credit_plus_fee",
+        memo: `Credit Plus monthly fee ${period}`,
+        legs: [{ account: GL.creditReceivable, amount: -fee }, { account: GL.fees, amount: fee }],
+        idempotencyKey: key,
+        actor: { type: "system", id: "fees" },
+        now,
+      });
+      if (!res.replayed) {
+        await q.query("UPDATE credit_accounts SET balance_cents = balance_cents + $2 WHERE id = $1", [row.id, fee]);
+        summary.charged++;
+        summary.total_cents += fee;
+        await notify(q, row.member_id, "credit_plus_fee", "Credit Plus monthly fee", `No open account had ${formatMoney(fee)} free, so the Credit Plus fee went on your credit balance.`);
+      }
+    });
+  }
+  return summary;
 }
 
 export async function cleanup(db: Db, now = new Date()) {
@@ -101,6 +179,7 @@ export function startScheduler(db: Db, options: { intervalMs?: number; log?: (me
     try {
       const now = new Date();
       const today = utcDate(now);
+      const month = today.slice(0, 7);
 
       await safely("interest", async () => {
         const last = await lastRun(db, "interest");
@@ -110,12 +189,20 @@ export function startScheduler(db: Db, options: { intervalMs?: number; log?: (me
         return `interest ${res.date}: ${res.accounts} accounts, ${res.total_cents} cents`;
       });
 
-      await safely("tiers", async () => {
-        const last = await lastRun(db, "tiers");
-        if (last && utcDate(last) === today) return null;
-        const res = await runTierReview(db, now);
-        await markRun(db, "tiers", now);
-        return `tier review: ${res.changed} changed`;
+      await safely("monthly_fees", async () => {
+        const last = await lastRun(db, "monthly_fees");
+        if (now.getUTCDate() !== 1 || (last && utcDate(last).slice(0, 7) === month)) return null;
+        const res = await runMonthlyFees(db, now);
+        await markRun(db, "monthly_fees", now);
+        return `monthly fees ${res.period}: ${res.charged} charged, ${res.skipped} skipped`;
+      });
+
+      await safely("credit_plus_fees", async () => {
+        const last = await lastRun(db, "credit_plus_fees");
+        if (now.getUTCDate() !== 1 || (last && utcDate(last).slice(0, 7) === month)) return null;
+        const res = await runCreditPlusFees(db, now);
+        await markRun(db, "credit_plus_fees", now);
+        return `credit plus fees ${res.period}: ${res.charged} charged`;
       });
 
       await safely("credit", async () => {
@@ -123,12 +210,12 @@ export function startScheduler(db: Db, options: { intervalMs?: number; log?: (me
         if (last && utcDate(last) === today) return null;
         const res = await runCreditStatements(db, now);
         await markRun(db, "credit", now);
-        return `credit statements: ${res.statements}, interest ${res.interest_cents} cents`;
+        return `credit statements: ${res.statements}, interest ${res.interest_cents} cents, late fees ${res.late_fees}`;
       });
 
       await safely("monthly_statements", async () => {
         const last = await lastRun(db, "monthly_statements");
-        const due = !last || (now.getUTCDate() === 1 && utcDate(last) !== today);
+        const due = now.getUTCDate() === 1 && (!last || utcDate(last).slice(0, 7) !== month);
         if (!due) return null;
         const res = await runMonthlyStatements(db, now);
         await markRun(db, "monthly_statements", now);

@@ -1,82 +1,935 @@
 (function () {
-  const { api, el, clear, formatMoney, formatDate, parseDollars, setMsg, newKey, kindLabel } = EUC;
+  const { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, formatPercent, statusPill } = EUC;
+
+  const SECTIONS = ["accounts", "transfers", "cards", "credit", "cheques", "statements", "helpdesk", "settings"];
+  const PERSONAL_TYPES = ["freedom", "freedom_plus", "century"];
+  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "Credit Plus" };
+  const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let profile = null;
+  let rates = null;
   let totpEnroll = null;
   let totpNotice = "";
+  let cardsNotice = "";
+
+  const byId = (id) => document.getElementById(id);
 
   function showError(text) {
-    const node = document.getElementById("error");
+    const node = byId("error");
     node.textContent = text || "";
     node.classList.toggle("hidden", !text);
-    document.getElementById("loading").classList.add("hidden");
+    byId("loading").classList.add("hidden");
   }
 
-  function kindName(kind) {
-    return kind === "savings" ? "Savings" : "Checking";
+  async function loadProfile() {
+    profile = await api("/v1/me");
+    byId("who").textContent = "@" + profile.member.handle;
+    byId("side-name").textContent = "@" + profile.member.handle;
+    byId("side-type").textContent = profile.tier ? profile.tier.name : "Member";
+    return profile;
   }
 
-  function renderAccounts() {
-    const box = document.getElementById("accounts");
-    clear(box);
+  function openAccounts() {
+    return profile.accounts.filter((a) => a.status === "open");
+  }
+
+  function accountLabel(account) {
+    return account.name + " / " + account.id + " (" + account.balance + ")";
+  }
+
+  function fillAccountSelect(select, accounts, selected) {
+    clear(select);
+    for (const account of accounts) select.append(el("option", { value: account.id, text: accountLabel(account) }));
+    if (selected && accounts.some((a) => a.id === selected)) select.value = selected;
+  }
+
+  function receiptLink(entryId, label) {
+    if (!entryId) return null;
+    return el("a", { class: "btn ghost small", href: "/v1/entries/" + encodeURIComponent(entryId) + "/receipt.pdf", text: label || "Download receipt (PDF)" });
+  }
+
+  function card(kindClass, ...children) {
+    const isCard = ["card"].includes(kindClass);
+    return el("section", { class: isCard ? "card" : kindClass }, ...children);
+  }
+
+  async function renderAccounts(root) {
+    clear(root);
+    const [typesRes, statsRes, reqRes, notifRes] = await Promise.all([
+      api("/v1/account-types"),
+      api("/v1/public/stats"),
+      api("/v1/account-type/requests"),
+      api("/v1/notifications?limit=6"),
+    ]);
+    await loadProfile();
+    rates = statsRes.stats.rates;
+    const tier = profile.tier;
+    const types = typesRes.account_types;
+    const personal = types.filter((t) => PERSONAL_TYPES.includes(t.id));
+
+    root.append(
+      el("div", { class: "section-head" },
+        el("p", { class: "eyebrow dark", text: "Account type: " + (tier ? tier.name : "Member") }),
+        el("h1", { text: "Welcome, @" + profile.member.handle })),
+      el("p", { class: "quickfacts" },
+        el("span", {}, el("strong", { text: String(profile.member.credit_score) }), "Credit score"),
+        tier ? el("span", {}, el("strong", { text: formatMoney(tier.monthly_fee_cents) }), "Monthly checking fee") : null,
+        tier ? el("span", {}, el("strong", { text: formatPercent(tier.savings_apr_bps) }), "Savings APR") : null,
+        tier ? el("span", {}, el("strong", { text: formatPercent(tier.checking_apr_bps) }), "Checking APR") : null));
+
+    const grid = el("div", { class: "accounts" });
     for (const account of profile.accounts) {
-      box.append(el("div", { class: "account" },
-        el("div", { class: "name" },
-          el("span", { text: kindName(account.kind) }),
-          account.status !== "open" ? el("span", { class: "pill warn", text: account.status }) : null),
+      grid.append(el("div", { class: "account" },
+        el("div", { class: "name" }, el("span", { text: account.kind === "savings" ? "Savings" : "Checking" }), account.status !== "open" ? statusPill(account.status) : null),
         el("div", { class: "balance", text: account.balance }),
         el("div", { class: "id", text: account.name + " / " + account.id })));
     }
-  }
+    root.append(el("section", { class: "card" },
+      el("h2", { text: "Accounts" }),
+      grid,
+      !profile.accounts.some((a) => a.kind === "savings")
+        ? el("div", { class: "row", style: "margin-top: 14px; align-items: center;" },
+            el("button", {
+              class: "btn small", type: "button", text: "Open savings account",
+              onclick: async (event) => {
+                event.currentTarget.disabled = true;
+                try {
+                  await api("/v1/accounts/savings", { method: "POST", body: {} });
+                  await show();
+                } catch (e) {
+                  showError(e.message);
+                }
+              },
+            }),
+            el("span", { class: "hint", text: tier && tier.savings_monthly_fee_cents > 0 ? "Monthly savings fee: " + formatMoney(tier.savings_monthly_fee_cents) + ". Interest is paid every day." : "No monthly savings fee on your account type. Interest is paid every day." }))
+        : null));
 
-  function fillSelect(select, accounts, keep) {
-    const previous = keep ? select.value : null;
-    clear(select);
-    for (const account of accounts) {
-      select.append(el("option", { value: account.id, text: kindName(account.kind) + " / " + account.id + " (" + account.balance + ")" }));
+    const typeRows = el("tbody");
+    for (const t of personal) {
+      typeRows.append(el("tr", {},
+        el("td", {}, t.name, t.id === (tier && tier.id) ? el("span", { class: "pill", text: "current", style: "margin-left: 6px;" }) : null),
+        el("td", { class: "num", text: formatMoney(t.monthly_fee_cents) }),
+        el("td", { class: "num", text: formatPercent(t.checking_apr_bps) }),
+        el("td", { class: "num", text: formatPercent(t.savings_apr_bps) }),
+        el("td", { class: "num", text: t.savings_monthly_fee_cents > 0 ? formatMoney(t.savings_monthly_fee_cents) : "Free" })));
     }
-    if (previous && accounts.some((a) => a.id === previous)) select.value = previous;
-  }
-
-  function renderSelects() {
-    const openAccounts = profile.accounts.filter((a) => a.status === "open");
-    fillSelect(document.getElementById("tr-from"), openAccounts, true);
-    fillSelect(document.getElementById("history-account"), profile.accounts, true);
-    const transferButton = document.querySelector("#transfer-form button[type=submit]");
-    transferButton.disabled = openAccounts.length === 0;
-    if (openAccounts.length === 0) setMsg(document.getElementById("transfer-msg"), "No open account can send money.", "error");
-  }
-
-  async function loadHistory() {
-    const accountId = document.getElementById("history-account").value;
-    const box = document.getElementById("history");
-    if (!accountId) {
-      clear(box);
-      box.append(el("p", { class: "muted small", text: "No account to show." }));
-      return;
+    const pendingRequest = reqRes.requests.find((r) => r.status === "pending");
+    const typeSelect = el("select");
+    for (const t of personal) {
+      if (t.id === (tier && tier.id)) continue;
+      typeSelect.append(el("option", { value: t.id, text: t.name }));
     }
-    try {
-      const res = await api("/v1/accounts/" + encodeURIComponent(accountId) + "/history?limit=30");
+    const typeMsg = el("p", { class: "msg" });
+    const requestForm = pendingRequest
+      ? el("p", { class: "muted small", text: "You have a pending request for " + (pendingRequest.type_name || pendingRequest.requested_type_id) + ". Staff will answer it soon." })
+      : el("form", {
+          class: "row",
+          onsubmit: async (event) => {
+            event.preventDefault();
+            setMsg(typeMsg, "");
+            try {
+              await api("/v1/account-type/requests", { method: "POST", body: { type_id: typeSelect.value } });
+              await renderAccounts(root);
+              return;
+            } catch (e) {
+              setMsg(typeMsg, e.message, "error");
+            }
+          },
+        },
+        el("div", { class: "field grow" }, el("label", { text: "New account type" }), typeSelect),
+        el("button", { class: "btn small", type: "submit", text: "Request change" }));
+
+    const requestList = el("div", { class: "entry-list" });
+    for (const r of reqRes.requests) {
+      const row = el("div", { class: "history-row" },
+        el("div", { class: "what" }, "Request: " + (r.type_name || r.requested_type_id), statusPill(r.status)),
+        el("div", { class: "meta", text: formatDate(r.created_at) + (r.staff_note ? " / Staff note: " + r.staff_note : "") }));
+      if (r.status === "pending") {
+        row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
+          class: "btn ghost small", type: "button", text: "Withdraw request",
+          onclick: async () => {
+            try { await api("/v1/account-type/requests/" + encodeURIComponent(r.id) + "/withdraw", { method: "POST", body: {} }); await renderAccounts(root); } catch (e) { setMsg(typeMsg, e.message, "error"); }
+          },
+        })));
+      }
+      requestList.append(row);
+    }
+
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" },
+      el("h2", { text: "Account types" }),
+      el("div", { class: "table-wrap" },
+        el("table", {},
+          el("thead", {}, el("tr", {}, el("th", { text: "Account type" }), el("th", { class: "num", text: "Monthly fee" }), el("th", { class: "num", text: "Checking APR" }), el("th", { class: "num", text: "Savings APR" }), el("th", { class: "num", text: "Savings monthly fee" }))),
+          typeRows)),
+      el("p", { class: "hint", style: "margin-top: 10px;", text: "Interest is paid into your accounts every day. Monthly fees come from your checking account on day 1 of each month." }),
+      el("div", { style: "margin-top: 14px;" }, requestForm, typeMsg, requestList)));
+
+    const notifBox = el("div");
+    if (!notifRes.notifications.length) notifBox.append(el("p", { class: "muted small", text: "No notifications yet." }));
+    for (const item of notifRes.notifications) {
+      notifBox.append(el("div", { class: "history-row" },
+        el("div", { class: "what" }, item.title, item.read_at ? null : el("span", { class: "pill warn", text: "new", style: "margin-left: 6px;" })),
+        el("div", { class: "meta", text: item.body + " / " + formatDate(item.created_at) })));
+    }
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" },
+      el("h2", { text: "Notifications" }),
+      notifBox,
+      el("div", { class: "row", style: "margin-top: 10px;" },
+        el("button", {
+          class: "btn ghost small", type: "button", text: "Mark all as read",
+          onclick: async () => { try { await api("/v1/notifications/read-all", { method: "POST", body: {} }); await renderAccounts(root); } catch (e) { showError(e.message); } },
+        }))));
+  }
+
+  async function renderTransfers() {
+    const root = byId("transfer-tool");
+    clear(root);
+    await loadProfile();
+    const accounts = openAccounts();
+    const wiz = { step: 1, from: accounts[0] ? accounts[0].id : "", mode: "own", ownTo: "", handle: "", accountNo: "", amountText: "", memo: "", result: null, idem: null };
+
+    const steps = ["From", "To", "Amount", "Review"];
+    const box = el("section", { class: "card" });
+    const msg = el("p", { class: "msg" });
+    root.append(box);
+
+    function destinationLabel() {
+      if (wiz.mode === "own") {
+        const target = profile.accounts.find((a) => a.id === wiz.ownTo);
+        return target ? target.name + " / " + target.id : "My own account";
+      }
+      if (wiz.mode === "handle") return "@" + wiz.handle.replace(/^@/, "");
+      return wiz.accountNo.toUpperCase();
+    }
+
+    function paint() {
       clear(box);
-      if (!res.entries.length) {
-        box.append(el("p", { class: "muted small", text: "No activity yet." }));
+      if (!accounts.length) {
+        box.append(el("h2", { text: "Transfer wizard" }), el("p", { class: "muted", text: "No open account can send money." }));
         return;
       }
-      for (const entry of res.entries) {
-        const positive = entry.amount_cents >= 0;
-        box.append(el("div", { class: "history-row" },
-          el("div", { class: "what", text: kindLabel(entry.kind) + (entry.memo ? " - " + entry.memo : "") }),
-          el("div", { class: "amount " + (positive ? "pos" : "neg"), text: (positive ? "+" : "") + formatMoney(entry.amount_cents) }),
-          el("div", { class: "meta", text: formatDate(entry.created_at) + " / Balance after " + formatMoney(entry.balance_after_cents) })));
+      const bar = el("ol", { class: "wiz-steps" });
+      steps.forEach((name, index) => {
+        const n = index + 1;
+        bar.append(el("li", { class: wiz.step === n ? "active" : wiz.step > n ? "done" : "", text: n + ". " + name }));
+      });
+      box.append(el("h2", { text: "Transfer wizard" }), bar);
+
+      if (wiz.result) {
+        const res = wiz.result;
+        box.append(
+          el("p", { class: "msg ok", text: "Sent " + formatMoney(res.amount_cents) + " to " + wiz.toLabel + "." + (res.fee_cents > 0 ? " Fee: " + formatMoney(res.fee_cents) + "." : "") + (res.replayed ? " This was a repeated request, so it was not sent twice." : "") }),
+          el("p", { class: "small muted", text: "Transaction " + res.tx_id + ". Balance after transfer: " + formatMoney(res.from_balance_cents) + "." }),
+          el("div", { class: "row" }, receiptLink(res.from_entry_id), el("button", { class: "btn small", type: "button", text: "Make another transfer", onclick: () => { wiz.result = null; wiz.step = 1; wiz.amountText = ""; wiz.memo = ""; wiz.idem = null; paint(); } })));
+        return;
       }
-    } catch (e) {
-      clear(box);
-      box.append(el("p", { class: "msg error", text: e.message }));
+
+      if (wiz.step === 1) {
+        const select = el("select");
+        fillAccountSelect(select, accounts, wiz.from);
+        select.addEventListener("change", () => { wiz.from = select.value; });
+        box.append(
+          el("p", { class: "small muted", text: "Step 1 of 4. Pick the account that sends the money." }),
+          el("div", { class: "field" }, el("label", { text: "From account" }), select),
+          el("div", { class: "row", style: "margin-top: 14px;" }, el("button", { class: "btn gold", type: "button", text: "Next", onclick: () => { wiz.from = select.value; wiz.step = 2; paint(); } })));
+      } else if (wiz.step === 2) {
+        const modeOptions = [["own", "My own account"], ["handle", "Member handle"], ["account", "Account number"]];
+        const modeBox = el("div", { class: "wiz-modes" });
+        for (const [value, label] of modeOptions) {
+          const radio = el("input", { type: "radio", name: "dest-mode", value, checked: wiz.mode === value ? true : null });
+          radio.addEventListener("change", () => { wiz.mode = value; paint(); });
+          modeBox.append(el("label", { class: "wiz-radio" }, radio, " " + label));
+        }
+        let destField;
+        if (wiz.mode === "own") {
+          const select = el("select");
+          fillAccountSelect(select, accounts.filter((a) => a.id !== wiz.from), wiz.ownTo);
+          select.addEventListener("change", () => { wiz.ownTo = select.value; });
+          destField = el("div", { class: "field" }, el("label", { text: "To my account" }), select);
+        } else if (wiz.mode === "handle") {
+          const input = el("input", { value: wiz.handle, placeholder: "handle", autocomplete: "off" });
+          input.addEventListener("input", () => { wiz.handle = input.value; });
+          destField = el("div", { class: "field" }, el("label", { text: "Member handle" }), input, el("span", { class: "hint", text: "The member's checking account gets the money." }));
+        } else {
+          const input = el("input", { value: wiz.accountNo, placeholder: "ACC-123456", autocomplete: "off" });
+          input.addEventListener("input", () => { wiz.accountNo = input.value; });
+          destField = el("div", { class: "field" }, el("label", { text: "Account number" }), input);
+        }
+        box.append(
+          el("p", { class: "small muted", text: "Step 2 of 4. Pick where the money goes." }),
+          modeBox, destField,
+          el("div", { class: "row", style: "margin-top: 14px;" },
+            el("button", { class: "btn ghost", type: "button", text: "Back", onclick: () => { wiz.step = 1; paint(); } }),
+            el("button", {
+              class: "btn gold", type: "button", text: "Next",
+              onclick: async () => {
+                setMsg(msg, "");
+                if (wiz.mode === "own") {
+                  const own = profile.accounts.filter((a) => a.id !== wiz.from);
+                  if (!own.length) { setMsg(msg, "You have no other account to send to.", "error"); return; }
+                  if (!wiz.ownTo) wiz.ownTo = own[0].id;
+                  if (wiz.ownTo === wiz.from) { setMsg(msg, "Pick a different account.", "error"); return; }
+                } else if (wiz.mode === "handle") {
+                  if (!wiz.handle.trim()) { setMsg(msg, "Enter a member handle.", "error"); return; }
+                } else if (!/^ACC-\d{6}$/i.test(wiz.accountNo.trim())) {
+                  setMsg(msg, "Enter an account number like ACC-123456.", "error"); return;
+                }
+                wiz.step = 3; paint();
+              },
+            })),
+          msg);
+      } else if (wiz.step === 3) {
+        const amountInput = el("input", { value: wiz.amountText, inputmode: "decimal", placeholder: "25.00", autocomplete: "off" });
+        const memoInput = el("input", { value: wiz.memo, maxlength: "140", placeholder: "Optional" });
+        amountInput.addEventListener("input", () => { wiz.amountText = amountInput.value; });
+        memoInput.addEventListener("input", () => { wiz.memo = memoInput.value; });
+        const next = () => {
+          setMsg(msg, "");
+          const cents = parseDollars(amountInput.value);
+          if (cents === null || cents <= 0) { setMsg(msg, "Enter an amount like 25.00.", "error"); return; }
+          wiz.amountText = amountInput.value;
+          wiz.amountCents = cents;
+          wiz.idem = newKey();
+          wiz.step = 4; paint();
+        };
+        box.append(
+          el("p", { class: "small muted", text: "Step 3 of 4. Enter the amount and a memo." }),
+          el("div", { class: "field" }, el("label", { text: "Amount (dollars)" }), amountInput),
+          el("div", { class: "field", style: "margin-top: 10px;" }, el("label", { text: "Memo (optional)" }), memoInput),
+          el("div", { class: "row", style: "margin-top: 14px;" },
+            el("button", { class: "btn ghost", type: "button", text: "Back", onclick: () => { wiz.step = 2; paint(); } }),
+            el("button", { class: "btn gold", type: "button", text: "Review", onclick: next })),
+          msg);
+      } else if (wiz.step === 4) {
+        const fromAccount = profile.accounts.find((a) => a.id === wiz.from);
+        box.append(
+          el("p", { class: "small muted", text: "Step 4 of 4. Check the details, then send." }),
+          el("div", { class: "notice" },
+            el("div", {}, el("strong", { text: "From: " }), fromAccount ? accountLabel(fromAccount) : wiz.from),
+            el("div", {}, el("strong", { text: "To: " }), destinationLabel()),
+            el("div", {}, el("strong", { text: "Amount: " }), formatMoney(wiz.amountCents)),
+            el("div", {}, el("strong", { text: "Memo: " }), wiz.memo || "None")),
+          el("div", { class: "row", style: "margin-top: 14px;" },
+            el("button", { class: "btn ghost", type: "button", text: "Back", onclick: () => { wiz.step = 3; paint(); } }),
+            el("button", {
+              class: "btn gold", type: "button", text: "Confirm and send",
+              onclick: async (event) => {
+                const button = event.currentTarget;
+                button.disabled = true;
+                setMsg(msg, "");
+                const body = { from_account: wiz.from, amount_cents: wiz.amountCents, idempotency_key: wiz.idem };
+                if (wiz.memo.trim()) body.memo = wiz.memo.trim();
+                if (wiz.mode === "handle") body.to_handle = wiz.handle.trim().replace(/^@/, "");
+                else body.to_account = wiz.mode === "own" ? wiz.ownTo : wiz.accountNo.trim().toUpperCase();
+                try {
+                  const res = await api("/v1/transfers", { method: "POST", body });
+                  wiz.toLabel = destinationLabel();
+                  wiz.result = res;
+                  await loadProfile();
+                  paint();
+                } catch (e) {
+                  setMsg(msg, e.message, "error");
+                  button.disabled = false;
+                }
+              },
+            })),
+          msg);
+      }
     }
+
+    paint();
+
+    const recurringRes = await api("/v1/recurring");
+    const recList = el("div", { class: "entry-list" });
+    if (!recurringRes.recurring.length) recList.append(el("p", { class: "muted small", text: "No recurring payments." }));
+    for (const r of recurringRes.recurring) {
+      const from = profile.accounts.find((a) => a.id === r.from_account_id);
+      const row = el("div", { class: "history-row" },
+        el("div", { class: "what" }, formatMoney(r.amount_cents) + " every " + intervalLabel(r.interval_sec) + (r.memo ? " - " + r.memo : "")),
+        el("div", { class: "meta", text: (from ? from.name : r.from_account_id) + " / " + r.remaining + " left / next " + formatDate(r.next_run_at) + (r.active ? "" : " / stopped") }));
+      if (r.active) {
+        row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
+          class: "btn ghost small", type: "button", text: "Stop",
+          onclick: async () => { try { await api("/v1/recurring/" + encodeURIComponent(r.id) + "/cancel", { method: "POST", body: {} }); await renderTransfers(); } catch (e) { showError(e.message); } },
+        })));
+      }
+      recList.append(row);
+    }
+
+    const fromSelect = el("select");
+    fillAccountSelect(fromSelect, accounts, wiz.from);
+    const toInput = el("input", { placeholder: "handle" });
+    const amountInput = el("input", { inputmode: "decimal", placeholder: "25.00" });
+    const intervalSelect = el("select", {}, el("option", { value: "3600", text: "Every hour" }), el("option", { value: "86400", text: "Every day" }), el("option", { value: "604800", text: "Every week" }));
+    const timesInput = el("input", { inputmode: "numeric", value: "4" });
+    const memoInput = el("input", { maxlength: "140", placeholder: "Optional" });
+    const recMsg = el("p", { class: "msg" });
+    const recForm = el("form", {
+      class: "stack",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(recMsg, "");
+        const cents = parseDollars(amountInput.value);
+        const remaining = Number(timesInput.value);
+        if (!toInput.value.trim()) { setMsg(recMsg, "Enter a member handle.", "error"); return; }
+        if (cents === null || cents <= 0) { setMsg(recMsg, "Enter an amount like 25.00.", "error"); return; }
+        if (!Number.isInteger(remaining) || remaining < 1 || remaining > 100) { setMsg(recMsg, "Enter how many times, from 1 to 100.", "error"); return; }
+        const body = { from_account: fromSelect.value, to_handle: toInput.value.trim().replace(/^@/, ""), amount_cents: cents, interval_sec: Number(intervalSelect.value), remaining };
+        if (memoInput.value.trim()) body.memo = memoInput.value.trim();
+        try {
+          await api("/v1/recurring", { method: "POST", body });
+          await renderTransfers();
+        } catch (e) {
+          setMsg(recMsg, e.message, "error");
+        }
+      },
+    },
+    el("div", { class: "row" },
+      el("div", { class: "field grow" }, el("label", { text: "From" }), fromSelect),
+      el("div", { class: "field grow" }, el("label", { text: "To handle" }), toInput)),
+    el("div", { class: "row" },
+      el("div", { class: "field grow" }, el("label", { text: "Amount (dollars)" }), amountInput),
+      el("div", { class: "field grow" }, el("label", { text: "How often" }), intervalSelect),
+      el("div", { class: "field grow" }, el("label", { text: "How many times" }), timesInput)),
+    el("div", { class: "field" }, el("label", { text: "Memo (optional)" }), memoInput),
+    el("button", { class: "btn small", type: "submit", text: "Create recurring payment" }),
+    recMsg);
+
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" },
+      el("h2", { text: "Recurring payments" }),
+      el("p", { class: "hint", text: "Send the same amount to a member again and again." }),
+      recList,
+      el("div", { class: "notice", style: "margin-top: 14px;" }, el("h3", { text: "New recurring payment" }), recForm)));
   }
 
-  function renderTotp() {
-    const box = document.getElementById("totp-box");
+  function intervalLabel(sec) {
+    if (sec === 3600) return "hour";
+    if (sec === 86400) return "day";
+    if (sec === 604800) return "week";
+    return sec + " seconds";
+  }
+
+  async function renderCards(root) {
+    clear(root);
+    const [cardsRes, creditRes] = await Promise.all([api("/v1/cards"), api("/v1/credit")]);
+    await loadProfile();
+    const accounts = openAccounts();
+
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Cards" })),
+      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are Credit Plus cards. Write a disk at the Card Desk or at the bank mint desk." }),
+      el("div", { class: "noticebar", text: "A $15 card fee comes from your checking account every time a card is made or replaced. Credit Plus card replacement is free. Debit and credit card sign-in at the ATM needs a disk and the card PIN." }));
+
+    if (cardsNotice) {
+      const n = el("p", { class: "msg ok", text: cardsNotice });
+      root.append(n);
+      cardsNotice = "";
+    }
+
+    const debitMsg = el("p", { class: "msg" });
+    const creditMsg = el("p", { class: "msg" });
+    const forms = el("div", { class: "grid-2-forms" });
+
+    if (accounts.length) {
+      const accSelect = el("select");
+      fillAccountSelect(accSelect, accounts, accounts[0].id);
+      const pin = el("input", { inputmode: "numeric", maxlength: "4", placeholder: "4-digit PIN", autocomplete: "off" });
+      const label = el("input", { maxlength: "40", placeholder: "Everyday", autocomplete: "off" });
+      forms.append(el("section", { class: "card" },
+        el("h2", { text: "New Emerald Card (debit)" }),
+        el("form", {
+          class: "stack",
+          onsubmit: async (event) => {
+            event.preventDefault();
+            setMsg(debitMsg, "");
+            try {
+              const res = await api("/v1/cards", { method: "POST", body: { account_id: accSelect.value, pin: pin.value.trim(), label: label.value.trim() || "Emerald Card" } });
+              cardsNotice = "New Emerald Card " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Keep these details safe.";
+              await renderCards(root);
+            } catch (e) {
+              setMsg(debitMsg, e.message, "error");
+            }
+          },
+        },
+        el("div", { class: "field" }, el("label", { text: "From checking account" }), accSelect),
+        el("div", { class: "field" }, el("label", { text: "Card PIN (4 digits)" }), pin),
+        el("div", { class: "field" }, el("label", { text: "Label" }), label),
+        el("p", { class: "hint", text: "The $15 card fee comes from this checking account." }),
+        el("button", { class: "btn gold", type: "submit", text: "Make Emerald Card" }),
+        debitMsg)));
+    }
+
+    if (creditRes.accounts.length) {
+      const caSelect = el("select");
+      for (const c of creditRes.accounts) {
+        if (c.status !== "active") continue;
+        caSelect.append(el("option", { value: c.id, text: c.product_name + " / balance " + c.balance + " / limit " + c.credit_limit }));
+      }
+      const pin = el("input", { inputmode: "numeric", maxlength: "4", placeholder: "4-digit PIN", autocomplete: "off" });
+      const label = el("input", { maxlength: "40", placeholder: "Credit card", autocomplete: "off" });
+      forms.append(el("section", { class: "card" },
+        el("h2", { text: "New credit card" }),
+        el("form", {
+          class: "stack",
+          onsubmit: async (event) => {
+            event.preventDefault();
+            setMsg(creditMsg, "");
+            try {
+              const res = await api("/v1/credit/cards", { method: "POST", body: { credit_account_id: caSelect.value, pin: pin.value.trim(), label: label.value.trim() || "Credit card" } });
+              cardsNotice = "New " + CARD_KIND_NAMES[res.card.kind] + " " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Keep these details safe.";
+              await renderCards(root);
+            } catch (e) {
+              setMsg(creditMsg, e.message, "error");
+            }
+          },
+        },
+        el("div", { class: "field" }, el("label", { text: "Credit account" }), caSelect),
+        el("div", { class: "field" }, el("label", { text: "Card PIN (4 digits)" }), pin),
+        el("div", { class: "field" }, el("label", { text: "Label" }), label),
+        el("p", { class: "hint", text: "Credit cards are blue disks. Credit Plus cards are gold disks. The $15 card fee comes from your checking account." }),
+        el("button", { class: "btn gold", type: "submit", text: "Make credit card" }),
+        creditMsg)));
+    }
+    root.append(forms);
+
+    const listBox = el("div", { class: "stack", style: "margin-top: 20px;" });
+    if (!cardsRes.cards.length) listBox.append(el("section", { class: "card" }, el("p", { class: "muted", text: "No cards yet." })));
+    for (const c of cardsRes.cards) {
+      const color = CARD_COLORS[c.kind] || "green";
+      const box = el("div", { class: "card-item " + color });
+      const details = el("div", { class: "card-details hidden", style: "margin-top: 8px;" });
+      const diskHolder = el("div");
+      const actions = el("div", { class: "actions" });
+
+      if (c.status !== "cancelled") {
+        actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: "Show details",
+          onclick: async (event) => {
+            const button = event.currentTarget;
+            if (!details.classList.contains("hidden")) { details.classList.add("hidden"); button.textContent = "Show details"; return; }
+            try {
+              const res = await api("/v1/cards/" + encodeURIComponent(c.id));
+              clear(details);
+              details.append(
+                el("div", {}, el("strong", { text: "Number: " }), res.card.number),
+                el("div", {}, el("strong", { text: "Expiry: " }), res.card.expiry, "  ", el("strong", { text: "CVV: " }), res.card.cvv));
+              details.classList.remove("hidden");
+              button.textContent = "Hide details";
+            } catch (e) { showError(e.message); }
+          },
+        }));
+        actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: c.status === "frozen" ? "Unfreeze" : "Freeze",
+          onclick: async () => {
+            try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/freeze", { method: "POST", body: { frozen: c.status !== "frozen" } }); await renderCards(root); } catch (e) { showError(e.message); }
+          },
+        }));
+        actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: "Change PIN",
+          onclick: async () => {
+            const oldPin = window.prompt("Current card PIN (4 digits):");
+            if (oldPin === null) return;
+            const newPin = window.prompt("New card PIN (4 digits):");
+            if (newPin === null) return;
+            try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/pin", { method: "POST", body: { old_pin: oldPin.trim(), new_pin: newPin.trim() } }); cardsNotice = "Card PIN changed."; await renderCards(root); } catch (e) { showError(e.message); }
+          },
+        }));
+        actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: "Replace card",
+          onclick: async () => {
+            const newPin = window.prompt("New card PIN for the replacement card (4 digits):");
+            if (newPin === null) return;
+            try {
+              const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/replace", { method: "POST", body: { pin: newPin.trim() } });
+              cardsNotice = "Replacement " + CARD_KIND_NAMES[res.card.kind] + " " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Write a new disk for it." + (c.kind === "credit_plus" ? " No replacement fee for Credit Plus." : " The $15 fee came from your checking account.");
+              await renderCards(root);
+            } catch (e) { showError(e.message); }
+          },
+        }));
+        actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: "Write disk",
+          onclick: async () => {
+            try {
+              const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/disk", { method: "POST", body: {} });
+              clear(diskHolder);
+              diskHolder.append(diskBox(c, res));
+            } catch (e) { showError(e.message); }
+          },
+        }));
+        actions.append(el("button", {
+          class: "btn danger small", type: "button", text: "Cancel card",
+          onclick: async () => {
+            if (!window.confirm("Cancel this card? The disk will stop working.")) return;
+            try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/cancel", { method: "POST", body: {} }); cardsNotice = "Card cancelled."; await renderCards(root); } catch (e) { showError(e.message); }
+          },
+        }));
+      }
+
+      box.append(
+        el("div", { class: "meta" }, el("span", { text: CARD_KIND_NAMES[c.kind] + " - " + (c.label || "") }), statusPill(c.status)),
+        el("div", { class: "num", text: "•••• •••• •••• " + c.last4 }),
+        el("div", { class: "meta" }, el("span", { text: "Expires " + c.expiry }), el("span", { text: c.id })),
+        details, actions, diskHolder);
+      listBox.append(box);
+    }
+    root.append(listBox);
+  }
+
+  function diskBox(c, res) {
+    const colorName = res.color === "green" ? "Green" : res.color === "blue" ? "Blue" : "Gold";
+    const data = JSON.stringify({ euc: 1, id: c.id, key: res.card_key, kind: c.kind, last4: c.last4, label: c.label });
+    return el("div", { class: "disk-box" },
+      el("h3", { text: colorName + " disk: " + CARD_KIND_NAMES[c.kind] }),
+      el("p", { class: "small", text: "Put a " + res.color + " floppy disk in the Card Desk computer and write this file as disk/euc.card. The disk key shows only once. An old disk for this card stops working." }),
+      el("p", { class: "small muted", text: "File: disk/euc.card" }),
+      el("pre", { class: "print-box", text: data }));
+  }
+
+  async function renderCredit(root) {
+    clear(root);
+    const [creditRes, statsRes, typesRes] = await Promise.all([api("/v1/credit"), api("/v1/public/stats"), api("/v1/account-types")]);
+    await loadProfile();
+    rates = statsRes.stats.rates;
+    const accounts = openAccounts();
+    const eligiblePlus = ["freedom_plus", "century"].includes(profile.member.tier_id);
+
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Credit" })),
+      el("p", { class: "quickfacts" },
+        el("span", {}, el("strong", { text: String(creditRes.credit_score ?? profile.member.credit_score) }), "Credit score"),
+        el("span", {}, el("strong", { text: formatPercent(rates.credit_apr_bps) }), "Purchase and cash advance APR"),
+        el("span", {}, el("strong", { text: formatMoney(rates.cash_advance_min_fee_cents) }), "Minimum cash advance fee (" + formatPercent(rates.cash_advance_fee_bps) + ")")));
+
+    const accBox = el("div", { class: "stack" });
+    if (!creditRes.accounts.length) accBox.append(el("p", { class: "muted", text: "No credit account yet. Apply below." }));
+    for (const a of creditRes.accounts) {
+      const payMsg = el("p", { class: "msg" });
+      const payResult = el("div", { class: "row" });
+      const section = el("section", { class: "card" },
+        el("h2", {}, a.product_name + " ", statusPill(a.status)),
+        el("div", { class: "quickfacts" },
+          el("span", {}, el("strong", { text: a.credit_limit }), "Credit limit"),
+          el("span", {}, el("strong", { text: a.balance }), "Balance"),
+          el("span", {}, el("strong", { text: a.available }), "Available"),
+          el("span", {}, el("strong", { text: formatPercent(a.apr_bps) }), "APR"),
+          el("span", {}, el("strong", { text: "Day " + a.statement_day }), "Statement day")),
+        a.product === "credit_plus"
+          ? el("p", { class: "hint", text: "Credit Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account on day 1. Cash advances from the ATM have no daily limit and replacement cards are free." })
+          : el("p", { class: "hint", text: "Credit limit up to " + formatMoney(rates.credit_card_max_cents) + ". A late payment adds " + formatMoney(rates.credit_late_fee_cents) + " to your balance." }));
+      if (a.status === "active" && a.balance_cents > 0 && accounts.length) {
+        const fromSelect = el("select");
+        fillAccountSelect(fromSelect, accounts, accounts[0].id);
+        const amountInput = el("input", { inputmode: "decimal", value: (a.balance_cents / 100).toFixed(2), style: "max-width: 140px;" });
+        section.append(el("form", {
+          class: "row",
+          style: "margin-top: 12px;",
+          onsubmit: async (event) => {
+            event.preventDefault();
+            setMsg(payMsg, "");
+            clear(payResult);
+            const cents = parseDollars(amountInput.value);
+            if (cents === null || cents <= 0) { setMsg(payMsg, "Enter an amount like 25.00.", "error"); return; }
+            try {
+              const res = await api("/v1/credit/pay", { method: "POST", body: { credit_account_id: a.id, from_account: fromSelect.value, amount_cents: cents, idempotency_key: newKey() } });
+              await loadProfile();
+              setMsg(payMsg, "Payment sent. New credit balance: " + res.credit.balance + ".", "ok");
+              payResult.append(receiptLink(res.from_entry_id));
+              if (res.credit.balance_cents === 0) setTimeout(() => renderCredit(root), 900);
+            } catch (e) {
+              setMsg(payMsg, e.message, "error");
+            }
+          },
+        },
+        el("div", { class: "field grow" }, el("label", { text: "Pay from" }), fromSelect),
+        el("div", { class: "field" }, el("label", { text: "Amount (dollars)" }), amountInput),
+        el("button", { class: "btn small", type: "submit", text: "Pay credit card" })));
+      }
+      section.append(payMsg, payResult);
+      accBox.append(section);
+    }
+    root.append(accBox);
+
+    const applyMsg = el("p", { class: "msg" });
+    const productSelect = el("select", {},
+      el("option", { value: "credit", text: "Emerald Credit Card (blue disk, up to " + formatMoney(rates.credit_card_max_cents) + ")" }),
+      el("option", { value: "credit_plus", text: "Credit Plus (gold disk, up to " + formatMoney(rates.credit_plus_max_cents) + ")", disabled: eligiblePlus ? null : true }));
+    const limitInput = el("input", { inputmode: "decimal", placeholder: "1000.00" });
+    const applyForm = el("form", {
+      class: "stack",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(applyMsg, "");
+        const cents = parseDollars(limitInput.value);
+        if (cents === null || cents <= 0) { setMsg(applyMsg, "Enter the credit limit you want, like 1000.00.", "error"); return; }
+        try {
+          await api("/v1/credit/apply", { method: "POST", body: { product: productSelect.value, requested_limit_cents: cents } });
+          await renderCredit(root);
+        } catch (e) {
+          setMsg(applyMsg, e.message, "error");
+        }
+      },
+    },
+    el("div", { class: "field" }, el("label", { text: "Card" }), productSelect),
+    el("div", { class: "field" }, el("label", { text: "Requested limit (dollars)" }), limitInput),
+    el("p", { class: "hint", text: eligiblePlus ? "Credit Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account. You can hold both a Credit Card and Credit Plus." : "Credit Plus is open to Freedom Plus and Century Checking members only. You can still apply for an Emerald Credit Card." }),
+    el("button", { class: "btn gold", type: "submit", text: "Send credit request" }),
+    applyMsg);
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Apply for credit" }), applyForm));
+
+    const appBox = el("div", { class: "entry-list" });
+    if (!creditRes.applications.length) appBox.append(el("p", { class: "muted small", text: "No credit requests yet." }));
+    for (const app of creditRes.applications) {
+      const row = el("div", { class: "history-row" },
+        el("div", { class: "what" }, app.product_name + " - requested " + app.requested_limit, statusPill(app.status)),
+        el("div", { class: "meta", text: formatDate(app.created_at) + (app.approved_limit ? " / Approved limit: " + app.approved_limit : "") + (app.staff_note ? " / Staff note: " + app.staff_note : "") }));
+      if (app.status === "offered") {
+        row.append(el("div", { class: "row", style: "margin-top: 6px;" },
+          el("button", {
+            class: "btn small", type: "button", text: "Accept offer",
+            onclick: async () => { try { await api("/v1/credit/applications/" + encodeURIComponent(app.id) + "/accept", { method: "POST", body: {} }); await renderCredit(root); } catch (e) { showError(e.message); } },
+          }),
+          el("button", {
+            class: "btn ghost small", type: "button", text: "Decline offer",
+            onclick: async () => { try { await api("/v1/credit/applications/" + encodeURIComponent(app.id) + "/withdraw", { method: "POST", body: {} }); await renderCredit(root); } catch (e) { showError(e.message); } },
+          })));
+      } else if (app.status === "pending") {
+        row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
+          class: "btn ghost small", type: "button", text: "Withdraw request",
+          onclick: async () => { try { await api("/v1/credit/applications/" + encodeURIComponent(app.id) + "/withdraw", { method: "POST", body: {} }); await renderCredit(root); } catch (e) { showError(e.message); } },
+        })));
+      }
+      appBox.append(row);
+    }
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Credit requests" }), appBox));
+
+    const stTable = el("div", { class: "table-wrap" });
+    if (!creditRes.statements.length) stTable.append(el("p", { class: "muted small", text: "No credit statements yet." }));
+    else {
+      const rows = el("tbody");
+      for (const s of creditRes.statements) {
+        const owner = creditRes.accounts.find((a) => a.id === s.credit_account_id);
+        rows.append(el("tr", {},
+          el("td", { text: owner ? owner.product_name : s.credit_account_id }),
+          el("td", { text: s.period_start + " to " + s.period_end }),
+          el("td", { class: "num", text: s.statement_balance }),
+          el("td", { class: "num", text: s.minimum_due }),
+          el("td", { text: String(s.due_at).slice(0, 10) }),
+          el("td", {}, statusPill(s.status))));
+      }
+      stTable.append(el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Account" }), el("th", { text: "Period" }), el("th", { class: "num", text: "Balance" }), el("th", { class: "num", text: "Minimum due" }), el("th", { text: "Due" }), el("th", { text: "Status" }))), rows));
+    }
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Credit statements" }), stTable));
+  }
+
+  async function renderCheques(root) {
+    clear(root);
+    const [chequesRes] = await Promise.all([api("/v1/cheques")]);
+    await loadProfile();
+    const accounts = openAccounts();
+
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Cheques" })),
+      el("p", { class: "muted", text: "Cheques are paper items. Bank staff write and print them at the mint desk. Bring the paper cheque to the mint desk to clear it. Use this page to deposit a cheque you received, or to cancel a cheque you wrote." }));
+
+    const receivedBox = el("div", { class: "entry-list" });
+    if (!chequesRes.received.length) receivedBox.append(el("p", { class: "muted small", text: "No cheques to deposit." }));
+    for (const c of chequesRes.received) {
+      const row = el("div", { class: "history-row" },
+        el("div", { class: "what" }, c.amount + " from @" + (c.issuer_handle || "unknown"), statusPill(c.status)),
+        el("div", { class: "meta", text: "Cheque " + c.id + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
+      if (c.status === "issued" && accounts.length) {
+        const accSelect = el("select");
+        fillAccountSelect(accSelect, accounts, accounts[0].id);
+        const msg = el("p", { class: "msg" });
+        row.append(el("div", { class: "row", style: "margin-top: 6px;" },
+          el("div", { class: "field grow" }, accSelect),
+          el("button", {
+            class: "btn small", type: "button", text: "Deposit cheque",
+            onclick: async () => {
+              setMsg(msg, "");
+              try { await api("/v1/cheques/" + encodeURIComponent(c.id) + "/deposit", { method: "POST", body: { account_id: accSelect.value } }); await renderCheques(root); } catch (e) { setMsg(msg, e.message, "error"); }
+            },
+          })), msg);
+      }
+      receivedBox.append(row);
+    }
+
+    const issuedBox = el("div", { class: "entry-list" });
+    if (!chequesRes.issued.length) issuedBox.append(el("p", { class: "muted small", text: "No cheques written." }));
+    for (const c of chequesRes.issued) {
+      const row = el("div", { class: "history-row" },
+        el("div", { class: "what" }, c.amount + " to @" + c.payee_handle, statusPill(c.status)),
+        el("div", { class: "meta", text: "Cheque " + c.id + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
+      if (c.status === "issued") {
+        row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
+          class: "btn danger small", type: "button", text: "Cancel cheque",
+          onclick: async () => { try { await api("/v1/cheques/" + encodeURIComponent(c.id) + "/cancel", { method: "POST", body: {} }); await renderCheques(root); } catch (e) { showError(e.message); } },
+        })));
+      }
+      issuedBox.append(row);
+    }
+
+    root.append(
+      el("section", { class: "card" }, el("h2", { text: "Cheques received" }), receivedBox),
+      el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Cheques written" }), issuedBox));
+  }
+
+  async function renderStatements(root) {
+    clear(root);
+    await loadProfile();
+    root.append(el("div", { class: "section-head" }, el("h1", { text: "Statements" })), el("p", { class: "muted", text: "Download monthly statements and single operation receipts as PDF files." }));
+    const select = el("select", { style: "max-width: 360px;" });
+    fillAccountSelect(select, profile.accounts);
+    const listBox = el("div");
+    const histBox = el("div");
+
+    async function load() {
+      const accountId = select.value;
+      clear(listBox);
+      clear(histBox);
+      if (!accountId) return;
+      try {
+        const [stRes, histRes] = await Promise.all([
+          api("/v1/accounts/" + encodeURIComponent(accountId) + "/statements"),
+          api("/v1/accounts/" + encodeURIComponent(accountId) + "/history?limit=50"),
+        ]);
+        if (!stRes.statements.length) listBox.append(el("p", { class: "muted small", text: "No statements yet. Statements are made on day 1 of each month." }));
+        else {
+          const rows = el("tbody");
+          for (const s of stRes.statements) {
+            rows.append(el("tr", {},
+              el("td", { text: s.period_start.slice(0, 7) }),
+              el("td", { text: s.period_start + " to " + s.period_end }),
+              el("td", { class: "num", text: s.opening }),
+              el("td", { class: "num", text: s.closing }),
+              el("td", { class: "num", text: s.movement }),
+              el("td", {}, el("a", { href: "/v1/statements/" + encodeURIComponent(s.id) + ".pdf", text: "PDF" }), " / ", el("a", { href: "/v1/statements/" + encodeURIComponent(s.id) + ".csv", text: "CSV" }))));
+          }
+          listBox.append(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Period" }), el("th", { text: "Dates" }), el("th", { class: "num", text: "Opening" }), el("th", { class: "num", text: "Closing" }), el("th", { class: "num", text: "Change" }), el("th", { text: "Files" }))), rows)));
+        }
+        if (!histRes.entries.length) histBox.append(el("p", { class: "muted small", text: "No activity yet." }));
+        else {
+          const rows = el("tbody");
+          for (const entry of histRes.entries) {
+            const positive = entry.amount_cents >= 0;
+            rows.append(el("tr", {},
+              el("td", { text: formatDate(entry.created_at) }),
+              el("td", { text: kindLabel(entry.kind) + (entry.memo ? " - " + entry.memo : "") }),
+              el("td", { class: "num " + (positive ? "pos" : "neg"), text: (positive ? "+" : "") + entry.amount }),
+              el("td", { class: "num", text: entry.balance_after }),
+              el("td", {}, el("a", { href: "/v1/entries/" + encodeURIComponent(entry.id) + "/receipt.pdf", text: "Receipt PDF" }))));
+          }
+          histBox.append(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { text: "Type" }), el("th", { class: "num", text: "Amount" }), el("th", { class: "num", text: "Balance after" }), el("th", { text: "Receipt" }))), rows)));
+        }
+      } catch (e) {
+        listBox.append(el("p", { class: "msg error", text: e.message }));
+      }
+    }
+
+    select.addEventListener("change", load);
+    root.append(
+      el("div", { class: "field", style: "margin-bottom: 14px;" }, el("label", { text: "Account" }), select),
+      el("section", { class: "card" }, el("h2", { text: "Monthly statements" }), listBox),
+      el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Account activity" }), histBox));
+    await load();
+  }
+
+  const FAQ = [
+    ["My debit disk does not sign in at the ATM", "Use the green Emerald Card disk and the card PIN. If the disk was replaced, the old disk stops working. Write a new disk at the Card Desk or at the bank mint desk."],
+    ["How do I get cash from my credit card?", "Put the blue Credit Card disk or the gold Credit Plus disk in the ATM and enter the PIN. Credit disks only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The printer must hold Emerald Notes."],
+    ["How much does a card cost?", "Each new or replaced card costs $15 from your checking account. Credit Plus card replacement is free. There is a $15 fee when a credit card payment is late."],
+    ["What is Credit Plus?", "Credit Plus is a gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk."],
+    ["How do I change my account type?", "Open Accounts and send a request under Account types. Staff will approve or decline it. Your checking and savings accounts are renamed with the new type."],
+    ["Where are cheques and deposits?", "Cheques are paper items in game. Staff write and print them at the mint desk. Deposit a cheque you received, or cancel one you wrote, on the Cheques page."],
+    ["How do I get a receipt or statement?", "Open Statements. Every monthly statement has a PDF and CSV file. Every account entry has a receipt PDF."],
+  ];
+
+  async function renderHelpdesk(root) {
+    clear(root);
+    const [ticketsRes] = await Promise.all([api("/v1/support/tickets")]);
+    await loadProfile();
+
+    root.append(el("div", { class: "section-head" }, el("h1", { text: "HelpDesk" })), el("p", { class: "muted", text: "Read the answers below or send us a message. Staff answer your tickets in the staff console. Credit Plus members get priority." }));
+
+    const faq = el("div", { class: "faq" });
+    for (const [q, a] of FAQ) faq.append(el("details", {}, el("summary", { text: q }), el("p", { text: a })));
+    root.append(el("section", { class: "card" }, el("h2", { text: "Frequently asked questions" }), faq));
+
+    const newMsg = el("p", { class: "msg" });
+    const subjectInput = el("input", { maxlength: "120", placeholder: "Short subject" });
+    const categorySelect = el("select", {}, el("option", { value: "general", text: "General" }), el("option", { value: "accounts", text: "Accounts" }), el("option", { value: "cards", text: "Cards" }), el("option", { value: "credit", text: "Credit" }), el("option", { value: "payments", text: "Payments" }), el("option", { value: "cheques", text: "Cheques" }), el("option", { value: "technical", text: "Technical" }));
+    const messageInput = el("textarea", { maxlength: "4000", placeholder: "How can we help?" });
+    const newForm = el("form", {
+      class: "stack",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(newMsg, "");
+        try {
+          await api("/v1/support/tickets", { method: "POST", body: { subject: subjectInput.value.trim(), category: categorySelect.value, message: messageInput.value.trim() } });
+          await renderHelpdesk(root);
+          return;
+        } catch (e) {
+          setMsg(newMsg, e.message, "error");
+        }
+      },
+    },
+    el("div", { class: "row" },
+      el("div", { class: "field grow" }, el("label", { text: "Subject" }), subjectInput),
+      el("div", { class: "field grow" }, el("label", { text: "Category" }), categorySelect)),
+    el("div", { class: "field" }, el("label", { text: "Message" }), messageInput),
+    el("button", { class: "btn gold", type: "submit", text: "Send to HelpDesk" }),
+    newMsg);
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Send a message" }), newForm));
+
+    const listBox = el("div", { class: "entry-list" });
+    const detailBox = el("div", { style: "margin-top: 12px;" });
+
+    async function openTicket(id) {
+      clear(detailBox);
+      try {
+        const res = await api("/v1/support/tickets/" + encodeURIComponent(id));
+        const messages = el("div", { class: "ticket-messages" });
+        for (const m of res.messages) {
+          messages.append(el("div", { class: "ticket-msg " + (m.author_type === "staff" ? "staff" : "member") },
+            el("div", { class: "meta", text: (m.author_type === "staff" ? "HelpDesk" : "@" + (m.author_handle || profile.member.handle)) + " / " + formatDate(m.created_at) }),
+            el("div", { text: m.body })));
+        }
+        const panel = el("div", { class: "notice" },
+          el("h3", {}, res.ticket.subject + " ", statusPill(res.ticket.status)),
+          messages);
+        if (res.ticket.status !== "closed") {
+          const replyInput = el("textarea", { maxlength: "4000", placeholder: "Write a reply" });
+          const replyMsg = el("p", { class: "msg" });
+          panel.append(
+            el("div", { class: "field" }, el("label", { text: "Reply" }), replyInput),
+            el("div", { class: "row", style: "margin-top: 8px;" },
+              el("button", {
+                class: "btn small", type: "button", text: "Send reply",
+                onclick: async () => { setMsg(replyMsg, ""); try { await api("/v1/support/tickets/" + encodeURIComponent(id) + "/messages", { method: "POST", body: { message: replyInput.value } }); await renderHelpdesk(root); await openTicket(id); } catch (e) { setMsg(replyMsg, e.message, "error"); } },
+              }),
+              el("button", {
+                class: "btn ghost small", type: "button", text: "Close ticket",
+                onclick: async () => { try { await api("/v1/support/tickets/" + encodeURIComponent(id) + "/close", { method: "POST", body: {} }); await renderHelpdesk(root); await openTicket(id); } catch (e) { setMsg(replyMsg, e.message, "error"); } },
+              })),
+            replyMsg);
+        }
+        detailBox.append(panel);
+      } catch (e) {
+        detailBox.append(el("p", { class: "msg error", text: e.message }));
+      }
+    }
+
+    if (!ticketsRes.tickets.length) listBox.append(el("p", { class: "muted small", text: "No tickets yet." }));
+    for (const t of ticketsRes.tickets) {
+      listBox.append(el("div", { class: "history-row" },
+        el("div", { class: "what" }, t.subject, " ", statusPill(t.status), t.priority ? el("span", { class: "pill warn", text: "priority", style: "margin-left: 6px;" }) : null),
+        el("div", { class: "meta", text: t.id + " / " + t.category + " / " + formatDate(t.updated_at) }),
+        el("div", { class: "row", style: "margin-top: 6px;" }, el("button", { class: "btn ghost small", type: "button", text: "Open ticket", onclick: () => openTicket(t.id) }))));
+    }
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Your tickets" }), listBox, detailBox));
+  }
+
+  function renderTotp(box) {
     clear(box);
     if (totpNotice) box.append(el("p", { class: "msg ok", text: totpNotice }));
     if (profile.member.totp_activated) {
@@ -86,16 +939,21 @@
     if (!totpEnroll) {
       box.append(
         el("p", { class: "muted small", text: "Add a 6-digit code from an authenticator app to protect your sign-in." }),
-        el("button", { class: "btn ghost small", type: "button", text: "Set up two-step sign-in", onclick: startTotpEnroll }));
+        el("button", {
+          class: "btn ghost small", type: "button", text: "Set up two-step sign-in",
+          onclick: async () => {
+            try { totpEnroll = await api("/v1/me/totp/enroll", { method: "POST", body: {} }); totpNotice = ""; renderTotp(box); } catch (e) { showError(e.message); }
+          },
+        }));
       return;
     }
-    const codeInput = el("input", { id: "totp-code", inputmode: "numeric", pattern: "[0-9]{6}", maxlength: "6", placeholder: "6-digit code", autocomplete: "one-time-code" });
+    const codeInput = el("input", { inputmode: "numeric", pattern: "[0-9]{6}", maxlength: "6", placeholder: "6-digit code", autocomplete: "one-time-code" });
     const msg = el("p", { class: "msg" });
     box.append(
       el("p", { class: "small", text: "Add this key to your authenticator app, then enter the code it shows." }),
       el("p", { class: "code", text: totpEnroll.secret }),
       el("p", { class: "small" }, el("a", { href: totpEnroll.otpauth_url, text: "Open in an authenticator app" })),
-      el("div", { class: "field" }, el("label", { for: "totp-code", text: "6-digit code" }), codeInput),
+      el("div", { class: "field" }, el("label", { text: "6-digit code" }), codeInput),
       el("div", { class: "row" },
         el("button", {
           class: "btn small", type: "button", text: "Turn on two-step sign-in",
@@ -107,7 +965,8 @@
               await api("/v1/me/totp/activate", { method: "POST", body: { code: codeInput.value.trim() } });
               totpEnroll = null;
               totpNotice = "Two-step sign-in is now on.";
-              await refresh();
+              await loadProfile();
+              renderTotp(box);
               return;
             } catch (e) {
               setMsg(msg, e.message, "error");
@@ -115,117 +974,93 @@
             button.disabled = false;
           },
         }),
-        el("button", {
-          class: "btn ghost small", type: "button", text: "Cancel",
-          onclick: () => { totpEnroll = null; renderTotp(); },
-        })),
+        el("button", { class: "btn ghost small", type: "button", text: "Cancel", onclick: () => { totpEnroll = null; renderTotp(box); } })),
       msg);
   }
 
-  async function startTotpEnroll() {
-    try {
-      totpEnroll = await api("/v1/me/totp/enroll", { method: "POST", body: {} });
-      totpNotice = "";
-      renderTotp();
-    } catch (e) {
-      setMsg(document.getElementById("transfer-msg"), e.message, "error");
-    }
+  async function renderSettings(root) {
+    clear(root);
+    await loadProfile();
+    const m = profile.member;
+    const totpBox = el("div");
+    const pairMsg = el("p", { class: "msg" });
+    const pairInput = el("input", { placeholder: "XXX-XXX", autocomplete: "off" });
+    const pairForm = el("form", {
+      class: "row",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(pairMsg, "");
+        const code = pairInput.value.trim();
+        if (!code) { setMsg(pairMsg, "Enter the code shown on the pocket computer.", "error"); return; }
+        try {
+          const res = await api("/v1/pair/approve", { method: "POST", body: { code } });
+          setMsg(pairMsg, res.label + " (" + res.kind + ") approved. The computer will finish setup in a few seconds.", "ok");
+          pairInput.value = "";
+        } catch (e) {
+          setMsg(pairMsg, e.message, "error");
+        }
+      },
+    },
+    el("div", { class: "field grow" }, el("label", { text: "Pairing code" }), pairInput),
+    el("button", { class: "btn small", type: "submit", text: "Approve code" }));
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Settings" })),
+      el("section", { class: "card" },
+        el("h2", { text: "Membership" }),
+        el("div", { class: "table-wrap" }, el("table", {}, el("tbody", {},
+          el("tr", {}, el("th", { text: "Handle" }), el("td", { text: "@" + m.handle })),
+          el("tr", {}, el("th", { text: "Member ID" }), el("td", { text: m.id })),
+          el("tr", {}, el("th", { text: "Email" }), el("td", { text: m.email || "None" })),
+          el("tr", {}, el("th", { text: "Account type" }), el("td", { text: profile.tier ? profile.tier.name : "Member" })),
+          el("tr", {}, el("th", { text: "Credit score" }), el("td", { text: String(m.credit_score) })),
+          el("tr", {}, el("th", { text: "Member since" }), el("td", { text: formatDate(m.created_at) })))))),
+      el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Two-step sign-in" }), totpBox),
+      el("section", { class: "card", style: "margin-top: 20px;" },
+        el("h2", { text: "Pair a pocket POS" }),
+        el("p", { class: "hint", text: "Run the EUC installer on a pocket computer, pick Pocket POS and enter the code it shows here." }),
+        el("div", { style: "margin-top: 10px;" }, pairForm, pairMsg)),
+      el("section", { class: "card", style: "margin-top: 20px;" },
+        el("h2", { text: "More" }),
+        el("p", { class: "small" }, el("a", { href: "/business", text: "Business banking" })),
+        el("p", { class: "small" }, el("a", { href: "/helpdesk", text: "Public HelpDesk and FAQ" }))));
+    renderTotp(totpBox);
   }
 
-  async function loadNotifications() {
-    const box = document.getElementById("notif-box");
-    clear(box);
-    try {
-      const res = await api("/v1/notifications?limit=6");
-      if (!res.notifications.length) {
-        box.append(el("p", { class: "muted small", text: "No notifications yet." }));
-        return;
-      }
-      for (const item of res.notifications) {
-        box.append(el("div", { class: "history-row" },
-          el("div", { class: "what" }, item.title, item.read_at ? null : el("span", { class: "pill warn", text: "new", style: "margin-left: 6px;" })),
-          el("div", { class: "meta", text: item.body + " / " + formatDate(item.created_at) })));
-      }
-    } catch (e) {
-      box.append(el("p", { class: "msg error", text: e.message }));
-    }
+  const RENDER = {
+    accounts: renderAccounts,
+    transfers: renderTransfers,
+    cards: renderCards,
+    credit: renderCredit,
+    cheques: renderCheques,
+    statements: renderStatements,
+    helpdesk: renderHelpdesk,
+    settings: renderSettings,
+  };
+
+  function currentSection() {
+    const hash = (window.location.hash || "#accounts").slice(1).split("?")[0];
+    return SECTIONS.includes(hash) ? hash : "accounts";
   }
 
-  function renderProfile() {
-    document.getElementById("who").textContent = "@" + profile.member.handle;
-    document.getElementById("greeting").textContent = "Welcome, @" + profile.member.handle;
-    document.getElementById("tier-line").textContent = (profile.tier ? profile.tier.name : "Member") + " member since " + formatDate(profile.member.created_at).split(",")[0];
-    document.getElementById("member-id").textContent = "Tier: " + (profile.tier ? profile.tier.name : "Member");
-    renderAccounts();
-    renderSelects();
-    renderTotp();
-  }
-
-  async function refresh() {
+  async function show() {
+    const name = currentSection();
+    for (const s of SECTIONS) byId("sec-" + s).classList.toggle("hidden", s !== name);
+    for (const a of document.querySelectorAll("#sidenav a")) a.classList.toggle("active", a.dataset.section === name);
     try {
-      profile = await api("/v1/me");
+      await RENDER[name](byId("sec-" + name));
+      showError("");
+      byId("loading").classList.add("hidden");
+      byId("view").classList.remove("hidden");
     } catch (e) {
-      if (e.status === 401 || e.status === 403) {
-        window.location.href = "/";
-        return;
-      }
+      if (e.status === 401 || e.status === 403) { window.location.href = "/"; return; }
       showError(e.message);
-      return;
     }
-    showError("");
-    document.getElementById("loading").classList.add("hidden");
-    document.getElementById("view").classList.remove("hidden");
-    renderProfile();
-    await Promise.all([loadHistory(), loadNotifications()]);
   }
 
-  function bindTransfer() {
-    const form = document.getElementById("transfer-form");
-    const msg = document.getElementById("transfer-msg");
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      setMsg(msg, "");
-      const toRaw = document.getElementById("tr-to").value.trim();
-      const amountCents = parseDollars(document.getElementById("tr-amount").value);
-      if (!toRaw) { setMsg(msg, "Enter a handle or account number.", "error"); return; }
-      if (amountCents === null || amountCents <= 0) { setMsg(msg, "Enter an amount like 25.00.", "error"); return; }
-      const from = document.getElementById("tr-from").value;
-      const memo = document.getElementById("tr-memo").value.trim();
-      const body = { from_account: from, amount_cents: amountCents, idempotency_key: newKey() };
-      if (memo) body.memo = memo;
-      if (/^ACC-\d{6}$/i.test(toRaw)) body.to_account = toRaw.toUpperCase();
-      else body.to_handle = toRaw.replace(/^@/, "");
-      const button = form.querySelector("button[type=submit]");
-      button.disabled = true;
-      try {
-        const res = await api("/v1/transfers", { method: "POST", body });
-        const feeText = res.fee_cents > 0 ? " Fee: " + formatMoney(res.fee_cents) + "." : "";
-        setMsg(msg, "Sent " + formatMoney(res.amount_cents) + " to " + toRaw + "." + feeText + (res.replayed ? " This was a repeated request, so it was not sent twice." : ""), "ok");
-        document.getElementById("tr-amount").value = "";
-        document.getElementById("tr-memo").value = "";
-        await refresh();
-      } catch (e) {
-        setMsg(msg, e.message, "error");
-      } finally {
-        button.disabled = false;
-      }
-    });
-  }
-
-  document.getElementById("notif-read-all").addEventListener("click", async () => {
-    try {
-      await api("/v1/notifications/read-all", { method: "POST", body: {} });
-      await loadNotifications();
-    } catch (e) {
-      setMsg(document.getElementById("transfer-msg"), e.message, "error");
-    }
-  });
-  document.getElementById("history-account").addEventListener("change", loadHistory);
-  document.getElementById("history-refresh").addEventListener("click", loadHistory);
-  document.getElementById("signout").addEventListener("click", async () => {
+  window.addEventListener("hashchange", show);
+  byId("signout").addEventListener("click", async () => {
     try { await api("/v1/auth/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
     window.location.href = "/";
   });
-  bindTransfer();
-  refresh();
+  show();
 })();

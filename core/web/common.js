@@ -91,7 +91,29 @@ const EUC = (() => {
     recall: "Withdrawal",
     deposit: "Deposit",
     withdraw: "Withdrawal",
+    fee: "Fee",
+    card: "Card payment",
+    card_payment: "Card payment",
+    cash_advance: "Cash advance",
+    credit_payment: "Credit payment",
+    cheque: "Cheque",
+    cheque_deposit: "Cheque deposit",
+    credit: "Credit purchase",
+    note: "Emerald Note",
+    invoice: "Invoice",
+    payroll: "Payroll",
+    corp_transfer: "Business transfer",
   };
+
+  function formatPercent(bps) {
+    return (Number(bps || 0) / 100).toFixed(2) + "%";
+  }
+
+  function statusPill(status) {
+    const text = String(status || "").replace(/_/g, " ");
+    const warn = ["frozen", "cancelled", "overdue", "declined", "pending", "offered", "closed", "carried"].includes(status);
+    return el("span", { class: "pill" + (warn ? " warn" : ""), text });
+  }
 
   function kindLabel(kind) {
     return KIND_LABELS[kind] || (kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Entry");
@@ -106,5 +128,5 @@ const EUC = (() => {
     }
   }
 
-  return { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, staffRole };
+  return { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, staffRole, formatPercent, statusPill };
 })();

@@ -2,9 +2,10 @@ local BASE = "https://raw.githubusercontent.com/Pit2702/Emerald-Union-of-Credit/
 local args = { ... }
 
 local ROLES = {
-  { id = "atm", label = "ATM", note = "Member touchscreen. Card or handle sign-in, transfers, cheques and Emerald Notes. No pairing code." },
-  { id = "mint", label = "Mint and cheque desk", note = "Prints Emerald Notes and cheques for members. Needs a staff pairing code. Printer optional." },
-  { id = "pos", label = "Pocket POS", note = "Card payments for a shopkeeper on a pocket computer. Pairing code approved in your member account." },
+  { id = "atm", label = "ATM", note = "Member touchscreen. Debit disk sign-in, credit card cash advances, transfers, cheques and Emerald Notes. Needs a disk drive. No pairing code." },
+  { id = "carddesk", label = "Card Desk", note = "Writes card keys on member floppy disks. Member signs in with handle and password. Needs a disk drive. No pairing code." },
+  { id = "mint", label = "Mint and cheque desk", note = "Prints Emerald Notes, writes cheques and card disks for members. Needs a staff pairing code. Printer optional." },
+  { id = "pos", label = "Pocket POS", note = "Card payments for a shopkeeper on a pocket computer. Reads the card disk. Pairing code approved in your member account." },
   { id = "viewer", label = "Public dashboard", note = "Read-only economy board on a monitor. No pairing code." },
 }
 
@@ -35,12 +36,36 @@ local function decode(text)
   return nil
 end
 
+local function fetchBlocking(url, body, headers)
+  headers = headers or {}
+  if not headers["Content-Type"] then headers["Content-Type"] = "application/json" end
+  headers["Accept"] = "application/json"
+  local fine, sent, err = pcall(http.request, url, body, headers)
+  if not fine then return nil, tostring(sent) end
+  if not sent then return nil, tostring(err or "request failed") end
+  local timer = os.startTimer(20)
+  while true do
+    local event, a, b = os.pullEvent()
+    if event == "http_success" and a == url then
+      local handle = b
+      local text = ""
+      if handle then
+        text = handle.readAll() or ""
+        handle.close()
+      end
+      return text
+    elseif event == "http_error" and a == url then
+      return nil, tostring(b or "request failed")
+    elseif event == "timer" and a == timer then
+      return nil, "timeout"
+    end
+  end
+end
+
 local function fetch(url)
-  local fine, handle, err = pcall(http.get, url)
-  if not fine or not handle then return nil, tostring(err or handle) end
-  local body = handle.readAll()
-  handle.close()
-  if not body or #body == 0 then return nil, "empty reply" end
+  local body, err = fetchBlocking(url, nil, nil)
+  if not body then return nil, err end
+  if #body == 0 then return nil, "empty reply" end
   return body
 end
 
@@ -53,10 +78,9 @@ local function getJson(url)
 end
 
 local function postJson(url, payload)
-  local fine, handle, err = pcall(http.post, url, textutils.serializeJSON(payload), { ["Content-Type"] = "application/json" })
-  if not fine or not handle then return nil, tostring(err or handle) end
-  local body = handle.readAll()
-  handle.close()
+  local body, err = fetchBlocking(url, textutils.serializeJSON(payload), { ["Content-Type"] = "application/json" })
+  if not body then return nil, err end
+  if #body == 0 then return nil, "empty reply" end
   local data = decode(body)
   if not data then return nil, "bad reply" end
   return data
@@ -220,7 +244,7 @@ if pairKind then
     if roleId == "mint" then
       info("In the web staff console (/staff), find 'Approve a bank computer' and enter this code.")
     else
-      info("In your member account (/services), find 'Pair a pocket POS' and enter this code.")
+      info("In your member account (/app), open Settings, find 'Pair a pocket POS' and enter this code.")
     end
     info("Waiting for approval. The code expires in 10 minutes.")
     local claimed = nil

@@ -1,7 +1,6 @@
 import type { Db } from "./db.js";
 import type { Config } from "./config.js";
-import { registerMember, staffIssue, transfer } from "./bank.js";
-import { runTierReview } from "./jobs.js";
+import { openSavings, registerMember, staffIssue, transfer } from "./bank.js";
 import { hashPassword, generateTotpSecret, otpauthUrl } from "./crypto.js";
 import { fail, randomHex } from "./util.js";
 
@@ -43,10 +42,9 @@ export async function seedLocal(db: Db): Promise<void> {
   const demo = await registerMember(db, { handle: "demo", password: "demo-password-1", email: "demo@example.com" }, 3600);
   await registerMember(db, { handle: "bob", password: "bob-password-1" }, 3600);
   const checking = demo.accounts.find((a) => a.kind === "checking")!;
-  const savings = demo.accounts.find((a) => a.kind === "savings")!;
+  const savings = (await openSavings(db, demo.member.id)).account;
   await staffIssue(db, { staffId, accountId: checking.id, amountCents: 250_000, reason: "Local seed deposit" });
   await staffIssue(db, { staffId, accountId: savings.id, amountCents: 800_000, reason: "Local seed deposit" });
-  await runTierReview(db);
   await transfer(db, { memberId: demo.member.id, fromAccount: checking.id, toHandle: "bob", amountCents: 45_000, memo: "Split the tavern bill" });
   console.log("Local member ready: demo / demo-password-1 (with balances)");
   console.log("Local member ready: bob / bob-password-1");

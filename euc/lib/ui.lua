@@ -149,13 +149,32 @@ function M.printPaper(title, lines)
   if not printer then
     return false
   end
-  local ok = pcall(function()
-    printer.newPage()
+  local ok, done = pcall(function()
+    if printer.newPage() == false then
+      return false
+    end
     printer.setPageTitle(title)
     printer.write(table.concat(lines, "\n") .. "\n")
-    printer.endPage()
+    if printer.endPage() == false then
+      return false
+    end
+    return true
   end)
-  return ok
+  return ok and done == true
+end
+
+function M.printerReady()
+  local printer = peripheral.find("printer")
+  if not printer then
+    return false, "The printer is missing."
+  end
+  if printer.getPaperLevel then
+    local ok, level = pcall(printer.getPaperLevel)
+    if ok and tonumber(level) == 0 then
+      return false, "The printer is out of paper."
+    end
+  end
+  return true
 end
 
 function M.onMonitor(fn)

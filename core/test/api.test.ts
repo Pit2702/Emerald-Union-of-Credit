@@ -12,7 +12,7 @@ test("member and staff API flows", async () => {
   assert.equal(health.statusCode, 200);
   assert.equal(health.json().name, "Emerald Union of Credit Core");
 
-  for (const [url, needle] of [["/", "Emerald Union of Credit"], ["/app", "Move money"], ["/staff", "Staff console"], ["/assets/styles.css", "--green"], ["/assets/app.js", "transfer-form"], ["/assets/common.js", "EUC"]] as const) {
+  for (const [url, needle] of [["/", "Emerald Union of Credit"], ["/app", "Move money"], ["/staff", "Staff console"], ["/assets/styles.css", "--green"], ["/assets/app.js", "wizard"], ["/assets/common.js", "EUC"]] as const) {
     const page = await app.inject({ method: "GET", url });
     assert.equal(page.statusCode, 200, url);
     assert.ok(page.body.includes(needle), url);
@@ -35,8 +35,9 @@ test("member and staff API flows", async () => {
 
   const me = await app.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${aliceToken}` } });
   assert.equal(me.statusCode, 200);
-  assert.equal(me.json().accounts.length, 2);
-  assert.equal(me.json().member.tier_id, "member");
+  assert.equal(me.json().accounts.length, 1);
+  assert.equal(me.json().member.tier_id, "freedom");
+  assert.equal(me.json().accounts[0].name, "Freedom Checking");
 
   const meByCookie = await app.inject({ method: "GET", url: "/v1/me", headers: { cookie: String(regA.headers["set-cookie"]).split(";")[0] } });
   assert.equal(meByCookie.statusCode, 200);
@@ -105,10 +106,10 @@ test("member and staff API flows", async () => {
   assert.equal(members.statusCode, 200);
   assert.equal(members.json().members.length, 1);
   assert.equal(members.json().members[0].handle, "alice");
-  const tierChange = await app.inject({ method: "PUT", url: "/v1/staff/tiers/member", headers: { authorization: `Bearer ${managerToken}` }, payload: { savings_bonus_bps: 50 } });
+  const tierChange = await app.inject({ method: "PUT", url: "/v1/staff/account-types/freedom", headers: { authorization: `Bearer ${managerToken}` }, payload: { savings_apr_bps: 700 } });
   assert.equal(tierChange.statusCode, 200);
-  assert.equal(tierChange.json().tier.savings_bonus_bps, 50);
-  const tellerTierChange = await app.inject({ method: "PUT", url: "/v1/staff/tiers/member", headers: { authorization: `Bearer ${staffToken}` }, payload: { savings_bonus_bps: 50 } });
+  assert.equal(tierChange.json().account_type.savings_apr_bps, 700);
+  const tellerTierChange = await app.inject({ method: "PUT", url: "/v1/staff/account-types/freedom", headers: { authorization: `Bearer ${staffToken}` }, payload: { savings_apr_bps: 700 } });
   assert.equal(tellerTierChange.statusCode, 403);
 
   const logout = await app.inject({ method: "POST", url: "/v1/auth/logout", headers: { authorization: `Bearer ${aliceToken}` } });

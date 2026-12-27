@@ -18,10 +18,15 @@ local function draw(cfg)
   print("Emerald Notes out: " .. tostring(s.notes_outstanding))
   print("Credit out: " .. tostring(s.credit_outstanding))
   print("")
-  ui.paint(colors.yellow, "Tiers")
-  for _, t in ipairs(s.tiers) do
-    print(t.name .. ": savings +" .. string.format("%.2f", t.savings_bonus_bps / 100) .. "% a year")
-    print("  credit " .. ui.money(t.credit_limit_cents) .. " / APR " .. string.format("%.2f", t.credit_apr_bps / 100) .. "%")
+  ui.paint(colors.yellow, "Account types")
+  for _, t in ipairs(s.account_types or s.tiers or {}) do
+    if t.id ~= "business" then
+      print(t.name .. ": checking " .. string.format("%.2f", t.checking_apr_bps / 100) .. "% / savings " .. string.format("%.2f", t.savings_apr_bps / 100) .. "% a year")
+      print("  fee " .. ui.money(t.monthly_fee_cents) .. " / savings fee " .. ui.money(t.savings_monthly_fee_cents))
+    end
+  end
+  if s.rates then
+    print("Credit APR: " .. string.format("%.2f", (s.rates.credit_apr_bps or 0) / 100) .. "% / card fee " .. ui.money(s.rates.card_fee_cents or 0))
   end
   print("")
   print("Updated " .. tostring(s.updated_at or ""):sub(1, 19):gsub("T", " ") .. " UTC")

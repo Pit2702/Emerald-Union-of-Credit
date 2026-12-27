@@ -1,15 +1,15 @@
 # Emerald Union of Credit (EUC)
 
-A bank for a Minecraft server, built on CC:Tweaked computers. Members open accounts, hold debit and credit cards, write cheques, hold printed Emerald Notes, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
+A bank for a Minecraft server, built on CC:Tweaked computers. Members open checking and savings accounts under an account type, hold cards on floppy disks (debit, Credit Card and Credit Plus), take credit and cash advances, keep paper cheques and printed Emerald Notes, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 11.5.1.
+Version 12.0.0.
 
 ## Two parts
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | EUC Core | `core/` (Node.js, TypeScript, PostgreSQL) | Holds members, accounts, ledger, cards, credit, corporations, notes, cheques, statements. Serves the web app and the HTTP API. |
-| In-game client | `euc/`, `install.lua`, `manifest.lua` | CC:Tweaked Lua programs for ATM, Mint desk, Pocket POS and public dashboard computers. |
+| In-game client | `euc/`, `install.lua`, `manifest.lua` | CC:Tweaked Lua programs for ATM, Card Desk, Mint desk, Pocket POS and public dashboard computers. |
 
 See [docs/PLAN.md](docs/PLAN.md) for the agreed plan and tier numbers, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the parts fit, [docs/PROTOCOL.md](docs/PROTOCOL.md) for the HTTP API and [docs/UI.md](docs/UI.md) for the screens.
 
@@ -56,12 +56,13 @@ Pick a role:
 
 | Role | Needs | Use |
 | --- | --- | --- |
-| ATM | Nothing extra | Members sign in with a card and PIN, or handle and password. Balances, activity, transfers, cheque deposit, note redemption. |
-| Mint and cheque desk | Printer (optional), staff pairing code | Prints Emerald Notes and cheques. Staff sign in with handle, password and 6-digit code. |
-| Pocket POS | Pocket computer, member pairing code | Shopkeeper takes card payments into their checking account. |
-| Public dashboard | Monitor (optional) | Shows members, deposits, notes and credit outstanding, and tier rates. Refreshes every 30 seconds. |
+| ATM | Disk drive | Members sign in with their debit card disk (green) and card PIN. Credit card disks only offer a cash advance. Balances, activity, transfers, cheque deposit, note redemption. |
+| Card Desk | Disk drive | Members sign in with handle and password and write a card key on their floppy disk (green debit, blue credit, gold Credit Plus). |
+| Mint and cheque desk | Printer (optional), disk drive for card disks, staff pairing code | Prints Emerald Notes, writes paper cheques and writes card disks. Staff sign in with handle, password and 6-digit code. |
+| Pocket POS | Pocket computer, member pairing code | Shopkeeper reads the card disk and takes card payments into their checking account. |
+| Public dashboard | Monitor (optional) | Shows members, deposits, notes and credit outstanding, and the account type rates. Refreshes every 30 seconds. |
 
-For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer", members at `/services` under "Pair a pocket POS". The installer sends `kind = "mint"` for a Mint computer (approved by staff) and `kind = "pocket"` for a Pocket POS (approved by its member owner). A Pocket POS needs a pocket computer; the ATM and the public dashboard need no pairing.
+For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer", members at `/app` under Settings, "Pair a pocket POS". The installer sends `kind = "mint"` for a Mint computer (approved by staff) and `kind = "pocket"` for a Pocket POS (approved by its member owner). A Pocket POS needs a pocket computer; the ATM, Card Desk and the public dashboard need no pairing.
 
 Files live in `/.euc/`; `/startup.lua` starts the computer on boot. To update the files later run `/.euc/install.lua update` (or `/tmp/install.lua update` if you kept a copy there). An update keeps the existing pairing and writes the files of the same role again. To change a role, run the installer again and pick the new role; pairing is done again for a role that needs a device key.
 
@@ -69,20 +70,23 @@ The installer checks the Core version from `/health`, downloads only the files o
 
 ## Features
 
-- Accounts: checking and savings for each member, double-entry ledger with a hash chain and an audit, daily interest.
-- Tiers: Member, Preferred, Private, Business. Auto from deposits, or set by staff. The tier sets card limits, credit line, APR and savings bonus.
-- Cards: debit cards spend from an account; credit cards spend on a credit line. Card number and PIN at an ATM or Pocket POS. Freeze, cancel, change PIN, daily limits.
-- Credit: monthly statements, minimum due, interest on unpaid balances after the due date, a credit score from 300 to 850.
-- Payments: transfers by handle or account, standing payments, cheques, Emerald Notes, invoices.
+- Accounts: checking per member, with an optional savings account, double-entry ledger with a hash chain and an audit, daily interest, monthly fees on day 1.
+- Account types: Freedom Checking, Freedom Plus, Century Checking and Business. Each sets checking and savings APR, monthly fees, limits and access to Credit Plus. Members request a change in online banking; staff approve or decline it.
+- Cards on floppy disks: green disk for the Emerald Card (debit), blue for the Credit Card, gold for Credit Plus. A disk holds a random card key; the card PIN is needed for every use. A $15 card fee comes from checking each time a card is made or replaced (Credit Plus replacement is free).
+- ATM and POS: debit disk sign-in at the ATM, credit disk cash advances with a printer paying out Emerald Notes (5% fee, minimum $10, interest from that day), and Pocket POS payments with any card disk.
+- Credit: credit requests to staff (approve at the requested limit or offer a lower limit the member accepts or declines), monthly statements, $15 late fee, interest on unpaid balances after the due date, cash advances, a credit score from 300 to 850. Credit Plus: gold card, up to $50,000, Freedom Plus and Century Checking only, $29.99 a month from checking, priority HelpDesk, no daily cash advance limit, free card replacement.
+- Cheques and notes: paper cheques written and printed by staff at the mint desk, deposited or cancelled on the website; Emerald Notes issued by the ATM and mint desk.
+- Payments: multi-step transfer wizard (own account, member handle, account number) with a review step, standing payments, invoices.
 - Corporations: treasury account, officers, company cards, invoices, payroll.
-- Statements: monthly per account, viewable on the web and downloadable as CSV.
+- Statements and receipts: monthly statements per account as PDF and CSV, and a PDF receipt for every single entry.
+- HelpDesk: FAQ and support tickets sent to staff; Credit Plus tickets get priority.
 - Notifications: in-app list plus an email copy when `RESEND_API_KEY` and `EMAIL_FROM` are set.
 - Public dashboard and `/v1/public/stats` for monitors and web widgets.
 
 ## Limits in this release
 
 - Loans and certificates of deposit are not built yet (the `GL-LOANS` account is ready).
-- No import tool for version 10 data. Old shops, jobs, earnings and scoreboard roles are not in version 11.
+- No import tool for version 10 data. Old shops, jobs, earnings and scoreboard roles are not in version 12.
 - Phone push notices are not built; email uses Resend.
 - The in-game roles have no automated tests in this repo. Test them on a CC:Tweaked computer before go-live.
 

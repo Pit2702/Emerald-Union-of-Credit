@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -23,9 +23,15 @@ CREATE TABLE IF NOT EXISTS tiers (
   credit_apr_bps int NOT NULL,
   min_deposit_cents bigint NOT NULL DEFAULT 0,
   auto boolean NOT NULL DEFAULT true,
+  savings_monthly_fee_cents bigint NOT NULL DEFAULT 0,
+  checking_apr_bps int NOT NULL DEFAULT 0,
+  savings_apr_bps int NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE tiers ADD COLUMN IF NOT EXISTS savings_monthly_fee_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE tiers ADD COLUMN IF NOT EXISTS checking_apr_bps int NOT NULL DEFAULT 0;
+ALTER TABLE tiers ADD COLUMN IF NOT EXISTS savings_apr_bps int NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS members (
   id text PRIMARY KEY,
@@ -160,14 +166,43 @@ CREATE TABLE IF NOT EXISTS credit_accounts (
   apr_bps int NOT NULL,
   statement_day int NOT NULL CHECK (statement_day BETWEEN 1 AND 28),
   balance_cents bigint NOT NULL DEFAULT 0,
+  product text NOT NULL DEFAULT 'credit' CHECK (product IN ('credit','credit_plus')),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','frozen','closed')),
   opened_at timestamptz NOT NULL DEFAULT now(),
   CHECK (member_id IS NOT NULL OR corporation_id IS NOT NULL)
 );
+ALTER TABLE credit_accounts ADD COLUMN IF NOT EXISTS product text NOT NULL DEFAULT 'credit';
+
+CREATE TABLE IF NOT EXISTS credit_applications (
+  id text PRIMARY KEY,
+  member_id text NOT NULL REFERENCES members(id),
+  product text NOT NULL CHECK (product IN ('credit','credit_plus')),
+  requested_limit_cents bigint NOT NULL CHECK (requested_limit_cents > 0),
+  approved_limit_cents bigint,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','offered','approved','declined','withdrawn')),
+  staff_note text NOT NULL DEFAULT '',
+  decided_by text,
+  decided_at timestamptz,
+  accepted_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS credit_applications_member_idx ON credit_applications(member_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS account_type_applications (
+  id text PRIMARY KEY,
+  member_id text NOT NULL REFERENCES members(id),
+  requested_type_id text NOT NULL REFERENCES tiers(id),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined','withdrawn')),
+  staff_note text NOT NULL DEFAULT '',
+  decided_by text,
+  decided_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS account_type_applications_member_idx ON account_type_applications(member_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS cards (
   id text PRIMARY KEY,
-  kind text NOT NULL CHECK (kind IN ('debit','credit')),
+  kind text NOT NULL CHECK (kind IN ('debit','credit','credit_plus')),
   label text NOT NULL DEFAULT '',
   account_id text REFERENCES accounts(id),
   credit_account_id text REFERENCES credit_accounts(id),
@@ -182,13 +217,20 @@ CREATE TABLE IF NOT EXISTS cards (
   pin_hash text NOT NULL,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','frozen','cancelled')),
   daily_limit_cents bigint NOT NULL DEFAULT 0,
+  disk_key_hash text,
   created_at timestamptz NOT NULL DEFAULT now(),
   cancelled_at timestamptz,
-  CHECK ((kind = 'debit' AND account_id IS NOT NULL) OR (kind = 'credit' AND credit_account_id IS NOT NULL))
+  CHECK ((kind = 'debit' AND account_id IS NOT NULL) OR (kind IN ('credit','credit_plus') AND credit_account_id IS NOT NULL))
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS cards_number_hash_idx ON cards(number_hash);
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS number_hash text;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_key_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS cards_disk_key_hash_idx ON cards(disk_key_hash);
+ALTER TABLE cards DROP CONSTRAINT IF EXISTS cards_kind_check;
+ALTER TABLE cards ADD CONSTRAINT cards_kind_check CHECK (kind IN ('debit','credit','credit_plus'));
+ALTER TABLE cards DROP CONSTRAINT IF EXISTS cards_check;
+ALTER TABLE cards ADD CONSTRAINT cards_check CHECK ((kind = 'debit' AND account_id IS NOT NULL) OR (kind IN ('credit','credit_plus') AND credit_account_id IS NOT NULL));
 
 CREATE TABLE IF NOT EXISTS card_holds (
   id text PRIMARY KEY,
@@ -210,8 +252,11 @@ CREATE TABLE IF NOT EXISTS notes (
   issued_at timestamptz NOT NULL DEFAULT now(),
   redeemed_at timestamptz,
   redeemed_account_id text REFERENCES accounts(id),
+  issue_tx_id text,
   sig text NOT NULL
 );
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS issue_tx_id text;
+CREATE INDEX IF NOT EXISTS notes_issue_tx_idx ON notes(issue_tx_id);
 
 CREATE TABLE IF NOT EXISTS cheques (
   id text PRIMARY KEY,
@@ -330,7 +375,7 @@ ALTER TABLE credit_statements ADD COLUMN IF NOT EXISTS scored_at timestamptz;
 CREATE TABLE IF NOT EXISTS card_tx (
   id text PRIMARY KEY,
   card_id text NOT NULL REFERENCES cards(id),
-  kind text NOT NULL CHECK (kind IN ('purchase','payment','refund')),
+  kind text NOT NULL CHECK (kind IN ('purchase','payment','refund','cash_advance')),
   amount_cents bigint NOT NULL CHECK (amount_cents > 0),
   merchant_account_id text REFERENCES accounts(id),
   credit_account_id text REFERENCES credit_accounts(id),
@@ -338,6 +383,32 @@ CREATE TABLE IF NOT EXISTS card_tx (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS card_tx_card_idx ON card_tx(card_id, created_at DESC);
+ALTER TABLE card_tx DROP CONSTRAINT IF EXISTS card_tx_kind_check;
+ALTER TABLE card_tx ADD CONSTRAINT card_tx_kind_check CHECK (kind IN ('purchase','payment','refund','cash_advance'));
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id text PRIMARY KEY,
+  member_id text NOT NULL REFERENCES members(id),
+  subject text NOT NULL,
+  category text NOT NULL DEFAULT 'general',
+  priority boolean NOT NULL DEFAULT false,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','answered','closed')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS support_tickets_member_idx ON support_tickets(member_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS support_tickets_status_idx ON support_tickets(status, priority DESC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS support_messages (
+  id bigserial PRIMARY KEY,
+  ticket_id text NOT NULL REFERENCES support_tickets(id),
+  author_type text NOT NULL CHECK (author_type IN ('member','staff')),
+  author_id text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_messages_ticket_idx ON support_messages(ticket_id, id ASC);
 
 CREATE TABLE IF NOT EXISTS email_outbox (
   id bigserial PRIMARY KEY,

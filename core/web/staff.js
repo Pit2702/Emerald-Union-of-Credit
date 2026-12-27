@@ -1,5 +1,8 @@
 (function () {
-  const { api, el, clear, formatMoney, formatDate, parseDollars, setMsg, kindLabel } = EUC;
+  const { api, el, clear, formatMoney, formatDate, parseDollars, setMsg, kindLabel, formatPercent, statusPill } = EUC;
+
+  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "Credit Plus" };
+  const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let staff = null;
   let tiers = [];
@@ -10,30 +13,25 @@
   const canManage = () => staff && ["manager", "admin"].includes(staff.role);
   const canAudit = () => staff && ["auditor", "manager", "admin"].includes(staff.role);
 
-  function percent(bps) {
-    return (bps / 100).toFixed(2) + "%";
-  }
-
   function memberLine(label, value) {
     return el("div", { class: "device-row" }, el("span", { class: "muted small", text: label }), el("strong", { text: value }));
   }
 
   async function loadTiers() {
     try {
-      const res = await api("/v1/tiers");
-      tiers = res.tiers;
+      const res = await api("/v1/account-types");
+      tiers = res.account_types;
       const tbody = document.querySelector("#staff-tiers tbody");
       clear(tbody);
       for (const tier of tiers) {
         tbody.append(el("tr", {},
           el("td", { text: tier.name }),
           el("td", { class: "num", text: formatMoney(tier.monthly_fee_cents) }),
-          el("td", { class: "num", text: "+" + percent(tier.savings_bonus_bps) }),
+          el("td", { class: "num", text: tier.savings_monthly_fee_cents > 0 ? formatMoney(tier.savings_monthly_fee_cents) : "Free" }),
+          el("td", { class: "num", text: formatPercent(tier.checking_apr_bps) }),
+          el("td", { class: "num", text: formatPercent(tier.savings_apr_bps) }),
           el("td", { class: "num", text: formatMoney(tier.transfer_limit_day_cents) }),
-          el("td", { class: "num", text: formatMoney(tier.debit_daily_limit_cents) }),
-          el("td", { class: "num", text: formatMoney(tier.credit_limit_cents) }),
-          el("td", { class: "num", text: percent(tier.credit_apr_bps) }),
-          el("td", { class: "num", text: tier.auto ? formatMoney(tier.min_deposit_cents) : "Staff only" })));
+          el("td", { class: "num", text: formatMoney(tier.debit_daily_limit_cents) })));
       }
     } catch (e) {
       setMsg(document.getElementById("audit-msg"), e.message, "error");
@@ -52,6 +50,9 @@
     document.getElementById("staff-role").textContent = "Role: " + staff.role + (staff.totp_activated ? " / two-step sign-in on" : "");
     loadTiers();
     renderAuditBox();
+    loadTypeRequests();
+    loadCreditApplications();
+    loadTickets();
   }
 
   function renderAuditBox() {
@@ -120,7 +121,16 @@
     }
   }
 
-  function renderMember() {
+  function diskBox(card, res) {
+    const colorName = res.color === "green" ? "Green" : res.color === "blue" ? "Blue" : "Gold";
+    const data = JSON.stringify({ euc: 1, id: card.id, key: res.card_key, kind: card.kind, last4: card.last4, label: card.label });
+    return el("div", { class: "disk-box" },
+      el("h3", { text: colorName + " disk: " + CARD_KIND_NAMES[card.kind] }),
+      el("p", { class: "small", text: "Write this file on a " + res.color + " floppy disk as disk/euc.card. The disk key shows only once. An old disk for this card stops working." }),
+      el("pre", { class: "print-box", text: data }));
+  }
+
+  async function renderMember() {
     const data = selectedMember;
     if (!data) return;
     const card = document.getElementById("member-detail-card");
@@ -132,9 +142,10 @@
     box.append(
       el("div", {},
         memberLine("Member id", data.member.id),
-        memberLine("Tier", data.tier ? data.tier.name : data.member.tier_id),
+        memberLine("Account type", data.tier ? data.tier.name : data.member.tier_id),
         memberLine("Status", data.member.status),
         memberLine("Email", data.member.email || "None"),
+        memberLine("Credit score", String(data.member.credit_score)),
         memberLine("Two-step sign-in", data.member.totp_activated ? "On" : "Off"),
         memberLine("Member since", formatDate(data.member.created_at))));
 
@@ -211,11 +222,11 @@
       if (tiers.some((t) => t.id === currentTier)) tierSelect.value = currentTier;
       const msg = el("p", { class: "msg" });
       box.append(el("div", { class: "field" },
-        el("label", { text: "Tier" }),
+        el("label", { text: "Account type" }),
         el("div", { class: "row" },
           el("div", { class: "field grow" }, tierSelect),
           el("button", {
-            class: "btn small", type: "button", text: "Set tier",
+            class: "btn small", type: "button", text: "Set account type",
             onclick: async (event) => {
               const button = event.currentTarget;
               setMsg(msg, "");
@@ -223,31 +234,206 @@
               try {
                 await api("/v1/staff/members/" + encodeURIComponent(data.member.id) + "/tier", { method: "POST", body: { tier_id: tierSelect.value } });
                 await openMember(data.member.id);
-                setMsg(memberDetailMsg, "Tier updated.", "ok");
+                setMsg(memberDetailMsg, "Account type updated.", "ok");
               } catch (e) {
                 setMsg(msg, e.message, "error");
                 button.disabled = false;
-              }
-            },
-          }),
-          el("button", {
-            class: "btn ghost small", type: "button", text: "Use automatic tier",
-            onclick: async () => {
-              setMsg(msg, "");
-              try {
-                await api("/v1/staff/members/" + encodeURIComponent(data.member.id) + "/tier", { method: "POST", body: { auto: true } });
-                await openMember(data.member.id);
-                setMsg(memberDetailMsg, "Tier now follows the automatic rules.", "ok");
-              } catch (e) {
-                setMsg(msg, e.message, "error");
               }
             },
           })),
         msg));
     }
 
+    const cardsBox = el("div", { class: "field" });
+    cardsBox.append(el("label", { text: "Cards and disks" }));
+    const cardsList = el("div", { class: "entry-list" });
+    cardsBox.append(cardsList);
+    box.append(cardsBox);
+    try {
+      const res = await api("/v1/staff/members/" + encodeURIComponent(data.member.id) + "/cards");
+      if (!res.cards.length) cardsList.append(el("p", { class: "muted small", text: "No cards for this member." }));
+      for (const c of res.cards) {
+        const row = el("div", { class: "history-row" },
+          el("div", { class: "what" }, CARD_KIND_NAMES[c.kind] + " - " + (c.label || "") + " ...." + c.last4, " ", statusPill(c.status)),
+          el("div", { class: "meta", text: c.id + " / " + CARD_COLORS[c.kind] + " disk / expires " + c.expiry }));
+        if (canTell() && c.status !== "cancelled") {
+          const holder = el("div");
+          row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
+            class: "btn ghost small", type: "button", text: "Write card disk",
+            onclick: async () => {
+              try {
+                const disk = await api("/v1/staff/cards/" + encodeURIComponent(c.id) + "/disk", { method: "POST", body: {} });
+                clear(holder);
+                holder.append(diskBox(c, disk));
+              } catch (e) { setMsg(memberDetailMsg, e.message, "error"); }
+            },
+          })), holder);
+        }
+        cardsList.append(row);
+      }
+    } catch (e) {
+      cardsList.append(el("p", { class: "msg error", text: e.message }));
+    }
+
     box.append(memberDetailMsg);
     memberDetailMsg.textContent = "";
+  }
+
+  async function loadTypeRequests() {
+    const box = document.getElementById("type-requests");
+    const msg = document.getElementById("type-requests-msg");
+    clear(box);
+    try {
+      const status = document.getElementById("type-requests-status").value;
+      const res = await api("/v1/staff/account-type-requests" + (status ? "?status=" + encodeURIComponent(status) : ""));
+      if (!res.requests.length) {
+        box.append(el("p", { class: "muted small", text: "No account type requests." }));
+        return;
+      }
+      for (const r of res.requests) {
+        const row = el("div", { class: "history-row" },
+          el("div", { class: "what" }, "@" + (r.handle || r.member_id) + " asks for " + (r.type_name || r.requested_type_id), " ", statusPill(r.status)),
+          el("div", { class: "meta", text: r.id + " / " + formatDate(r.created_at) + (r.staff_note ? " / Note: " + r.staff_note : "") }));
+        if (r.status === "pending" && canTell()) {
+          row.append(el("div", { class: "row", style: "margin-top: 6px;" },
+            el("button", {
+              class: "btn small", type: "button", text: "Approve",
+              onclick: async () => {
+                const note = window.prompt("Note for the member (optional):", "");
+                if (note === null) return;
+                setMsg(msg, "");
+                try { await api("/v1/staff/account-type-requests/" + encodeURIComponent(r.id) + "/decide", { method: "POST", body: { approve: true, note } }); setMsg(msg, "Request approved.", "ok"); await loadTypeRequests(); } catch (e) { setMsg(msg, e.message, "error"); }
+              },
+            }),
+            el("button", {
+              class: "btn danger small", type: "button", text: "Decline",
+              onclick: async () => {
+                const note = window.prompt("Reason for the member (optional):", "");
+                if (note === null) return;
+                setMsg(msg, "");
+                try { await api("/v1/staff/account-type-requests/" + encodeURIComponent(r.id) + "/decide", { method: "POST", body: { approve: false, note } }); setMsg(msg, "Request declined.", "ok"); await loadTypeRequests(); } catch (e) { setMsg(msg, e.message, "error"); }
+              },
+            })));
+        }
+        box.append(row);
+      }
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function loadCreditApplications() {
+    const box = document.getElementById("credit-apps");
+    const msg = document.getElementById("credit-apps-msg");
+    clear(box);
+    try {
+      const status = document.getElementById("credit-apps-status").value;
+      const res = await api("/v1/staff/credit/applications" + (status ? "?status=" + encodeURIComponent(status) : ""));
+      if (!res.applications.length) {
+        box.append(el("p", { class: "muted small", text: "No credit applications." }));
+        return;
+      }
+      for (const app of res.applications) {
+        const row = el("div", { class: "history-row" },
+          el("div", { class: "what" }, "@" + (app.handle || app.member_id) + " - " + app.product_name + " - asked for " + app.requested_limit, " ", statusPill(app.status)),
+          el("div", { class: "meta", text: app.id + " / " + formatDate(app.created_at) + (app.approved_limit ? " / Offered or approved: " + app.approved_limit : "") + (app.staff_note ? " / Note: " + app.staff_note : "") }));
+        if (app.status === "pending" && canTell()) {
+          const limitInput = el("input", { inputmode: "decimal", placeholder: "Lower limit (optional)", style: "max-width: 180px;" });
+          const noteInput = el("input", { placeholder: "Note (optional)", maxlength: "200" });
+          const decide = async (action) => {
+            setMsg(msg, "");
+            const body = { action, note: noteInput.value.trim() };
+            if (action === "approve" && limitInput.value.trim()) {
+              const cents = parseDollars(limitInput.value);
+              if (cents === null || cents <= 0) { setMsg(msg, "Enter a lower limit like 1000.00, or leave it empty to approve the full request.", "error"); return; }
+              body.limit_cents = cents;
+            }
+            try {
+              const result = await api("/v1/staff/credit/applications/" + encodeURIComponent(app.id) + "/decide", { method: "POST", body });
+              setMsg(msg, result.status === "offered" ? "Lower limit offered to the member." : result.status === "approved" ? "Credit approved." : "Application declined.", "ok");
+              await loadCreditApplications();
+            } catch (e) {
+              setMsg(msg, e.message, "error");
+            }
+          };
+          row.append(el("div", { class: "row", style: "margin-top: 6px;" },
+            limitInput, noteInput,
+            el("button", { class: "btn small", type: "button", text: "Approve", onclick: () => decide("approve") }),
+            el("button", { class: "btn danger small", type: "button", text: "Decline", onclick: () => decide("decline") })));
+        }
+        box.append(row);
+      }
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function openTicket(id) {
+    const box = document.getElementById("ticket-detail");
+    const msg = document.getElementById("tickets-msg");
+    clear(box);
+    try {
+      const res = await api("/v1/staff/support/tickets/" + encodeURIComponent(id));
+      const messages = el("div", { class: "ticket-messages" });
+      for (const m of res.messages) {
+        messages.append(el("div", { class: "ticket-msg " + (m.author_type === "staff" ? "staff" : "member") },
+          el("div", { class: "meta", text: (m.author_type === "staff" ? "HelpDesk" : "@" + (m.author_handle || res.ticket.handle || "member")) + " / " + formatDate(m.created_at) }),
+          el("div", { text: m.body })));
+      }
+      const panel = el("div", { class: "notice" },
+        el("h3", {}, "@" + (res.ticket.handle || res.ticket.member_id) + " / " + res.ticket.subject + " ", statusPill(res.ticket.status), res.ticket.priority ? el("span", { class: "pill warn", text: "priority", style: "margin-left: 6px;" }) : null),
+        el("div", { class: "meta small muted", text: res.ticket.id + " / " + res.ticket.category }),
+        messages);
+      if (res.ticket.status !== "closed" && canTell()) {
+        const replyInput = el("textarea", { maxlength: "4000", placeholder: "Reply to the member" });
+        const replyMsg = el("p", { class: "msg" });
+        const send = async (close) => {
+          setMsg(replyMsg, "");
+          try {
+            await api("/v1/staff/support/tickets/" + encodeURIComponent(id) + "/messages", { method: "POST", body: { message: replyInput.value, close } });
+            await loadTickets();
+            await openTicket(id);
+          } catch (e) {
+            setMsg(replyMsg, e.message, "error");
+          }
+        };
+        panel.append(
+          el("div", { class: "field" }, el("label", { text: "Reply" }), replyInput),
+          el("div", { class: "row", style: "margin-top: 8px;" },
+            el("button", { class: "btn small", type: "button", text: "Send reply", onclick: () => send(false) }),
+            el("button", { class: "btn ghost small", type: "button", text: "Send and close", onclick: () => send(true) }),
+            el("button", {
+              class: "btn danger small", type: "button", text: "Close without reply",
+              onclick: async () => { try { await api("/v1/staff/support/tickets/" + encodeURIComponent(id) + "/close", { method: "POST", body: {} }); await loadTickets(); await openTicket(id); } catch (e) { setMsg(msg, e.message, "error"); } },
+            })),
+          replyMsg);
+      }
+      box.append(panel);
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function loadTickets() {
+    const box = document.getElementById("ticket-list");
+    const msg = document.getElementById("tickets-msg");
+    clear(box);
+    try {
+      const status = document.getElementById("tickets-status").value;
+      const res = await api("/v1/staff/support/tickets" + (status ? "?status=" + encodeURIComponent(status) : ""));
+      if (!res.tickets.length) {
+        box.append(el("p", { class: "muted small", text: "No HelpDesk tickets." }));
+        return;
+      }
+      for (const t of res.tickets) {
+        box.append(el("div", { class: "history-row" },
+          el("div", { class: "what" }, "@" + (t.handle || t.member_id) + " / " + t.subject, " ", statusPill(t.status), t.priority ? el("span", { class: "pill warn", text: "priority", style: "margin-left: 6px;" }) : null),
+          el("div", { class: "meta", text: t.id + " / " + t.category + " / updated " + formatDate(t.updated_at) }),
+          el("div", { class: "row", style: "margin-top: 6px;" }, el("button", { class: "btn ghost small", type: "button", text: "Open ticket", onclick: () => openTicket(t.id) }))));
+      }
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
   }
 
   async function loadDevices() {
@@ -319,6 +505,12 @@
 
   document.getElementById("member-search-form").addEventListener("submit", searchMembers);
   document.getElementById("load-devices").addEventListener("click", loadDevices);
+  document.getElementById("type-requests-refresh").addEventListener("click", loadTypeRequests);
+  document.getElementById("type-requests-status").addEventListener("change", loadTypeRequests);
+  document.getElementById("credit-apps-refresh").addEventListener("click", loadCreditApplications);
+  document.getElementById("credit-apps-status").addEventListener("change", loadCreditApplications);
+  document.getElementById("tickets-refresh").addEventListener("click", loadTickets);
+  document.getElementById("tickets-status").addEventListener("change", loadTickets);
   document.getElementById("pair-approve").addEventListener("click", async (event) => {
     const button = event.currentTarget;
     const msg = document.getElementById("pair-msg");

@@ -3,111 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your accounts | Emerald Union of Credit</title>
+<title>Online Banking | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></a>
-  <nav class="nav">
-    <a class="active" href="/app">Accounts</a>
-    <a href="/cards">Cards and credit</a>
-    <a href="/services">Payments</a>
-    <a href="/business">Business</a>
-  </nav>
   <div class="who">
     <span id="who"></span>
     <button id="signout" class="btn small ghost-light" type="button">Sign out</button>
   </div>
 </header>
 
-<main class="wrap dashboard">
-  <p id="loading" class="muted loading">Loading your accounts...</p>
-  <div id="error" class="msg error hidden"></div>
-
-  <div id="view" class="hidden view-in">
-    <section class="summary">
-      <div>
-        <p class="eyebrow dark" id="tier-line"></p>
-        <h1 id="greeting">Welcome</h1>
-      </div>
-      <span class="pill" id="member-id"></span>
-    </section>
-
-    <section class="card">
-      <h2>Accounts</h2>
-      <div id="accounts" class="accounts"></div>
-    </section>
-
-    <div class="grid-2" style="margin-top: 20px;">
-      <div class="stack">
-        <section class="card" id="activity">
-          <h2>Activity</h2>
-          <div class="row">
-            <div class="field grow">
-              <label for="history-account">Account</label>
-              <select id="history-account"></select>
-            </div>
-            <button class="btn ghost small" id="history-refresh" type="button">Refresh</button>
-          </div>
-          <div id="history" class="history"></div>
-        </section>
-
-        <section class="card" id="notifications">
-          <h2>Notifications</h2>
-          <div id="notif-box"></div>
-          <div class="row" style="margin-top: 10px;">
-            <button id="notif-read-all" class="btn ghost small" type="button">Mark all as read</button>
-            <a class="btn ghost small" href="/services#notifications">All notifications and services</a>
-          </div>
-        </section>
-      </div>
-
-      <div class="stack">
-        <section class="card" id="move-money">
-          <h2>Move money</h2>
-          <form id="transfer-form" class="stack">
-            <div class="field">
-              <label for="tr-from">From</label>
-              <select id="tr-from" required></select>
-            </div>
-            <div class="field">
-              <label for="tr-to">To</label>
-              <input id="tr-to" placeholder="handle or ACC-123456" autocomplete="off" required>
-              <span class="hint">Enter the other member's handle, or an account number.</span>
-            </div>
-            <div class="field">
-              <label for="tr-amount">Amount (dollars)</label>
-              <input id="tr-amount" inputmode="decimal" placeholder="25.00" autocomplete="off" required>
-            </div>
-            <div class="field">
-              <label for="tr-memo">Memo (optional)</label>
-              <input id="tr-memo" maxlength="140">
-            </div>
-            <button class="btn gold" type="submit">Send money</button>
-            <p class="msg" id="transfer-msg" role="status"></p>
-          </form>
-        </section>
-
-        <section class="card" id="security">
-          <h2>Security</h2>
-          <div id="totp-box"></div>
-        </section>
-      </div>
+<div class="shell">
+  <aside class="side">
+    <div class="side-me">
+      <div id="side-name" class="side-name">Member</div>
+      <div id="side-type" class="side-type"></div>
     </div>
-  </div>
-</main>
+    <nav id="sidenav" class="sidenav">
+      <a href="#accounts" data-section="accounts">Accounts</a>
+      <a href="#transfers" data-section="transfers">Transfers</a>
+      <a href="#cards" data-section="cards">Cards</a>
+      <a href="#credit" data-section="credit">Credit</a>
+      <a href="#cheques" data-section="cheques">Cheques</a>
+      <a href="#statements" data-section="statements">Statements</a>
+      <a href="#helpdesk" data-section="helpdesk">HelpDesk</a>
+      <a href="#settings" data-section="settings">Settings</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/business">Business banking</a>
+      <a href="/helpdesk">Public HelpDesk</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <p id="loading" class="muted loading">Loading your accounts...</p>
+    <div id="error" class="msg error hidden"></div>
+
+    <div id="view" class="hidden view-in">
+      <section id="sec-accounts" class="sec hidden"></section>
+      <section id="sec-transfers" class="sec hidden">
+        <h1>Move money</h1>
+        <div id="transfer-tool"></div>
+      </section>
+      <section id="sec-cards" class="sec hidden"></section>
+      <section id="sec-credit" class="sec hidden"></section>
+      <section id="sec-cheques" class="sec hidden"></section>
+      <section id="sec-statements" class="sec hidden"></section>
+      <section id="sec-helpdesk" class="sec hidden"></section>
+      <section id="sec-settings" class="sec hidden"></section>
+    </div>
+  </main>
+</div>
 
 <footer class="footer">
   <div class="wrap">
-    <span>Emerald Union of Credit Online Banking.</span>
-    <nav>
-      <a href="/app">Accounts</a>
-      <a href="/cards">Cards and credit</a>
-      <a href="/services">Payments</a>
-      <a href="/business">Business</a>
-    </nav>
+    <div class="footbase">
+      <span>Emerald Union of Credit Online Banking.</span>
+      <nav>
+        <a href="/app#accounts">Accounts</a>
+        <a href="/app#transfers">Transfers</a>
+        <a href="/app#cards">Cards</a>
+        <a href="/app#credit">Credit</a>
+        <a href="/app#helpdesk">HelpDesk</a>
+      </nav>
+    </div>
   </div>
 </footer>
 
