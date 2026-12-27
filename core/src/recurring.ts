@@ -91,6 +91,7 @@ export async function runRecurring(db: Db, now = new Date()) {
   let paid = 0;
   let skipped = 0;
   for (const r of rows.rows) {
+    let done = false;
     try {
       await transfer(db, {
         memberId: r.member_id,
@@ -101,10 +102,11 @@ export async function runRecurring(db: Db, now = new Date()) {
         idempotencyKey: `recurring:${r.id}:${new Date(r.next_run_at).getTime()}`,
       });
       paid++;
+      done = true;
     } catch (err) {
       skipped++;
     }
-    const remaining = Math.max(0, r.remaining - 1);
+    const remaining = Math.max(0, r.remaining - (done ? 1 : 0));
     const next = new Date(new Date(r.next_run_at).getTime() + r.interval_sec * 1000);
     await db.query("UPDATE recurring SET remaining = $2, next_run_at = $3, active = $4 WHERE id = $1", [r.id, remaining, next, remaining > 0]);
   }

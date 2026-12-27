@@ -1,7 +1,7 @@
 import type { Db, Queryable } from "./db.js";
 import type { Config } from "./config.js";
 import { fail, formatMoney, isCents, newId } from "./util.js";
-import { hmacHex } from "./crypto.js";
+import { hmacHex, safeEqual } from "./crypto.js";
 import { post, GL } from "./ledger.js";
 import { getSetting } from "./tiers.js";
 import { notify } from "./notifications.js";
@@ -85,9 +85,9 @@ export async function redeemNote(db: Db, config: Config, input: { memberId: stri
     const note = rows.rows[0];
     if (!note) fail("note_not_found", "That note is not in the registry", 404);
     if (note.status !== "outstanding") fail("note_spent", "That note was already redeemed or voided", 409);
-    if (noteCode(note.sig) !== code) fail("note_forged", "That note code does not match. Check the page.", 400);
+    if (!safeEqual(noteCode(note.sig), code)) fail("note_forged", "That note code does not match. Check the page.", 400);
     const expected = noteSig(config.secret, note.serial, Number(note.denomination_cents), note.series);
-    if (expected !== note.sig) fail("note_forged", "That note is not genuine", 400);
+    if (!safeEqual(expected, note.sig)) fail("note_forged", "That note is not genuine", 400);
     let account: AccountRow | undefined;
     if (input.accountId) {
       const found = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [String(input.accountId)]);
@@ -123,7 +123,5 @@ export async function listNotes(q: Queryable, status: string | null, limit: numb
     `SELECT n.serial, n.denomination_cents, n.series, n.status, n.issued_at, n.redeemed_at, m.handle FROM notes n LEFT JOIN members m ON m.id = n.member_id${where} ORDER BY n.issued_at DESC LIMIT $1`,
     params,
   );
-  const codeParam = [status ?? null, limit];
-  void codeParam;
   return rows.rows.map((r) => ({ ...noteView(r), holder: r.handle, redeemed_at: r.redeemed_at }));
 }

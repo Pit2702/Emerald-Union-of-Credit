@@ -20,7 +20,8 @@ local function draw(cfg)
   print("")
   ui.paint(colors.yellow, "Tiers")
   for _, t in ipairs(s.tiers) do
-    print(t.name .. " / savings +" .. string.format("%.2f", t.savings_bonus_bps / 100) .. "% / credit " .. ui.money(t.credit_limit_cents) .. " / APR " .. string.format("%.2f", t.credit_apr_bps / 100) .. "%")
+    print(t.name .. ": savings +" .. string.format("%.2f", t.savings_bonus_bps / 100) .. "% a year")
+    print("  credit " .. ui.money(t.credit_limit_cents) .. " / APR " .. string.format("%.2f", t.credit_apr_bps / 100) .. "%")
   end
   print("")
   print("Updated " .. tostring(s.updated_at or ""):sub(1, 19):gsub("T", " ") .. " UTC")

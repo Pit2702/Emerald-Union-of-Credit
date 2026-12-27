@@ -9,6 +9,7 @@ local ROLES = {
 }
 
 local CONFIG = "/.euc/config.json"
+local PAIR_KIND = { mint = "mint", pos = "pocket" }
 
 local function paint(color, text)
   if term.isColor() then term.setTextColor(color) end
@@ -166,6 +167,9 @@ if type(manifest) ~= "table" or type(manifest.files) ~= "table" then
   return
 end
 ok("Version " .. tostring(manifest.version) .. ", " .. #manifest.files .. " files")
+if updating and existing.version == manifest.version then
+  info("This computer already has version " .. tostring(existing.version) .. ". Files are checked again.")
+end
 
 head("Installing " .. roleInfo.label)
 local wrote = 0
@@ -199,12 +203,13 @@ cfg.role = roleId
 cfg.baseUrl = baseUrl
 cfg.version = manifest.version
 
-if roleInfo.id == "mint" or roleInfo.id == "pos" then
+local pairKind = PAIR_KIND[roleInfo.id]
+if pairKind then
   if cfg.deviceKey and existing and existing.role == roleId and updating then
     ok("Kept the existing pairing for this computer.")
   else
     head("Pairing this computer")
-    local started, serr = postJson(baseUrl .. "/v1/pair/start", { kind = roleId, label = os.getComputerLabel() or roleId })
+    local started, serr = postJson(baseUrl .. "/v1/pair/start", { kind = pairKind, label = os.getComputerLabel() or roleId })
     if not started or started.ok == false then
       bad("Could not start pairing: " .. tostring((started and started.error) or serr))
       return
@@ -253,4 +258,5 @@ ok("Saved /.euc/config.json for role " .. roleId)
 
 head("Done")
 info("Reboot this computer, or run:  /.euc/boot.lua")
+info("To update the files later, run:  /.euc/install.lua update")
 paint(colors.lime, "Emerald Union of Credit is ready.")

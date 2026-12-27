@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your accounts | Emerald Union of Credit</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b3a2c' stroke='%23c8a24a' stroke-width='2'/%3E%3Ctext x='16' y='20' font-size='8' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23e3c77e'%3EEUC%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="/"><span class="mark">EUC</span><span class="brand-text"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></span></a>
+  <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></a>
   <nav class="nav">
-    <a href="/app">Accounts</a>
+    <a class="active" href="/app">Accounts</a>
     <a href="/cards">Cards and credit</a>
     <a href="/services">Payments</a>
     <a href="/business">Business</a>
@@ -23,10 +23,10 @@
 </header>
 
 <main class="wrap dashboard">
-  <p id="loading" class="muted">Loading your accounts...</p>
+  <p id="loading" class="muted loading">Loading your accounts...</p>
   <div id="error" class="msg error hidden"></div>
 
-  <div id="view" class="hidden">
+  <div id="view" class="hidden view-in">
     <section class="summary">
       <div>
         <p class="eyebrow dark" id="tier-line"></p>
@@ -35,14 +35,14 @@
       <span class="pill" id="member-id"></span>
     </section>
 
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card">
-          <h2>Accounts</h2>
-          <div id="accounts" class="accounts"></div>
-        </section>
+    <section class="card">
+      <h2>Accounts</h2>
+      <div id="accounts" class="accounts"></div>
+    </section>
 
-        <section class="card">
+    <div class="grid-2" style="margin-top: 20px;">
+      <div class="stack">
+        <section class="card" id="activity">
           <h2>Activity</h2>
           <div class="row">
             <div class="field grow">
@@ -53,10 +53,19 @@
           </div>
           <div id="history" class="history"></div>
         </section>
+
+        <section class="card" id="notifications">
+          <h2>Notifications</h2>
+          <div id="notif-box"></div>
+          <div class="row" style="margin-top: 10px;">
+            <button id="notif-read-all" class="btn ghost small" type="button">Mark all as read</button>
+            <a class="btn ghost small" href="/services#notifications">All notifications and services</a>
+          </div>
+        </section>
       </div>
 
       <div class="stack">
-        <section class="card">
+        <section class="card" id="move-money">
           <h2>Move money</h2>
           <form id="transfer-form" class="stack">
             <div class="field">
@@ -81,16 +90,7 @@
           </form>
         </section>
 
-        <section class="card">
-          <h2>Notifications</h2>
-          <div id="notif-box"></div>
-          <div class="row" style="margin-top: 10px;">
-            <button id="notif-read-all" class="btn ghost small" type="button">Mark all as read</button>
-            <a class="btn ghost small" href="/services">Cheques, notes and more</a>
-          </div>
-        </section>
-
-        <section class="card">
+        <section class="card" id="security">
           <h2>Security</h2>
           <div id="totp-box"></div>
         </section>
@@ -99,7 +99,17 @@
   </div>
 </main>
 
-<footer class="footer"><div class="wrap">Emerald Union of Credit Online Banking.</div></footer>
+<footer class="footer">
+  <div class="wrap">
+    <span>Emerald Union of Credit Online Banking.</span>
+    <nav>
+      <a href="/app">Accounts</a>
+      <a href="/cards">Cards and credit</a>
+      <a href="/services">Payments</a>
+      <a href="/business">Business</a>
+    </nav>
+  </div>
+</footer>
 
 <script src="/assets/common.js"></script>
 <script src="/assets/app.js"></script>

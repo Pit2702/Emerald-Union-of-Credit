@@ -2,7 +2,7 @@
 
 A bank for a Minecraft server, built on CC:Tweaked computers. Members open accounts, hold debit and credit cards, write cheques, hold printed Emerald Notes, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 11.2.0.
+Version 11.3.0.
 
 ## Two parts
 
@@ -59,7 +59,11 @@ Pick a role:
 | Pocket POS | Pocket computer, member pairing code | Shopkeeper takes card payments into their checking account. |
 | Public dashboard | Monitor (optional) | Shows members, deposits, notes and credit outstanding, and tier rates. Refreshes every 30 seconds. |
 
-For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer", members at `/services` under "Pair a pocket POS". To update files later run `/tmp/install.lua update`. Files live in `/.euc/`; `/startup.lua` starts the computer on boot.
+For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer", members at `/services` under "Pair a pocket POS". The installer sends `kind = "mint"` for a Mint computer (approved by staff) and `kind = "pocket"` for a Pocket POS (approved by its member owner). A Pocket POS needs a pocket computer; the ATM and the public dashboard need no pairing.
+
+Files live in `/.euc/`; `/startup.lua` starts the computer on boot. To update the files later run `/.euc/install.lua update` (or `/tmp/install.lua update` if you kept a copy there). An update keeps the existing pairing and writes the files of the same role again. To change a role, run the installer again and pick the new role; pairing is done again for a role that needs a device key.
+
+The installer checks the Core version from `/health`, downloads only the files of the chosen role from `manifest.lua`, and saves the Core address, role and device key in `/.euc/config.json`.
 
 ## Features
 

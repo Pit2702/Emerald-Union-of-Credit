@@ -2,7 +2,7 @@
 
 The Emerald Union of Credit bank service. It runs outside Minecraft, 24/7. It holds members, accounts, the ledger, cards, credit, corporations, notes, cheques and statements in one database. The Core is the only program that talks to that database. The web pages and the in-game computers both use its HTTP API, so they always share the same data.
 
-Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.2.0.
+Node.js 20.12 or later, PostgreSQL 14 or later (or no PostgreSQL for a local run). Version 11.3.0.
 
 ## Run
 
@@ -58,10 +58,10 @@ The Compose file builds `DATABASE_URL` for the app container from `POSTGRES_PASS
 
 The Core serves the pages from `web/`:
 
-- `/` public page: sign in, open a membership, rates and tiers
-- `/app` member site: accounts, activity, transfers, notifications, two-step sign-in
-- `/cards` cards and credit: debit and credit cards, PIN, freeze, cancel, credit account, statements, payments, credit score
-- `/services` cheques, Emerald Notes, monthly statements with CSV, standing payments, notifications, pair a pocket POS
+- `/` public page: sign in, open a membership, what the union offers, rates and tiers
+- `/app` member site: accounts first, then activity, notifications, transfers and two-step sign-in
+- `/cards` cards and credit: tabs for your cards, credit account, statements and paying the card; debit and credit cards, PIN, freeze, cancel, credit account, statements, payments, credit score
+- `/services` cheques, standing payments, Emerald Notes, monthly statements with CSV, pair a pocket POS, notifications
 - `/business` corporations, treasury, officers, company cards, invoices, payroll
 - `/mint` staff mint and cheque desk: print Emerald Notes and cheques, registries
 - `/staff` staff console: find members, freeze accounts, issue or recall funds, tiers, approve a bank computer, devices, audit
@@ -102,7 +102,7 @@ Sign in with `POST /v1/auth/login` (members) or `POST /v1/staff/login` (staff). 
 | POST | `/v1/auth/logout` | signed in | Sign out |
 | GET | `/v1/me` | member | Profile, tier and accounts |
 | GET | `/v1/accounts/:id/history` | member or corporation officer | Entries with running balance |
-| POST | `/v1/transfers` | member | Pay an account id or a member handle |
+| POST | `/v1/transfers` | member | Pay an account id or a member handle; counts toward the tier daily transfer limit |
 | POST | `/v1/me/totp/enroll`, `/v1/me/totp/activate` | member | Turn on two-step sign-in |
 | GET/POST | `/v1/cards` | member | List cards / make a debit card |
 | GET | `/v1/cards/:id` | member or corporation officer | Card with full number, CVV and expiry |

@@ -28,7 +28,13 @@ function readCookie(header: string | undefined, name: string): string | null {
   for (const part of header.split(";")) {
     const idx = part.indexOf("=");
     if (idx < 0) continue;
-    if (part.slice(0, idx).trim() === name) return decodeURIComponent(part.slice(idx + 1).trim());
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }
@@ -88,6 +94,9 @@ export function buildApp(options: { db: Db; config: Config }) {
 
   const limit = (key: string, max: number, windowMs: number) => {
     const now = Date.now();
+    if (buckets.size > 5000) {
+      for (const [k, v] of buckets) if (v.reset <= now) buckets.delete(k);
+    }
     const bucket = buckets.get(key);
     if (!bucket || bucket.reset <= now) {
       buckets.set(key, { count: 1, reset: now + windowMs });
@@ -128,6 +137,10 @@ export function buildApp(options: { db: Db; config: Config }) {
       void reply.code(statusCode).send({ ok: false, code: "invalid", error: "Bad request" });
       return;
     }
+    if ((err as { code?: string }).code === "23505") {
+      void reply.code(409).send({ ok: false, code: "conflict", error: "That value is already in use" });
+      return;
+    }
     console.error(err);
     void reply.code(500).send({ ok: false, code: "server_error", error: "Server error" });
   });
@@ -146,7 +159,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     return {
       ok: true,
       name: "Emerald Union of Credit Core",
-      version: "11.2.0",
+      version: "11.3.0",
       time: new Date().toISOString(),
       ledger: { seq: Number(state.rows[0]?.seq ?? 0), head: state.rows[0]?.head_hash ?? "" },
     };

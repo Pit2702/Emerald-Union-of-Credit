@@ -1,5 +1,29 @@
 # Changelog
 
+## 11.3.0
+
+Look and feel
+- Web pages restyled sharper with the early-2010s online banking look kept: solid bars, thin 1px lines, a sticky top bar, serif headings, a crisp grid background and clean text on high-density screens.
+- The logo and the favicon picture are removed. The header now shows the name and the small tag only.
+- Light motion on the web pages: cards rise in on load, cards and buttons react on hover, messages fade in, the hero has a slow gold sheen. Reduced-motion browser settings turn the motion off.
+- Pages are grouped better. The public page has a clear sign in and open membership block, a services overview and the rate table. The member pages got a subnav and a tidier order: accounts first on `/app`, cards and credit separated on `/cards`, cheques, notes, statements and pairing grouped on `/services`.
+
+Core fixes
+- Tier daily transfer limit is now enforced for transfers from a member's own accounts (`transfer_limit`).
+- A closed member can no longer keep using an open session.
+- A standing payment that fails no longer uses up one of its remaining payments; it is tried again at its next run.
+- Opening a credit account with a card now checks the PIN before the credit account is made.
+- Duplicate values that reach the database now return a 409 `conflict` reply instead of a server error. A bad session cookie no longer causes a server error. The rate-limit table clears old entries.
+- Note checks use a constant-time compare. Dead code removed.
+
+In game
+- Fixed Pocket POS pairing: the installer sent `kind = "pos"`, which the Core does not accept. It now sends `kind = "pocket"` and stores the device key for POS, so Pocket POS can finish pairing.
+- The installer says when the computer already has the manifest version and prints the update command `/.euc/install.lua update`.
+- The public dashboard shows each tier on two lines, so long tier numbers fit narrow screens.
+
+Docs
+- README, Core README, UI notes, protocol, architecture notes and this changelog updated for the new web layout, pairing kinds, device update steps and the transfer limit.
+
 ## 11.2.0
 
 Database

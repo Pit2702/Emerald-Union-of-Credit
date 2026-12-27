@@ -21,7 +21,7 @@ Public
 - `POST /v1/cards/signin` — card number and PIN; returns a member session
 
 Pairing
-- `POST /v1/pair/start` `{ kind, label }` → `{ device_id, claim_token, code, expires_at }`
+- `POST /v1/pair/start` `{ kind, label }` → `{ device_id, claim_token, code, expires_at }`. Kinds: `pocket` for a Pocket POS (approved by a member), and `mint`, `atm`, `branch`, `kiosk`, `viewer`, `scoreboard` for bank computers (approved by staff). The installer sends `mint` for the Mint desk and `pocket` for Pocket POS.
 - `POST /v1/pair/approve` `{ code }` — a signed-in member (pocket devices) or staff (bank computers)
 - `POST /v1/pair/claim` `{ device_id, claim_token }` → `{ status: "pending" }` or `{ status: "active", device_key }`
 - `GET /v1/device/me` — device key
@@ -29,7 +29,7 @@ Pairing
 Member (session)
 - `GET /v1/me` — member, tier, accounts
 - `GET /v1/accounts/:id/history?limit=`
-- `POST /v1/transfers` — `from_account`, `to_account` or `to_handle`, `amount_cents`, `memo`
+- `POST /v1/transfers` — `from_account`, `to_account` or `to_handle`, `amount_cents`, `memo`. Transfers from a member's own account count toward the tier limit per UTC day (`transfer_limit_day_cents`). A transfer over the limit fails with `transfer_limit`.
 - `POST /v1/me/totp/enroll`, `POST /v1/me/totp/activate`
 - Cards: `GET /v1/cards`, `POST /v1/cards` (debit card: `account_id`, `pin`, `label`), `GET /v1/cards/:id` (full number, CVV, expiry), `POST /v1/cards/:id/pin|freeze|cancel|pay`
 - Credit: `GET /v1/credit`, `POST /v1/credit/open` (also makes the first card), `POST /v1/credit/cards`, `POST /v1/credit/pay`
@@ -57,4 +57,4 @@ Staff (session; role in brackets)
 
 ## Common error codes
 
-`invalid`, `unauthorized`, `forbidden`, `not_found` variants, `insufficient_funds`, `account_frozen`, `card_limit`, `card_frozen`, `card_cancelled`, `invalid_credentials`, `credit_limit`, `overpayment`, `note_forged`, `note_spent`, `cheque_spent`, `cheque_expired`, `invoice_closed`, `corp_not_found`, `last_director`, `totp_required`, `code_invalid`, `code_expired`, `rate_limited`.
+`invalid`, `unauthorized`, `forbidden`, `not_found` variants, `insufficient_funds`, `account_frozen`, `transfer_limit`, `conflict`, `card_limit`, `card_frozen`, `card_cancelled`, `invalid_credentials`, `credit_limit`, `overpayment`, `note_forged`, `note_spent`, `cheque_spent`, `cheque_expired`, `invoice_closed`, `corp_not_found`, `last_director`, `totp_required`, `code_invalid`, `code_expired`, `rate_limited`.

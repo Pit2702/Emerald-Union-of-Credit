@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Payments and services | Emerald Union of Credit</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b3a2c' stroke='%23c8a24a' stroke-width='2'/%3E%3Ctext x='16' y='20' font-size='8' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23e3c77e'%3EEUC%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="/"><span class="mark">EUC</span><span class="brand-text"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></span></a>
+  <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></a>
   <nav class="nav">
     <a href="/app">Accounts</a>
     <a href="/cards">Cards and credit</a>
-    <a href="/services">Payments</a>
+    <a class="active" href="/services">Payments</a>
     <a href="/business">Business</a>
   </nav>
   <div class="who">
@@ -23,10 +23,10 @@
 </header>
 
 <main class="wrap dashboard">
-  <p id="loading" class="muted">Loading payments and services...</p>
+  <p id="loading" class="muted loading">Loading payments and services...</p>
   <div id="error" class="msg error hidden"></div>
 
-  <div id="view" class="hidden">
+  <div id="view" class="hidden view-in">
     <section class="summary">
       <div>
         <p class="eyebrow dark">Payments and services</p>
@@ -34,18 +34,19 @@
       </div>
     </section>
 
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card">
-          <h2>Notifications</h2>
-          <div id="notif-list" class="entry-list"></div>
-          <div class="row" style="margin-top: 10px;">
-            <button id="notif-read-all" class="btn ghost small" type="button">Mark all as read</button>
-          </div>
-        </section>
+    <nav class="subnav">
+      <a href="#cheques">Cheques</a>
+      <a href="#standing-payments">Standing payments</a>
+      <a href="#notes">Emerald Notes</a>
+      <a href="#statements">Statements</a>
+      <a href="#pair-pos">Pair a pocket POS</a>
+      <a href="#notifications">Notifications</a>
+    </nav>
 
-        <section class="card">
-          <h2>Write a cheque</h2>
+    <section class="grid-2" style="margin-top: 20px;">
+      <div class="stack">
+        <section class="card" id="cheques">
+          <h2>Cheques</h2>
           <p class="muted small">A cheque pays the person named on it when they deposit it. The money stays in your account until then. Cheques expire after 180 days.</p>
           <form id="cheque-form" class="stack">
             <div class="field">
@@ -70,9 +71,9 @@
             <p class="msg" id="cheque-msg" role="status"></p>
           </form>
           <div id="cheque-print"></div>
-          <h3 style="margin-top: 16px; font-size: 0.95rem;">Cheques you wrote</h3>
+          <h3 style="margin-top: 16px;">Cheques you wrote</h3>
           <div id="cheques-issued" class="entry-list"></div>
-          <h3 style="margin-top: 16px; font-size: 0.95rem;">Cheques to you</h3>
+          <h3 style="margin-top: 16px;">Cheques to you</h3>
           <div class="row">
             <div class="field grow">
               <label for="deposit-to">Deposit to</label>
@@ -82,30 +83,7 @@
           <div id="cheques-received" class="entry-list"></div>
         </section>
 
-        <section class="card">
-          <h2>Redeem an Emerald Note</h2>
-          <p class="muted small">Enter the serial and the 12-character redeem code printed on the note. The value goes to your account and the note is cancelled.</p>
-          <form id="note-form" class="stack">
-            <div class="row">
-              <div class="field grow">
-                <label for="note-serial">Serial</label>
-                <input id="note-serial" placeholder="EN-XXXXXXXXXXXX" autocomplete="off" required>
-              </div>
-              <div class="field grow">
-                <label for="note-code">Redeem code</label>
-                <input id="note-code" placeholder="12 characters" autocomplete="off" required>
-              </div>
-            </div>
-            <div class="field">
-              <label for="note-account">Pay into</label>
-              <select id="note-account" required></select>
-            </div>
-            <button class="btn gold" type="submit">Redeem note</button>
-            <p class="msg" id="note-msg" role="status"></p>
-          </form>
-        </section>
-
-        <section class="card">
+        <section class="card" id="standing-payments">
           <h2>Standing payments</h2>
           <p class="muted small">Send a fixed amount on a timer. Each payment is a normal transfer; you can cancel at any time.</p>
           <form id="recurring-form" class="stack">
@@ -150,7 +128,31 @@
       </div>
 
       <div class="stack">
-        <section class="card">
+        <section class="card" id="notes">
+          <h2>Emerald Notes</h2>
+          <p class="muted small">Emerald Notes are printed pages of paper money you can hold and pass to other players. Get notes from a Mint terminal or ask a teller. Each note has a serial and a redeem code.</p>
+          <p class="muted small">Notes are not linked to your name when you spend them. If you lose a note, anyone who finds it can redeem it.</p>
+          <form id="note-form" class="stack" style="margin-top: 6px;">
+            <div class="row">
+              <div class="field grow">
+                <label for="note-serial">Serial</label>
+                <input id="note-serial" placeholder="EN-XXXXXXXXXXXX" autocomplete="off" required>
+              </div>
+              <div class="field grow">
+                <label for="note-code">Redeem code</label>
+                <input id="note-code" placeholder="12 characters" autocomplete="off" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="note-account">Pay into</label>
+              <select id="note-account" required></select>
+            </div>
+            <button class="btn gold" type="submit">Redeem note</button>
+            <p class="msg" id="note-msg" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card" id="statements">
           <h2>Statements</h2>
           <p class="muted small">A statement is made for each account at the start of every month, with all entries of the month before. Download it as a CSV file for your records.</p>
           <div class="row">
@@ -165,7 +167,7 @@
           <div id="stmt-detail"></div>
         </section>
 
-        <section class="card">
+        <section class="card" id="pair-pos">
           <h2>Pair a pocket POS</h2>
           <p class="muted small">Run the EUC installer on a pocket computer, pick Pocket POS, then approve the code it shows here. The pocket computer then takes card payments into your checking account.</p>
           <div class="row">
@@ -178,17 +180,29 @@
           <p class="msg" id="pair-msg" role="status"></p>
         </section>
 
-        <section class="card">
-          <h2>Emerald Notes</h2>
-          <p class="muted small">Emerald Notes are printed pages of paper money you can hold and pass to other players. Get notes from a Mint terminal or ask a teller. Each note has a serial and a redeem code; the holder redeems it into an account from this page or at an ATM.</p>
-          <p class="muted small">Notes are not linked to your name when you spend them. If you lose a note, anyone who finds it can redeem it.</p>
+        <section class="card" id="notifications">
+          <h2>Notifications</h2>
+          <div id="notif-list" class="entry-list"></div>
+          <div class="row" style="margin-top: 10px;">
+            <button id="notif-read-all" class="btn ghost small" type="button">Mark all as read</button>
+          </div>
         </section>
       </div>
-    </div>
+    </section>
   </div>
 </main>
 
-<footer class="footer"><div class="wrap">Emerald Union of Credit Online Banking.</div></footer>
+<footer class="footer">
+  <div class="wrap">
+    <span>Emerald Union of Credit Online Banking.</span>
+    <nav>
+      <a href="/app">Accounts</a>
+      <a href="/cards">Cards and credit</a>
+      <a href="/services">Payments</a>
+      <a href="/business">Business</a>
+    </nav>
+  </div>
+</footer>
 
 <script src="/assets/common.js"></script>
 <script src="/assets/services.js"></script>
