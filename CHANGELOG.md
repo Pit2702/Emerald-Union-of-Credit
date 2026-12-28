@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.5.2
+
+Fixes
+- Card Desk now renames the floppy disk to the card name and the cardholder name, for example "Main card - Steve". It uses the card label (or the card type when the label is empty) and the member's Minecraft name (or @handle when no Minecraft name is set). If the drive cannot rename the disk, the screen says so. New `disk.setLabel` helper in `euc/lib/disk.lua`.
+- ATM Sign out now goes back to the start screen at once. The logout call runs in the background, so a slow or unreachable Core no longer holds the signed-in menu. The Card Desk and cheque desk use the same `httpc.logout` helper.
+
 ## 12.5.1
 
 Fixes

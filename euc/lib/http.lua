@@ -99,4 +99,26 @@ function M.request(cfg, method, path, body, opts)
   end
 end
 
+function M.logout(cfg, token)
+  if not token then
+    return false
+  end
+  local base = tostring(cfg.baseUrl or ""):gsub("%s+", ""):gsub("/+$", "")
+  local url = base .. "/v1/auth/logout"
+  local headers = {
+    ["Content-Type"] = "application/json",
+    ["Accept"] = "application/json",
+    ["Authorization"] = "Bearer " .. tostring(token),
+  }
+  if cfg.deviceKey then
+    headers["X-EUC-Device"] = cfg.deviceKey
+  end
+  local payload = textutils.serializeJSON({})
+  local ok = pcall(http.request, { url = url, method = "POST", headers = headers, body = payload, timeout = 5 })
+  if not ok then
+    ok = pcall(http.request, url, payload, headers)
+  end
+  return ok == true
+end
+
 return M

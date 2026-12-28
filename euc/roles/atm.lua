@@ -550,7 +550,7 @@ function M.run(cfg)
           print("Signed in. Pick an action.")
           local choice = ui.menu({ "Balances", "Withdraw cash", "Recent activity", "Send money", "Deposit a cheque", "Write a cheque", "Deposit a bill (serial and code)", "Change card PIN", "Sign out" })
           if choice == 9 then
-            pcall(httpc.request, cfg, "POST", "/v1/auth/logout", {}, { key = token })
+            httpc.logout(cfg, token)
             token = nil
           elseif choice and handlers[choice] then
             local err = handlers[choice](cfg, token, session)
