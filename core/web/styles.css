@@ -830,3 +830,58 @@ td, th { line-height: 1.45; }
 .card-limits input[type="range"] { width: 100%; max-width: 280px; accent-color: #0b4a30; }
 .card-limits .row { align-items: center; gap: 10px; flex-wrap: wrap; }
 input[type="range"] { accent-color: #0b4a30; }
+
+/* v15 readable text and card controls on dark card faces */
+:root { --muted: #3c4c42; }
+body { color: #142019; }
+a { color: #065a39; }
+a:hover { color: #067447; }
+.hint { color: #3a4a40; }
+.muted { color: #3a4a40; }
+.card p, .card li, .prose p, .prose li, .faq dd, .faq summary { color: #142019; }
+.tile p, .service p, .box-body, .account .id { color: #35443b; }
+.account .name { color: #2a4a3a; }
+.rateboard .rb .k { color: #2a4a3a; }
+.rateboard .rb .s { color: #35443b; }
+.quickfacts { color: #35443b; }
+.prose .hint, .prose .fineprint { color: #3a4a40; }
+.footer { color: #e3eee7; }
+.footer .footcols p { color: #e3eee7; }
+.footer .footcols a { color: #f2f7f4; }
+.hero .lead, .pagehead p { color: #f2f7f2; }
+.topbar .who { color: #f0f7f2; }
+.nav a, .mainnav a { color: #f4faf6; }
+
+.card-item { color: #fbf8ef; }
+.card-item .num { color: #ffffff; font-weight: 700; letter-spacing: 0.08em; }
+.card-item .num.full { color: #fff7d6; letter-spacing: 0.1em; }
+.card-item .meta { color: #e6f1ea; }
+.card-item .hide-note { color: #ffe9a8; font-weight: 700; }
+.card-item .card-limits { border-top: 1px solid rgba(255, 255, 255, 0.32); color: #f8fbf9; }
+.card-item .card-limits h3 { color: #ffffff; }
+.card-item .card-limits .hint { color: #f3f8f5; font-weight: 700; }
+.card-item .card-limits label { color: #f3f8f5; }
+.card-item .card-limits .limit-value { color: #0b2a1c; background: #f4d98d; border: 1px solid #8a6a24; border-radius: 999px; padding: 3px 11px; font-size: 0.88rem; font-weight: 700; white-space: nowrap; }
+.card-item .card-limits input[type="range"] { width: 100%; max-width: 320px; min-height: 30px; accent-color: #f4d98d; cursor: pointer; }
+.card-item .card-limits .msg { color: #ffe1e1; }
+.card-item.gold { color: #211a06; }
+.card-item.gold .num { color: #171103; }
+.card-item.gold .num.full { color: #171103; }
+.card-item.gold .meta { color: #342a0c; }
+.card-item.gold .hide-note { color: #4a3608; }
+.card-item.gold .card-limits { border-top-color: rgba(40, 30, 6, 0.35); color: #211a06; }
+.card-item.gold .card-limits h3 { color: #171103; }
+.card-item.gold .card-limits .hint { color: #2a2108; }
+.card-item.gold .card-limits label { color: #2a2108; }
+.card-item.gold .card-limits .limit-value { background: #221a06; color: #ffe9a8; border-color: #221a06; }
+.card-item.gold .card-limits input[type="range"] { accent-color: #2f2308; }
+.card-item.gold .card-limits .msg { color: #6d1d1d; }
+.card-item.blue .card-limits .limit-value { background: #e6f1ff; border-color: #143a6a; }
+.card-item.blue .card-limits input[type="range"] { accent-color: #dcecff; }
+.gold .pill { color: #2a2108; }
+.card-item .actions .btn.ghost, .card-item .card-limits .btn.ghost { color: #0b3a2c; background: linear-gradient(180deg, #ffffff 0%, #eef4f0 100%); border-color: rgba(255, 255, 255, 0.65); text-shadow: none; }
+.card-item .actions .btn.ghost:hover, .card-item .card-limits .btn.ghost:hover { background: #ffffff; color: #072a1f; }
+.card-item.gold .actions .btn.ghost, .card-item.gold .card-limits .btn.ghost { color: #2a2108; background: linear-gradient(180deg, #fff8dd 0%, #f0dfaa 100%); border-color: #7d611c; }
+.card-item .actions .btn.danger { color: #7f1c1c; background: linear-gradient(180deg, #ffffff 0%, #fbe6e6 100%); border-color: #d9a5a5; text-shadow: none; }
+.card-item.gold .actions .btn.danger { color: #6d1d1d; background: linear-gradient(180deg, #fff8dd 0%, #f4e2c4 100%); border-color: #a87070; }
+.card-details { color: #f8fbf9; }

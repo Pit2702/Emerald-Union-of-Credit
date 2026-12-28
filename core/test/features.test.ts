@@ -5,7 +5,7 @@ import { buildApp } from "../src/app.js";
 import { totpCode } from "../src/crypto.js";
 import { pairStart, pairApprove, pairClaim } from "../src/devices.js";
 
-test("v12.3.0 game and web features smoke", async () => {
+test("v12.4.0 game and web features smoke", async () => {
   const db = await freshDb();
   const app = buildApp({ db, config: testConfig });
   const manager = await addStaff(db, "mgr", "manager");
@@ -33,10 +33,13 @@ test("v12.3.0 game and web features smoke", async () => {
   assert.equal(lookup.holder.handle, "alice");
   assert.equal(lookup.holder.name, "AliceMC");
 
-  const limits = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/limits`, headers: aliceAuth, payload: { daily_limit_cents: 10_000, atm_daily_limit_cents: 5_000 } });
+  const badLimits = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/limits`, headers: aliceAuth, payload: { daily_limit_cents: 5_000, atm_daily_limit_cents: 10_000 } });
+  assert.equal(badLimits.statusCode, 400);
+  assert.equal(badLimits.json().code, "invalid");
+  const limits = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/limits`, headers: aliceAuth, payload: { daily_limit_cents: 20_000, atm_daily_limit_cents: 10_000 } });
   assert.equal(limits.statusCode, 200);
-  assert.equal(limits.json().card.daily_limit_cents, 10_000);
-  assert.equal(limits.json().card.atm_daily_limit_cents, 5_000);
+  assert.equal(limits.json().card.daily_limit_cents, 20_000);
+  assert.equal(limits.json().card.atm_daily_limit_cents, 10_000);
 
   const pocketStart = await pairStart(db, { kind: "pocket", label: "Shop POS" }, 600);
   await pairApprove(db, pocketStart.code, { type: "member", id: regB.member.id });
@@ -97,7 +100,7 @@ test("v12.3.0 game and web features smoke", async () => {
   const wd = await app.inject({ method: "POST", url: "/v1/atm/withdraw", payload: { card_key: key, pin: "1234", amount_cents: 1_000, idempotency_key: "smoke-wd-0001" } });
   assert.equal(wd.statusCode, 200);
   assert.ok(wd.json().notes.length >= 1);
-  const wd2 = await app.inject({ method: "POST", url: "/v1/atm/withdraw", payload: { card_key: key, pin: "1234", amount_cents: 4_500, idempotency_key: "smoke-wd-0002" } });
+  const wd2 = await app.inject({ method: "POST", url: "/v1/atm/withdraw", payload: { card_key: key, pin: "1234", amount_cents: 9_500, idempotency_key: "smoke-wd-0002" } });
   assert.equal(wd2.json().code, "card_limit");
 
   const pin1 = await app.inject({ method: "POST", url: "/v1/atm/pin", payload: { card_key: key, pin: "1234", new_pin: "2222" } });
@@ -167,7 +170,7 @@ test("v12.3.0 game and web features smoke", async () => {
   assert.equal(board.notice_of_day, "Bank holiday today");
   assert.equal(board.charts.length, 6);
   assert.ok(board.savings_apr_bps > 0);
-  assert.equal(board.core_version, "12.3.0");
+  assert.equal(board.core_version, "12.4.0");
   const corp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: aliceAuth, payload: { name: "Acme Mining", industry: "Mining" } })).json().corporation;
   assert.equal(corp.public_leaderboard, false);
   const optin = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/leaderboard`, headers: aliceAuth, payload: { is_public: true } });

@@ -7,26 +7,24 @@ local function money(cents)
   return ui.money(cents)
 end
 
-local function footer(cfg, board, health, page)
-  print("")
-  if board and board.core_version and cfg.version and board.core_version ~= cfg.version then
-    ui.bad("Core version " .. tostring(board.core_version) .. " / this computer has " .. tostring(cfg.version) .. ". Run installer update.")
+local function footer(cfg, stats, health, page)
+  local warn = nil
+  if not health then
+    warn = "Core health check failed."
+  elseif health.version and cfg.version and health.version ~= cfg.version then
+    warn = "Core version " .. tostring(health.version) .. " / this computer has " .. tostring(cfg.version) .. ". Run installer update."
   end
-  local stamp = board and tostring(board.generated_at or "") or ""
+  if warn then ui.bad(warn) end
+  local stamp = stats and tostring(stats.stats.updated_at or "") or ""
   print("Updated " .. stamp:sub(1, 19):gsub("T", " ") .. " UTC / page " .. tostring(page))
+  print("Tap or press any key for the next page.")
 end
 
-local function pageRates(cfg)
+local function pageRates(cfg, stats, board, health, page)
   ui.title("Rates and fees")
   ui.paint(colors.yellow, "Emerald Union of Credit")
-  local data, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
-  if not data then
-    ui.bad("Core is not reachable: " .. tostring(err and err.error))
-    return nil
-  end
-  local s = data.stats
+  local s = stats.stats
   local r = s.rates or {}
-  print("")
   print("Freedom Checking APR: " .. string.format("%.2f", (r.checking_apr_bps or 0) / 100) .. "% a year")
   print("Freedom Savings APR:  " .. string.format("%.2f", (r.savings_apr_bps or 0) / 100) .. "% a year")
   print("Credit APR:           " .. string.format("%.2f", (r.credit_apr_bps or 0) / 100) .. "% a year")
@@ -43,19 +41,13 @@ local function pageRates(cfg)
   print(table.concat(parts, " / "))
   print("")
   print("Members: " .. tostring(s.members) .. " / Deposits: " .. tostring(s.deposits))
-  return data
+  footer(cfg, stats, health, page)
 end
 
-local function pageTypes(cfg)
+local function pageTypes(cfg, stats, board, health, page)
   ui.title("Account types")
   ui.paint(colors.yellow, "Emerald Union of Credit")
-  local data, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
-  if not data then
-    ui.bad("Core is not reachable: " .. tostring(err and err.error))
-    return nil
-  end
-  local s = data.stats
-  print("")
+  local s = stats.stats
   for _, t in ipairs(s.account_types or s.tiers or {}) do
     if t.id ~= "business" then
       print(t.name)
@@ -63,77 +55,80 @@ local function pageTypes(cfg)
       print("  monthly fee " .. money(t.monthly_fee_cents) .. " / savings fee " .. money(t.savings_monthly_fee_cents))
     end
   end
-  return data
+  footer(cfg, stats, health, page)
 end
 
-local function pageNews(cfg)
+local function pageNews(cfg, stats, board, health, page)
   ui.title("News and leaders")
   ui.paint(colors.yellow, "Emerald Union of Credit")
-  local board, err = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
-  if not board then
-    ui.bad("Core is not reachable: " .. tostring(err and err.error))
-    return nil
-  end
-  print("")
-  if board.notice_of_day and board.notice_of_day ~= "" then
+  local b = board or {}
+  if b.notice_of_day and b.notice_of_day ~= "" then
     ui.paint(colors.yellow, "Notice of the day")
-    print(board.notice_of_day)
+    print(b.notice_of_day)
   else
     print("No notice today.")
   end
-  print("")
-  print("Savings rate: " .. string.format("%.2f", (board.savings_apr_bps or 0) / 100) .. "% a year")
-  print("Next interest payout: " .. tostring(board.next_interest_at or ""):sub(1, 16):gsub("T", " ") .. " UTC")
+  print("Savings rate: " .. string.format("%.2f", (b.savings_apr_bps or 0) / 100) .. "% a year")
+  print("Next interest payout: " .. tostring(b.next_interest_at or ""):sub(1, 16):gsub("T", " ") .. " UTC")
   print("")
   ui.paint(colors.yellow, "Leaders")
-  local leaders = board.leaderboard or {}
+  local leaders = b.leaderboard or {}
   if #leaders == 0 then
     print("No corporations on the public board yet.")
   end
   for i, row in ipairs(leaders) do
     print(i .. ". " .. row.name .. " - " .. row.balance)
   end
-  return board
+  footer(cfg, stats, health, page)
 end
 
-local function drawPage(cfg, pageIndex)
-  if pageIndex == 1 then
-    return pageRates(cfg)
-  elseif pageIndex == 2 then
-    return pageTypes(cfg)
-  end
-  return pageNews(cfg)
-end
+local DRAW = { pageRates, pageTypes, pageNews }
 
 function M.run(cfg)
   local state = { cursor = 0 }
   local page = 1
   while true do
+    local stats, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
     local board = nil
     local health = nil
-    ui.onMonitor(function()
-      board = drawPage(cfg, page)
+    if stats then
+      board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
       health = httpc.request(cfg, "GET", "/health", nil, { anon = true })
-      if health and health.version and cfg.version and health.version ~= cfg.version then
-        ui.bad("Core version " .. tostring(health.version) .. " / this computer has " .. tostring(cfg.version) .. ". Run installer update.")
-      end
-      if board then
-        footer(cfg, board, health, page)
-      end
-    end)
+    end
+    for _ = 1, #DRAW do
+      ui.onMonitor(function()
+        if not stats then
+          ui.title("Branch board")
+          ui.paint(colors.yellow, "Emerald Union of Credit")
+          ui.bad("Core is not reachable: " .. tostring(err and err.error))
+          print("Trying again...")
+        else
+          DRAW[page](cfg, stats, board, health, page)
+        end
+        ui.present(12)
+      end)
+      page = page % #DRAW + 1
+    end
     local res = sync.sync(cfg, state)
-    if res and res.notice_of_day and res.notice_of_day ~= "" and cfg.deviceKey then
-      page = 3
+    if res then
+      local shown = false
+      if res.notice_of_day and res.notice_of_day ~= "" and res.notice_of_day ~= sync.lastNotice then
+        shown = true
+      end
+      for _, ev in ipairs(res.events or {}) do
+        if ev.kind == "staff_message" or ev.kind == "notice" or ev.kind == "ticket_new" or ev.kind == "ticket_priority" or ev.kind == "ticket_reply" then
+          shown = true
+        end
+      end
+      if shown then
+        ui.onMonitor(function()
+          ui.title("Message from the bank")
+          sync.show(res)
+          print("Tap or press any key to continue.")
+          ui.present(8)
+        end)
+      end
     end
-    local shown = sync.show(res)
-    if shown and cfg.deviceKey then
-      sleep(4)
-    end
-    page = page + 1
-    if page > 3 then
-      page = 1
-    end
-    sleep(15)
   end
 end
 

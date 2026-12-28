@@ -11,19 +11,23 @@ local function signIn(cfg)
   while true do
     ui.title("Mint sign-in")
     print("Staff sign-in for the mint and cheque desk.")
-    print("")
-    local handle = ui.ask("Staff handle")
-    if not handle or handle == "" then
+    local handle = ui.ask("Staff handle", { max = 32 }) or ""
+    if handle == "" then
       return nil
     end
     local password = ui.secret("Password") or ""
-    local totp = ui.ask("6-digit code") or ""
+    if password == "" then
+      return nil
+    end
+    local totp = ui.ask("6-digit code", { digits = true, max = 6, optional = true }) or ""
     local res, err = httpc.request(cfg, "POST", "/v1/staff/login", { handle = handle, password = password, totp = totp }, { anon = true })
     if res then
       return res.session
     end
     ui.bad(tostring(err and err.error or "Sign-in failed."))
-    ui.pause()
+    if not ui.confirm("Try again?", "Try again", "Back") then
+      return nil
+    end
   end
 end
 
@@ -32,7 +36,6 @@ local function showPrinted(title, lines, paperTitle)
   for _, line in ipairs(lines) do
     print(line)
   end
-  print("")
   if ui.printPaper(paperTitle, lines) then
     ui.good("Sent to the printer.")
   else
@@ -65,13 +68,28 @@ end
 
 local function showProfile(profile)
   local tierName = profile.tier and profile.tier.name or (profile.member and profile.member.tier_id) or "Member"
-  print("")
   ui.paint(colors.yellow, "@" .. tostring(profile.member.handle) .. " / " .. tierName)
   print("Credit score: " .. tostring(profile.member.credit_score) .. (profile.member.mc_name and (" / " .. profile.member.mc_name) or ""))
   for _, a in ipairs(profile.accounts or {}) do
     print("  " .. a.kind .. " / " .. a.id .. " / " .. a.balance .. (a.status ~= "open" and (" (" .. a.status .. ")") or ""))
   end
-  print("")
+end
+
+local function chooseAccount(profile, title)
+  local items = { { label = "Default checking", value = nil } }
+  for _, a in ipairs(profile.accounts or {}) do
+    if a.status == "open" then
+      items[#items + 1] = { label = a.kind .. " " .. a.id .. " " .. a.balance, value = a.id }
+    end
+  end
+  items[#items + 1] = { label = "Back", style = "ghost" }
+  if title then print(title) end
+  local n = ui.menu(items)
+  local it = items[n]
+  if not it or it.style == "ghost" then
+    return false, nil
+  end
+  return true, it.value
 end
 
 local function issueNote(cfg, token)
@@ -83,15 +101,18 @@ local function issueNote(cfg, token)
   end
   local denoms = data.denominations or {}
   ui.title("Print an Emerald Note")
+  local items = {}
   for i, cents in ipairs(denoms) do
-    print(i .. ". " .. ui.money(cents))
+    items[i] = ui.money(cents)
   end
-  write("Note value number: ")
-  local cents = denoms[tonumber(read() or "")]
+  items[#items + 1] = { label = "Back", style = "ghost" }
+  print("Pick the note value.")
+  local pick = ui.menu(items)
+  local cents = denoms[pick]
   if not cents then
     return nil
   end
-  local handle = ui.ask("Member handle")
+  local handle = ui.ask("Member handle", { max = 32 })
   if not handle or handle == "" then
     return nil
   end
@@ -104,13 +125,15 @@ local function issueNote(cfg, token)
   ui.title("Print an Emerald Note")
   print("Value: " .. ui.money(cents))
   showProfile(profile)
-  local go = (ui.ask("Print this note for this member? (y/n)") or ""):lower()
-  if go ~= "y" then
+  if not ui.confirm("Print this note for this member?", "Print note", "Cancel") then
     return nil
   end
-  local account = ui.ask("Account id (empty for their checking)") or ""
+  local okAcc, account = chooseAccount(profile, "Account to use:")
+  if not okAcc then
+    return nil
+  end
   local body = { handle = profile.member.handle, denomination_cents = cents, channel = "game" }
-  if account ~= "" then
+  if account then
     body.account_id = account
   end
   local res, err2 = httpc.request(cfg, "POST", "/v1/staff/notes", body, { key = token })
@@ -134,7 +157,6 @@ local function issueNote(cfg, token)
   for _, line in ipairs(lines) do
     print(line)
   end
-  print("")
   if ui.printPaper("Emerald Note " .. res.note.serial, lines) then
     ui.good("Sent to the printer.")
   else
@@ -146,7 +168,7 @@ end
 
 local function writeCheque(cfg, token)
   ui.title("Write a cheque")
-  local handle = ui.ask("Member handle (drawer)")
+  local handle = ui.ask("Member handle (drawer)", { max = 32 })
   if not handle or handle == "" then
     return nil
   end
@@ -158,24 +180,26 @@ local function writeCheque(cfg, token)
   end
   ui.title("Write a cheque")
   showProfile(profile)
-  local payee = ui.ask("Pay to (handle)")
+  local payee = ui.ask("Pay to (handle)", { max = 32 })
   if not payee or payee == "" then
     return nil
   end
-  local amount = ui.dollars(ui.ask("Amount ($)"))
+  local amount = ui.dollars(ui.ask("Amount ($)", { number = true, max = 12 }) or "")
   if not amount then
     ui.bad("Enter an amount like 40.00")
     ui.pause()
     return nil
   end
-  local memo = ui.ask("Memo (optional)") or ""
-  local account = ui.ask("Draw on account (empty for their checking)") or ""
-  local go = (ui.ask("Write this cheque for this member? (y/n)") or ""):lower()
-  if go ~= "y" then
+  local memo = ui.ask("Memo (optional)", { optional = true, max = 60 }) or ""
+  local okAcc, account = chooseAccount(profile, "Draw on account:")
+  if not okAcc then
+    return nil
+  end
+  if not ui.confirm("Write this cheque for this member?", "Write cheque", "Cancel") then
     return nil
   end
   local body = { handle = profile.member.handle, payee_handle = payee, amount_cents = amount, memo = memo, channel = "game" }
-  if account ~= "" then
+  if account then
     body.account_id = account
   end
   local res, err = httpc.request(cfg, "POST", "/v1/staff/cheques", body, { key = token })
@@ -211,7 +235,7 @@ local function writeCardDisk(cfg, token)
     return nil
   end
   ui.title("Write a card disk")
-  local handle = (ui.ask("Member handle") or ""):gsub("^@", "")
+  local handle = (ui.ask("Member handle", { max = 32 }) or ""):gsub("^@", "")
   if handle == "" then
     return nil
   end
@@ -238,23 +262,27 @@ local function writeCardDisk(cfg, token)
     ui.pause()
     return err2
   end
-  local usable = {}
+  local items = {}
   for _, c in ipairs(cards.cards) do
     if c.status ~= "cancelled" then
-      table.insert(usable, c)
+      local status = c.pin_locked and "locked" or c.status
+      items[#items + 1] = {
+        label = (KIND_NAMES[c.kind] or c.kind) .. " " .. (c.label or "") .. " ...." .. c.last4 .. " (" .. COLORS[c.kind] .. ")" .. (status ~= "active" and (" [" .. status .. "]") or ""),
+        value = c,
+      }
     end
   end
-  if #usable == 0 then
+  if #items == 0 then
     print("@" .. member.handle .. " has no card to write.")
     ui.pause()
     return nil
   end
-  for i, c in ipairs(usable) do
-    local status = c.pin_locked and "locked" or c.status
-    print(i .. ". " .. (KIND_NAMES[c.kind] or c.kind) .. " " .. (c.label or "") .. " ...." .. c.last4 .. " (" .. COLORS[c.kind] .. " disk)" .. (status ~= "active" and (" [" .. status .. "]") or ""))
-  end
-  write("Card number: ")
-  local card = usable[tonumber(read() or "")]
+  ui.title("Write a card disk")
+  print("Cards of @" .. member.handle)
+  items[#items + 1] = { label = "Back", style = "ghost" }
+  local pick = ui.menu(items)
+  local chosen = items[pick]
+  local card = chosen and chosen.value
   if not card then
     return nil
   end
@@ -268,10 +296,8 @@ local function writeCardDisk(cfg, token)
     ui.pause()
     return nil
   end
-  print("")
   print("Put a " .. COLORS[card.kind] .. " floppy disk in the drive.")
-  local confirm = (ui.ask("Write the disk now? (y/n)") or ""):lower()
-  if confirm ~= "y" then
+  if not ui.confirm("Write the disk now?", "Write disk", "Cancel") then
     return nil
   end
   local res, err3 = httpc.request(cfg, "POST", "/v1/staff/cards/" .. card.id .. "/disk", { source = "game", label = os.getComputerLabel() or "Mint desk" }, { key = token })
@@ -286,6 +312,7 @@ local function writeCardDisk(cfg, token)
     ui.pause()
     return nil
   end
+  ui.title("Card disk written")
   ui.good(COLORS[card.kind] .. " disk written for " .. (KIND_NAMES[card.kind] or card.kind) .. " ...." .. card.last4 .. " of @" .. member.handle .. ".")
   print("Give the disk to @" .. member.handle .. ". The old disk for this card no longer works.")
   ui.pause()
@@ -301,9 +328,14 @@ local function helpdeskTickets(cfg, token)
     end
     ui.title("HelpDesk tickets")
     local list = {}
+    local items = {}
     for _, t in ipairs(data.tickets) do
       if t.status ~= "closed" then
         table.insert(list, t)
+        items[#items + 1] = {
+          label = (t.priority and "[priority] " or "") .. "@" .. tostring(t.handle or "member") .. " / " .. t.subject .. " (" .. t.status .. ")",
+          value = t,
+        }
       end
     end
     if #list == 0 then
@@ -311,11 +343,11 @@ local function helpdeskTickets(cfg, token)
       ui.pause()
       return nil
     end
-    for i, t in ipairs(list) do
-      print(i .. ". " .. (t.priority and "[priority] " or "") .. "@" .. tostring(t.handle or "member") .. " / " .. t.subject .. " (" .. t.status .. ")")
-    end
-    write("Ticket number: ")
-    local ticket = list[tonumber(read() or "")]
+    items[#items + 1] = { label = "Back", style = "ghost" }
+    print("Pick a ticket.")
+    local pick = ui.menu(items)
+    local chosen = items[pick]
+    local ticket = chosen and chosen.value
     if not ticket then
       return nil
     end
@@ -326,18 +358,16 @@ local function helpdeskTickets(cfg, token)
     else
       ui.title("Ticket " .. ticket.id)
       print("@" .. tostring(ticket.handle or "member") .. " / " .. ticket.subject .. " / " .. ticket.status)
-      print("")
-      for i, m in ipairs(detail.messages) do
-        if i > #detail.messages - 6 then
-          local who = m.author_type == "staff" and "HelpDesk" or ("@" .. tostring(m.author_handle or "member"))
-          print(who .. " (" .. tostring(m.created_at):sub(1, 16):gsub("T", " ") .. "): " .. m.body)
-          print("")
-        end
+      local first = math.max(1, #detail.messages - 5)
+      for i = first, #detail.messages do
+        local m = detail.messages[i]
+        local who = m.author_type == "staff" and "HelpDesk" or ("@" .. tostring(m.author_handle or "member"))
+        print(who .. " (" .. tostring(m.created_at):sub(1, 16):gsub("T", " ") .. "): " .. m.body)
       end
       if ticket.status ~= "closed" then
-        local choice = ui.menu({ "Reply", "Reply and close", "Close without reply", "Back" })
+        local choice = ui.menu({ "Reply", "Reply and close", "Close without reply", { label = "Back", style = "ghost" } })
         if choice == 1 or choice == 2 then
-          local reply = ui.ask("Reply")
+          local reply = ui.ask("Reply", { optional = true, max = 200 })
           if reply and reply ~= "" then
             local res, rerr = httpc.request(cfg, "POST", "/v1/device/tickets/" .. ticket.id .. "/messages", { message = reply, close = choice == 2 }, { key = token })
             if res then
@@ -355,6 +385,8 @@ local function helpdeskTickets(cfg, token)
             ui.bad(tostring(rerr and rerr.error or "Close failed."))
           end
           ui.pause()
+        elseif choice == 4 then
+          return nil
         end
       else
         ui.pause()
@@ -401,30 +433,27 @@ function M.run(cfg)
   if not cfg.deviceKey then
     ui.title("Mint")
     ui.bad("This computer is not paired. Run the EUC installer.")
-    return
+    while true do ui.pause() end
   end
   local state = { cursor = 0 }
   local handlers = { issueNote, writeCheque, writeCardDisk, helpdeskTickets, recentNotes, recentCheques }
   while true do
     local token = signIn(cfg)
-    if not token then
-      return
-    end
     local keep = true
     while keep and token do
       ui.title("Mint and cheque desk")
       print("Signed in to the Core.")
       local res = sync.sync(cfg, state)
-      if sync.show(res) then
-        print("")
+      if res and sync.show(res) then
         ui.pause()
-        ui.title("Mint and cheque desk")
-        print("Signed in to the Core.")
       end
+      ui.title("Mint and cheque desk")
+      print("Signed in to the Core.")
       local choice = ui.menu({ "Print an Emerald Note", "Write a cheque", "Write a card disk", "HelpDesk tickets", "Recent Emerald Notes", "Recent cheques", "Sign out" })
       if choice == 7 then
         pcall(httpc.request, cfg, "POST", "/v1/auth/logout", {}, { key = token })
         token = nil
+        keep = false
       elseif choice and handlers[choice] then
         local err = handlers[choice](cfg, token)
         if err and (err.code == "unauthorized" or err.code == "forbidden") then

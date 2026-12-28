@@ -32,13 +32,10 @@ local function readCard()
 end
 
 local function offerReceipt(title, lines)
-  local ready = ui.printerReady()
-  if not ready then
+  if not ui.printerReady() then
     return
   end
-  local ans = (ui.ask("Print a receipt? (y/n)") or ""):lower()
-  if ans == "y" then
-    print("")
+  if ui.confirm("Print a receipt?", "Print receipt", "No receipt") then
     if ui.printPaper(title, lines) then
       ui.good("Receipt printed.")
     else
@@ -51,9 +48,7 @@ local function signIn(cfg)
   while true do
     ui.title("ATM")
     ui.paint(colors.yellow, "Emerald Union of Credit")
-    print("")
     print("Put your green Emerald Card disk in the drive.")
-    print("")
     local card = readCard()
     if card then
       if card.kind ~= "debit" then
@@ -61,19 +56,21 @@ local function signIn(cfg)
         print("Credit disks only offer a cash advance at the ATM.")
         ui.pause()
       else
-        local pin = ui.secret("Card PIN") or ""
-        local res, err = httpc.request(cfg, "POST", "/v1/cards/signin", { card_key = card.key, pin = pin }, { anon = true })
-        if res then
-          return { token = res.session, member = res.member, card = res.card, cardKey = card.key, pin = pin }
+        local pin = ui.secret("Card PIN", { digits = true, max = 4 }) or ""
+        if pin ~= "" then
+          local res, err = httpc.request(cfg, "POST", "/v1/cards/signin", { card_key = card.key, pin = pin }, { anon = true })
+          if res then
+            return { token = res.session, member = res.member, card = res.card, cardKey = card.key, pin = pin }
+          end
+          ui.bad(tostring(err and err.error or "Sign-in failed."))
+          ui.pause()
         end
-        ui.bad(tostring(err and err.error or "Sign-in failed."))
-        ui.pause()
       end
     else
+      ui.bad("Put the disk in the drive and try again.")
       ui.pause()
     end
-    local again = ui.menu({ "Try again", "Stop" })
-    if again ~= 1 then
+    if not ui.confirm("Try again?", "Try again", "Back") then
       return nil
     end
   end
@@ -104,12 +101,11 @@ local function cashAdvance(cfg)
     ui.title("Cash advance")
     ui.paint(colors.yellow, "Credit card cash advance")
     print("Put your blue Credit Card or gold Credit Plus disk in the drive.")
-    print("")
     local ready, why = ui.printerReady()
     if not ready then
       ui.bad((why or "The printer is missing.") .. " A cash advance needs a printer to pay out Emerald Notes.")
       ui.pause()
-      return nil
+      return
     end
     local card = readCard()
     if not card then
@@ -119,32 +115,35 @@ local function cashAdvance(cfg)
       print("Take out cash with your debit card or use the Card Desk.")
       ui.pause()
     else
-      local pin = ui.secret("Card PIN") or ""
-      local amount = ui.dollars(ui.ask("Cash amount ($)"))
-      if not amount then
-        ui.bad("Enter an amount like 20.00")
+      local pin = ui.secret("Card PIN", { digits = true, max = 4 }) or ""
+      if pin == "" then
         ui.pause()
       else
-        local res, err = httpc.request(cfg, "POST", "/v1/atm/cash-advance", { card_key = card.key, pin = pin, amount_cents = amount, idempotency_key = ui.key() }, { anon = true })
-        if not res then
-          ui.bad(tostring(err and err.error or "Cash advance failed."))
+        local amountText = ui.ask("Cash amount ($)", { number = true, max = 12 })
+        local amount = amountText and ui.dollars(amountText) or nil
+        if not amount then
+          ui.bad("Enter an amount like 20.00")
           ui.pause()
         else
-          ui.title("Cash advance")
-          ui.good("Cash advance " .. ui.money(res.amount_cents))
-          print("Fee: " .. ui.money(res.fee_cents) .. " / Added to credit: " .. ui.money(res.total_cents))
-          print("New credit balance: " .. res.credit.balance)
-          print("Next statement date: " .. tostring(res.credit.next_statement_date or "-"))
-          print("")
-          print("Printing Emerald Notes...")
-          printNotes(res)
-          ui.pause()
+          local res, err = httpc.request(cfg, "POST", "/v1/atm/cash-advance", { card_key = card.key, pin = pin, amount_cents = amount, idempotency_key = ui.key() }, { anon = true })
+          if not res then
+            ui.bad(tostring(err and err.error or "Cash advance failed."))
+            ui.pause()
+          else
+            ui.title("Cash advance")
+            ui.good("Cash advance " .. ui.money(res.amount_cents))
+            print("Fee: " .. ui.money(res.fee_cents) .. " / Added to credit: " .. ui.money(res.total_cents))
+            print("New credit balance: " .. res.credit.balance)
+            print("Next statement date: " .. tostring(res.credit.next_statement_date or "-"))
+            print("Printing Emerald Notes...")
+            printNotes(res)
+            ui.pause()
+          end
         end
       end
     end
-    local again = ui.menu({ "Another cash advance", "Back" })
-    if again ~= 1 then
-      return nil
+    if not ui.confirm("Another cash advance?", "Another", "Back") then
+      return
     end
   end
 end
@@ -158,20 +157,17 @@ local function balances(cfg, token)
   ui.title("Accounts")
   print("@" .. me.member.handle .. " / " .. (me.tier and me.tier.name or me.member.tier_id))
   print("Credit score: " .. tostring(me.member.credit_score))
-  print("")
   for _, a in ipairs(me.accounts) do
     print(a.name .. " / " .. a.id)
     print("  " .. a.balance .. (a.status ~= "open" and (" (" .. a.status .. ")") or ""))
   end
   if credit and credit.accounts and #credit.accounts > 0 then
-    print("")
     ui.paint(colors.yellow, "Credit")
     for _, c in ipairs(credit.accounts) do
       print(c.product_name .. " / balance " .. c.balance .. " / limit " .. c.credit_limit)
       print("  Available " .. c.available .. " / next statement " .. tostring(c.next_statement_date or "-"))
     end
   end
-  print("")
   local lines = { "EMERALD UNION OF CREDIT", "ATM BALANCE RECEIPT", "@" .. me.member.handle, "" }
   for _, a in ipairs(me.accounts) do
     table.insert(lines, a.name .. " " .. a.id .. ": " .. a.balance)
@@ -190,13 +186,12 @@ local function history(cfg, token)
   if not me then
     return err
   end
-  ui.title("Recent activity")
-  local account = ui.accountPick(me.accounts)
+  local account = ui.accountPick(openAccounts(me.accounts))
   if not account then
     return nil
   end
   local offset = 0
-  local pageSize = 5
+  local pageSize = 4
   while true do
     local data, err2 = httpc.request(cfg, "GET", "/v1/accounts/" .. account.id .. "/history?limit=" .. pageSize .. "&offset=" .. offset, nil, { key = token })
     if not data then
@@ -215,7 +210,6 @@ local function history(cfg, token)
       print(sign .. ui.money(e.amount_cents) .. " / " .. e.kind .. (e.memo ~= "" and (" / " .. e.memo) or ""))
       print("  " .. tostring(e.created_at):sub(1, 16):gsub("T", " ") .. " / after " .. ui.money(e.balance_after_cents))
     end
-    print("")
     local items = {}
     local actions = {}
     if #data.entries == pageSize then
@@ -226,7 +220,7 @@ local function history(cfg, token)
       table.insert(items, "Newer entries")
       table.insert(actions, "newer")
     end
-    table.insert(items, "Back")
+    table.insert(items, { label = "Back", style = "ghost" })
     local choice = ui.menu(items)
     local action = choice and actions[choice]
     if action == "older" then
@@ -248,8 +242,7 @@ local function withdraw(cfg, token, session)
   end
   ui.title("Withdraw cash")
   print("Cash comes from your checking account as Emerald Notes.")
-  print("")
-  local amount = ui.dollars(ui.ask("Cash amount ($)"))
+  local amount = ui.dollars(ui.ask("Cash amount ($)", { number = true, max = 12 }) or "")
   if not amount then
     ui.bad("Enter an amount like 20.00")
     ui.pause()
@@ -264,7 +257,6 @@ local function withdraw(cfg, token, session)
   ui.title("Withdraw cash")
   ui.good("Withdrew " .. ui.money(res.amount_cents))
   print("New balance: " .. tostring(res.account and res.account.balance or "-"))
-  print("")
   print("Printing Emerald Notes...")
   printNotes(res)
   local lines = { "EMERALD UNION OF CREDIT", "ATM WITHDRAWAL", "@" .. session.member.handle, "", "Amount: " .. ui.money(res.amount_cents), "From: " .. tostring(res.account and res.account.id or ""), "Balance after: " .. tostring(res.account and res.account.balance or ""), "Reference: " .. tostring(res.tx_id or "") }
@@ -282,26 +274,24 @@ local function send(cfg, token)
   if not from then
     return nil
   end
-  local to = (ui.ask("To (handle or ACC-123456)") or ""):gsub("^@", "")
+  local to = (ui.ask("To (handle or ACC-123456)", { max = 32 }) or ""):gsub("^@", "")
   if to == "" then
     return nil
   end
-  local amount = ui.dollars(ui.ask("Amount ($)"))
+  local amount = ui.dollars(ui.ask("Amount ($)", { number = true, max = 12 }) or "")
   if not amount then
     ui.bad("Enter an amount like 25.00")
     ui.pause()
     return nil
   end
-  local memo = ui.ask("Memo (optional)") or ""
+  local memo = ui.ask("Memo (optional)", { optional = true, max = 60 }) or ""
   local body = { from_account = from.id, amount_cents = amount, memo = memo, idempotency_key = ui.key(), channel = "atm" }
   if to:match("^ACC%-%d%d%d%d%d%d$") then
     body.to_account = to:upper()
   else
     body.to_handle = to:lower()
-    print("")
     print("Send to another member costs $1.00. The fee comes from " .. from.id .. ".")
-    local go = (ui.ask("Continue? (y/n)") or ""):lower()
-    if go ~= "y" then
+    if not ui.confirm("Continue?", "Send money", "Cancel") then
       return nil
     end
   end
@@ -311,6 +301,7 @@ local function send(cfg, token)
     ui.pause()
     return err2
   end
+  ui.title("Money sent")
   ui.good("Sent " .. ui.money(res.amount_cents) .. " to " .. to .. ".")
   if res.fee_cents and res.fee_cents > 0 then
     print("Fee: " .. ui.money(res.fee_cents))
@@ -333,7 +324,7 @@ local function depositCheque(cfg, token)
     return err
   end
   ui.title("Deposit a cheque")
-  local id = (ui.ask("Cheque number (CQ-...)") or ""):upper():gsub("%s", "")
+  local id = (ui.ask("Cheque number (CQ-...)", { max = 24 }) or ""):upper():gsub("%s", "")
   if id == "" then
     return nil
   end
@@ -347,6 +338,7 @@ local function depositCheque(cfg, token)
     ui.pause()
     return err2
   end
+  ui.title("Cheque deposited")
   ui.good("Deposited " .. ui.money(res.amount_cents) .. ".")
   print("New balance: " .. res.account.balance)
   ui.pause()
@@ -358,11 +350,14 @@ local function redeemNote(cfg, token)
     return err
   end
   ui.title("Redeem an Emerald Note")
-  local serial = (ui.ask("Serial (EN-...)") or ""):upper():gsub("%s", "")
+  local serial = (ui.ask("Serial (EN-...)", { max = 24 }) or ""):upper():gsub("%s", "")
   if serial == "" then
     return nil
   end
-  local code = (ui.ask("Redeem code") or ""):upper():gsub("%s", "")
+  local code = (ui.ask("Redeem code", { max = 24 }) or ""):upper():gsub("%s", "")
+  if code == "" then
+    return nil
+  end
   local account = ui.accountPick(openAccounts(me.accounts))
   if not account then
     return nil
@@ -373,6 +368,7 @@ local function redeemNote(cfg, token)
     ui.pause()
     return err2
   end
+  ui.title("Emerald Note redeemed")
   ui.good("Redeemed " .. ui.money(res.amount_cents) .. " from " .. res.serial .. ".")
   print("New balance: " .. res.account.balance)
   ui.pause()
@@ -381,21 +377,19 @@ end
 local function changePin(cfg, token, session)
   ui.title("Change card PIN")
   print("The first PIN change is free. Later changes cost $1.00 from your account.")
-  print("")
-  local newPin = ui.secret("New PIN (4 digits)") or ""
+  local newPin = ui.secret("New PIN (4 digits)", { digits = true, max = 4 }) or ""
   if not newPin:match("^%d%d%d%d$") then
     ui.bad("The PIN must be 4 digits.")
     ui.pause()
     return nil
   end
-  local again = ui.secret("New PIN again") or ""
+  local again = ui.secret("New PIN again", { digits = true, max = 4 }) or ""
   if again ~= newPin then
     ui.bad("The two PINs do not match.")
     ui.pause()
     return nil
   end
-  local go = (ui.ask("Change the PIN now? (y/n)") or ""):lower()
-  if go ~= "y" then
+  if not ui.confirm("Change the PIN now?", "Change PIN", "Cancel") then
     return nil
   end
   local res, err = httpc.request(cfg, "POST", "/v1/atm/pin", { card_key = session.cardKey or "", pin = session.pin, new_pin = newPin }, { anon = true })
@@ -405,6 +399,7 @@ local function changePin(cfg, token, session)
     return nil
   end
   session.pin = newPin
+  ui.title("PIN changed")
   ui.good("Card PIN changed.")
   if res.fee_cents and res.fee_cents > 0 then
     print("Fee: " .. ui.money(res.fee_cents) .. " came from your account.")
@@ -425,15 +420,10 @@ function M.run(cfg)
     ui.paint(colors.yellow, "Emerald Union of Credit")
     local board = publicBoard(cfg)
     if board and board.notice_of_day and board.notice_of_day ~= "" then
-      print("")
       ui.paint(colors.yellow, "Notice of the day")
       print(board.notice_of_day)
     end
-    print("")
-    local start = ui.menu({ "Sign in with debit card disk", "Credit card cash advance", "Stop" })
-    if not start or start == 3 then
-      return
-    end
+    local start = ui.menu({ "Sign in with debit card disk", "Credit card cash advance" })
     if start == 2 then
       cashAdvance(cfg)
     else

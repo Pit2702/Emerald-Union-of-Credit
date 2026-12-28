@@ -1,5 +1,17 @@
 # Changelog
 
+## 12.4.0
+
+Fixes
+- In-game HTTP: every request failed with "The bank is not reachable" because the method name was passed where CC:Tweaked expects the binary flag. The client now uses the request options table (`url`, `body`, `headers`, `method`, `timeout`) with a fallback for older CC versions. HTTP error replies now show the bank message instead of a timeout. This fixes the ATM, Card Desk, Pocket POS, Mint desk, public dashboard and Branch board.
+
+Features
+- New shared in-game touch interface (`euc/lib/ui.lua`): tap buttons, on-screen keyboard for text and number keypad for amounts, PINs and codes, tap-to-scroll text, mouse wheel scrolling, and keyboard input with number hotkeys. A twisted cursor, button flash, waiting spinner and page timers give light motion.
+- The screens adapt to the terminal size: full layout, compact layout, and a 1x1 mode where a tap selects the highlighted menu item (the highlight cycles), the keys type input, and a tap confirms.
+- The in-game programs cannot be ended with Ctrl+T: they catch the terminate event and keep running. "Stop" menu items are removed; signing out returns to the start screen.
+- Public dashboard and Branch board now show pages with tap or key advance and timed rotation; both keep running when the Core is unreachable and warn about old versions.
+- Website Cards: "Show details" now replaces the dots on the card with the real card number and adds the CVV beside the expiry. The card hides again after 2 minutes and shows a countdown. Daily limit sliders snap in steps of $100, show readable values on the dark card, and the API refuses limits that are not a multiple of $100. Text contrast is higher on the public pages and in online banking.
+
 ## 12.3.0
 
 Features

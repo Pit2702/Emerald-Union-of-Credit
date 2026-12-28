@@ -21,7 +21,7 @@ import * as recurring from "./recurring.js";
 import * as notifications from "./notifications.js";
 import * as support from "./support.js";
 
-const CORE_VERSION = "12.3.0";
+const CORE_VERSION = "12.4.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }

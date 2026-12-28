@@ -454,6 +454,7 @@ export async function setCardLimits(db: Db, input: { memberId: string; cardId: s
   const params: unknown[] = [];
   const validLimit = (value: unknown, name: string): number => {
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > CARD_LIMIT_MAX_CENTS) fail("invalid", `${name} must be between $0 and ${formatMoney(CARD_LIMIT_MAX_CENTS)}`);
+    if (value % 10_000 !== 0) fail("invalid", `${name} must be a multiple of $100`);
     return value;
   };
   if (input.dailyLimitCents !== undefined) {

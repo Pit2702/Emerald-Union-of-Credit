@@ -12,6 +12,14 @@
   let totpNotice = "";
   let cardsNotice = "";
   const pollers = [];
+  const cardTimers = [];
+
+  function clearCardTimers() {
+    for (const t of cardTimers.splice(0)) {
+      if (t.type === "interval") clearInterval(t.id);
+      else clearTimeout(t.id);
+    }
+  }
 
   const byId = (id) => document.getElementById(id);
 
@@ -514,6 +522,7 @@
 
   async function renderCards(root) {
     clear(root);
+    clearCardTimers();
     const [cardsRes, creditRes] = await Promise.all([api("/v1/cards"), api("/v1/credit")]);
     await loadProfile();
     const accounts = openAccounts();
@@ -600,29 +609,53 @@
     for (const c of cardsRes.cards) {
       const color = CARD_COLORS[c.kind] || "green";
       const box = el("div", { class: "card-item " + color });
-      const details = el("div", { class: "card-details hidden", style: "margin-top: 8px;" });
+      const masked = "•••• •••• •••• " + c.last4;
+      const numLine = el("div", { class: "num", text: masked });
+      const expirySpan = el("span", { text: "Expires " + c.expiry });
+      const hideNote = el("span", { class: "hide-note" });
       const diskHolder = el("div");
       const actions = el("div", { class: "actions" });
       let limitsBox = null;
       let expressBox = null;
 
       if (c.status !== "cancelled") {
-        actions.append(el("button", {
+        let revealed = false;
+        let hideAt = 0;
+        const hide = () => {
+          if (!revealed) return;
+          revealed = false;
+          hideAt = 0;
+          numLine.textContent = masked;
+          numLine.classList.remove("full");
+          expirySpan.textContent = "Expires " + c.expiry;
+          hideNote.textContent = "";
+          showButton.textContent = "Show details";
+        };
+        const countdown = () => {
+          if (!revealed) return;
+          const left = Math.max(0, Math.ceil((hideAt - Date.now()) / 1000));
+          hideNote.textContent = "Hides in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+          if (left <= 0) hide();
+        };
+        const showButton = el("button", {
           class: "btn ghost small", type: "button", text: "Show details",
-          onclick: async (event) => {
-            const button = event.currentTarget;
-            if (!details.classList.contains("hidden")) { details.classList.add("hidden"); button.textContent = "Show details"; return; }
+          onclick: async () => {
+            if (revealed) { hide(); return; }
             try {
               const res = await api("/v1/cards/" + encodeURIComponent(c.id));
-              clear(details);
-              details.append(
-                el("div", {}, el("strong", { text: "Number: " }), res.card.number),
-                el("div", {}, el("strong", { text: "Expiry: " }), res.card.expiry, "  ", el("strong", { text: "CVV: " }), res.card.cvv));
-              details.classList.remove("hidden");
-              button.textContent = "Hide details";
+              revealed = true;
+              numLine.textContent = res.card.number;
+              numLine.classList.add("full");
+              expirySpan.textContent = "Expires " + res.card.expiry + " / CVV " + res.card.cvv;
+              showButton.textContent = "Hide details";
+              hideAt = Date.now() + 120000;
+              countdown();
+              cardTimers.push({ type: "timeout", id: setTimeout(hide, 120000) });
+              cardTimers.push({ type: "interval", id: setInterval(countdown, 1000) });
             } catch (e) { showError(e.message); }
           },
-        }));
+        });
+        actions.append(showButton);
         actions.append(el("button", {
           class: "btn ghost small", type: "button", text: c.status === "frozen" ? "Unfreeze" : "Freeze",
           onclick: async () => {
@@ -682,20 +715,28 @@
           },
         }));
         if (c.kind === "debit") {
-          const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "10", value: String(Math.round((c.daily_limit_cents || 0) / 100)), "aria-label": "Card spending limit" });
-          const atmInput = el("input", { type: "range", min: "0", max: "5000", step: "10", value: String(Math.round((c.atm_daily_limit_cents || 0) / 100)), "aria-label": "ATM withdrawal limit" });
-          const spendLabel = el("span", { class: "hint" });
-          const atmLabel = el("span", { class: "hint" });
+          const toSlider = (cents) => {
+            if (!cents || cents <= 0) return 0;
+            const step = Math.round(Number(cents) / 10000) * 100;
+            return Math.max(100, Math.min(5000, step));
+          };
+          const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.daily_limit_cents)), "aria-label": "Card spending limit" });
+          const atmInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.atm_daily_limit_cents)), "aria-label": "ATM withdrawal limit" });
+          const spendLabel = el("span", { class: "limit-value" });
+          const atmLabel = el("span", { class: "limit-value" });
           const syncLabels = () => {
             spendLabel.textContent = Number(spendInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(spendInput.value) * 100) + " a day";
             atmLabel.textContent = Number(atmInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(atmInput.value) * 100) + " a day";
           };
           spendInput.addEventListener("input", syncLabels);
+          spendInput.addEventListener("change", syncLabels);
           atmInput.addEventListener("input", syncLabels);
+          atmInput.addEventListener("change", syncLabels);
           syncLabels();
           const limMsg = el("p", { class: "msg" });
           limitsBox = el("div", { class: "card-limits" },
             el("h3", { text: "Daily limits for this card" }),
+            el("p", { class: "hint", text: "Choose 0 for the account type default, or set a limit in steps of $100 up to $5,000." }),
             el("div", { class: "field" }, el("label", { text: "Card spending limit a day" }), el("div", { class: "row" }, spendInput, spendLabel)),
             el("div", { class: "field" }, el("label", { text: "ATM withdrawal limit a day" }), el("div", { class: "row" }, atmInput, atmLabel)),
             el("button", {
@@ -730,12 +771,14 @@
           exMsg);
       }
 
-      box.append(
+      const rows = [
         el("div", { class: "meta" }, el("span", { text: CARD_KIND_NAMES[c.kind] + " - " + (c.label || "") }), statusPill(c.pin_locked && c.status === "active" ? "locked" : c.status)),
-        el("div", { class: "num", text: "•••• •••• •••• " + c.last4 }),
-        el("div", { class: "meta" }, el("span", { text: "Expires " + c.expiry }), el("span", { text: c.id })),
+        numLine,
+        el("div", { class: "meta" }, expirySpan, hideNote, el("span", { text: c.id })),
         c.disk_written_at ? el("div", { class: "meta" }, el("span", { text: "Disk written: " + (c.disk_written_by === "carddesk" ? "Card Desk" : c.disk_written_by === "mint" ? "Mint desk" : "Online banking") + (c.disk_written_label ? " (" + c.disk_written_label + ")" : "") + " / " + formatDate(c.disk_written_at) })) : null,
-        details, limitsBox, expressBox, actions, diskHolder);
+        limitsBox, expressBox, actions, diskHolder,
+      ].filter(Boolean);
+      box.append(...rows);
       listBox.append(box);
     }
     root.append(listBox);
@@ -1221,6 +1264,7 @@
 
   async function show() {
     for (const timer of pollers.splice(0)) clearInterval(timer);
+    clearCardTimers();
     const name = currentSection();
     for (const s of SECTIONS) byId("sec-" + s).classList.toggle("hidden", s !== name);
     for (const a of document.querySelectorAll("#sidenav a")) a.classList.toggle("active", a.dataset.section === name);
