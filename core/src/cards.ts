@@ -11,6 +11,8 @@ import { createSession, type MemberRow } from "./auth.js";
 import { addEvent, addAlert } from "./events.js";
 
 export const CARD_LIMIT_MAX_CENTS = 500000;
+export const EXPRESS_PAY_MAX_CENTS = 5000;
+export const EXPRESS_PAY_MAX_CONSECUTIVE = 3;
 export const LOCKED_MESSAGE = "This card is locked after wrong PIN tries. Unlock it in online banking with the card PIN and your password.";
 
 export interface CardRow {
@@ -34,6 +36,8 @@ export interface CardRow {
   pin_fails: number;
   pin_changes: number;
   pin_locked: boolean;
+  express_pay_enabled: boolean;
+  express_pay_streak: number;
   disk_key_hash: string | null;
   disk_written_at: string | null;
   disk_written_by: string | null;
@@ -130,6 +134,11 @@ export function cardView(card: CardRow) {
     atm_daily_limit_cents: Number(card.atm_daily_limit_cents ?? 0),
     pin_locked: Boolean(card.pin_locked),
     pin_changes: Number(card.pin_changes ?? 0),
+    express_pay_enabled: Boolean(card.express_pay_enabled),
+    express_pay_streak: Number(card.express_pay_streak ?? 0),
+    express_pay_remaining: card.express_pay_enabled ? Math.max(0, EXPRESS_PAY_MAX_CONSECUTIVE - Number(card.express_pay_streak ?? 0)) : 0,
+    express_pay_max_cents: EXPRESS_PAY_MAX_CENTS,
+    express_pay_max_consecutive: EXPRESS_PAY_MAX_CONSECUTIVE,
     disk_written_at: card.disk_written_at ?? null,
     disk_written_by: card.disk_written_by ?? null,
     disk_written_label: card.disk_written_label ?? null,
@@ -339,7 +348,7 @@ export async function issueCardDisk(db: Db, config: Config, input: { cardId: str
     }
     const key = `euc_card_${randomToken(24)}`;
     const source = input.source ?? (input.staff ? "mint" : "web");
-    const updated = await q.query<CardRow>("UPDATE cards SET disk_key_hash = $2, disk_written_at = now(), disk_written_by = $3, disk_written_label = $4 WHERE id = $1 RETURNING *", [card.id, diskKeyHash(config, key), source, (input.label ?? "").slice(0, 60) || null]);
+    const updated = await q.query<CardRow>("UPDATE cards SET disk_key_hash = $2, disk_written_at = now(), disk_written_by = $3, disk_written_label = $4, express_pay_streak = 0 WHERE id = $1 RETURNING *", [card.id, diskKeyHash(config, key), source, (input.label ?? "").slice(0, 60) || null]);
     return { card: cardView(updated.rows[0]), card_key: key, color: diskColor(card.kind) };
   });
 }
@@ -387,10 +396,33 @@ export async function lookupCardForPos(db: Db, config: Config, input: { card_key
   if (!card) fail("invalid_credentials", "This card disk is not valid. Ask the member to write a new disk.", 404);
   const rows = await db.query<{ handle: string; mc_name: string | null }>("SELECT handle, mc_name FROM members WHERE id = $1", [card.member_id]);
   const holder = rows.rows[0];
+  const enabled = Boolean(card.express_pay_enabled);
   return {
     card: { kind: card.kind, last4: card.last4, label: card.label },
     holder: holder ? { handle: holder.handle, name: holder.mc_name || holder.handle } : null,
+    express: {
+      enabled,
+      remaining: enabled ? Math.max(0, EXPRESS_PAY_MAX_CONSECUTIVE - Number(card.express_pay_streak ?? 0)) : 0,
+      max_cents: EXPRESS_PAY_MAX_CENTS,
+      max_consecutive: EXPRESS_PAY_MAX_CONSECUTIVE,
+    },
   };
+}
+
+export async function setExpressPay(db: Db, input: { memberId: string; cardId: string; enabled?: unknown }) {
+  if (typeof input.enabled !== "boolean") fail("invalid", "Set ExpressPay on or off");
+  return db.tx(async (q) => {
+    const rows = await q.query<CardRow>("SELECT * FROM cards WHERE id = $1 FOR UPDATE", [input.cardId]);
+    const card = rows.rows[0];
+    if (!card) fail("card_not_found", "Card not found", 404);
+    if (!(await canManageCard(q, card, input.memberId))) fail("forbidden", "That card is not yours", 403);
+    if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 409);
+    const updated = await q.query<CardRow>("UPDATE cards SET express_pay_enabled = $2, express_pay_streak = 0 WHERE id = $1 RETURNING *", [card.id, input.enabled]);
+    if (card.member_id) {
+      await addEvent(q, { kind: input.enabled ? "express_pay_on" : "express_pay_off", title: input.enabled ? "ExpressPay turned on" : "ExpressPay turned off", body: `ExpressPay was ${input.enabled ? "turned on" : "turned off"} for card ending ${card.last4}.`, memberId: card.member_id });
+    }
+    return cardView(updated.rows[0]);
+  });
 }
 
 export async function unlockCard(db: Db, config: Config, input: { memberId: string; cardId: string; pin?: unknown; password?: unknown }) {
@@ -408,7 +440,7 @@ export async function unlockCard(db: Db, config: Config, input: { memberId: stri
     if (!member || !(await verifyPassword(password, member.password_hash))) fail("invalid_credentials", "Wrong account password", 401);
     if (!safeEqual(pinHash(config.secret, card.id, pin), card.pin_hash)) fail("invalid_credentials", "Wrong card PIN", 401);
     if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 409);
-    const updated = await q.query<CardRow>("UPDATE cards SET pin_fails = 0, pin_locked = false WHERE id = $1 RETURNING *", [card.id]);
+    const updated = await q.query<CardRow>("UPDATE cards SET pin_fails = 0, pin_locked = false, express_pay_streak = 0 WHERE id = $1 RETURNING *", [card.id]);
     if (card.member_id) {
       await addEvent(q, { kind: "card_unlocked", title: "Card unlocked", body: `Card ending ${card.last4} was unlocked.`, memberId: card.member_id });
       await notify(q, card.member_id, "card_unlocked", "Card unlocked", `Card ending ${card.last4} is unlocked. Wrong PIN tries were reset.`);
@@ -471,7 +503,7 @@ export async function changePinAtAtm(db: Db, config: Config, input: { cardKey?: 
       charged = fee;
       await notify(q, card.member_id, "pin_change_fee", "PIN change fee", `${formatMoney(fee)} was taken from ${account.id} for a card PIN change at an ATM.`);
     }
-    await q.query("UPDATE cards SET pin_hash = $2, pin_changes = pin_changes + 1 WHERE id = $1", [card.id, pinHash(config.secret, card.id, String(input.newPin))]);
+    await q.query("UPDATE cards SET pin_hash = $2, pin_changes = pin_changes + 1, express_pay_streak = 0 WHERE id = $1", [card.id, pinHash(config.secret, card.id, String(input.newPin))]);
     if (card.member_id) await addEvent(q, { kind: "pin_change", title: "Card PIN changed", body: `PIN changed at an ATM for card ending ${card.last4}.${charged > 0 ? ` Fee ${formatMoney(charged)}.` : ""}`, memberId: card.member_id, source: "game" });
     return { pinFailed: false, fee_cents: charged, free: charged === 0, pin_changes: changes + 1 };
   });
@@ -503,7 +535,7 @@ export async function setCardPin(db: Db, config: Config, input: { memberId: stri
     if (card.member_id === input.memberId) {
       if (!safeEqual(pinHash(config.secret, card.id, String(input.oldPin ?? "")), card.pin_hash)) fail("invalid_pin", "Current PIN is wrong", 401);
     }
-    await q.query("UPDATE cards SET pin_hash = $2 WHERE id = $1", [card.id, pinHash(config.secret, card.id, String(input.newPin))]);
+    await q.query("UPDATE cards SET pin_hash = $2, express_pay_streak = 0 WHERE id = $1", [card.id, pinHash(config.secret, card.id, String(input.newPin))]);
     return cardView(card);
   });
 }
@@ -516,7 +548,7 @@ export async function freezeCard(db: Db, input: { memberId: string; cardId: stri
     if (!input.staff && !(await canManageCard(q, card, input.memberId))) fail("forbidden", "That card is not yours", 403);
     if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 409);
     const next = input.frozen === false ? "active" : "frozen";
-    const updated = await q.query<CardRow>("UPDATE cards SET status = $2 WHERE id = $1 RETURNING *", [card.id, next]);
+    const updated = await q.query<CardRow>("UPDATE cards SET status = $2, express_pay_streak = 0 WHERE id = $1 RETURNING *", [card.id, next]);
     return cardView(updated.rows[0]);
   });
 }
@@ -573,6 +605,7 @@ export interface CardPaymentInput {
   idempotencyKey?: string | null;
   now?: Date;
   source?: string;
+  expressAllowed?: boolean;
 }
 
 export interface CardPaymentResult {
@@ -616,8 +649,18 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
     if (card.status === "frozen") fail("card_frozen", "This card is frozen", 403);
     if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 403);
     if (cardExpired(card, now)) fail("card_expired", "This card has expired", 403);
-    const pinCheck = await verifyCardPin(q, config, card, pin);
-    if (!pinCheck.ok) return { pinFailed: pinCheck.locked };
+    let expressUsed = false;
+    if (pin === "" && input.expressAllowed) {
+      const streak = Number(card.express_pay_streak ?? 0);
+      if (card.express_pay_enabled && amount <= EXPRESS_PAY_MAX_CENTS && streak < EXPRESS_PAY_MAX_CONSECUTIVE) {
+        expressUsed = true;
+      } else {
+        fail("invalid_credentials", "PIN is required for this payment", 401);
+      }
+    } else {
+      const pinCheck = await verifyCardPin(q, config, card, pin);
+      if (!pinCheck.ok) return { pinFailed: pinCheck.locked };
+    }
 
     if (input.idempotencyKey) {
       const previous = await q.query<{ id: string; seq: string }>("SELECT id, seq FROM ledger_tx WHERE idempotency_key = $1", [input.idempotencyKey]);
@@ -676,7 +719,14 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
         "INSERT INTO card_tx (id, card_id, kind, amount_cents, merchant_account_id, credit_account_id, tx_id, created_at) VALUES ($1,$2,'purchase',$3,$4,$5,$6,$7)",
         [newId("CTX", 6), card.id, amount, payee.id, card.credit_account_id, res.txId, now],
       );
-      await notify(q, card.member_id, "card_purchase", "Card payment", `You paid ${formatMoney(amount)} with card ending ${card.last4}${memo ? ` (${memo})` : ""}.`);
+      if (expressUsed) {
+        await q.query("UPDATE cards SET express_pay_streak = express_pay_streak + 1 WHERE id = $1", [card.id]);
+        card.express_pay_streak = Number(card.express_pay_streak ?? 0) + 1;
+      } else if (Number(card.express_pay_streak ?? 0) > 0) {
+        await q.query("UPDATE cards SET express_pay_streak = 0 WHERE id = $1", [card.id]);
+        card.express_pay_streak = 0;
+      }
+      await notify(q, card.member_id, "card_purchase", "Card payment", `You paid ${formatMoney(amount)} with card ending ${card.last4}${memo ? ` (${memo})` : ""}${expressUsed ? " with ExpressPay" : ""}.`);
       if (payee.member_id) await notify(q, payee.member_id, "card_received", "Card payment received", `You received ${formatMoney(amount)} by card${memo ? ` (${memo})` : ""}.`);
     }
 
@@ -685,7 +735,7 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
       await addEvent(q, {
         kind: "card_payment",
         title: "Card payment",
-        body: `${formatMoney(amount)} paid with card ending ${card.last4}${memo ? ` (${memo})` : ""}.`,
+        body: `${formatMoney(amount)} paid with card ending ${card.last4}${memo ? ` (${memo})` : ""}${expressUsed ? " with ExpressPay (no PIN)" : ""}.`,
         memberId: card.member_id,
         source: input.source ?? "web",
       });
@@ -772,6 +822,7 @@ export async function payWithCardAtPos(db: Db, config: Config, device: { id?: st
       memo: typeof input.memo === "string" ? input.memo : "Shop purchase",
       idempotencyKey: key,
       source: "game",
+      expressAllowed: true,
     });
   } catch (err) {
     if (err instanceof AppError) {

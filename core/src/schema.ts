@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -439,6 +439,8 @@ ALTER TABLE cards ADD COLUMN IF NOT EXISTS atm_daily_limit_cents bigint NOT NULL
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_written_at timestamptz;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_written_by text;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_written_label text;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS express_pay_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS express_pay_streak int NOT NULL DEFAULT 0;
 ALTER TABLE card_tx DROP CONSTRAINT IF EXISTS card_tx_kind_check;
 ALTER TABLE card_tx ADD CONSTRAINT card_tx_kind_check CHECK (kind IN ('purchase','payment','refund','cash_advance','withdrawal'));
 

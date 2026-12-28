@@ -5,7 +5,7 @@ import { buildApp } from "../src/app.js";
 import { totpCode } from "../src/crypto.js";
 import { pairStart, pairApprove, pairClaim } from "../src/devices.js";
 
-test("v12.2.0 game and web features smoke", async () => {
+test("v12.3.0 game and web features smoke", async () => {
   const db = await freshDb();
   const app = buildApp({ db, config: testConfig });
   const manager = await addStaff(db, "mgr", "manager");
@@ -52,6 +52,30 @@ test("v12.2.0 game and web features smoke", async () => {
   assert.equal(posLog.statusCode, 200);
   assert.match(posLog.body, /3000/);
 
+  const expressOn = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/express`, headers: aliceAuth, payload: { enabled: true } });
+  assert.equal(expressOn.statusCode, 200);
+  assert.equal(expressOn.json().card.express_pay_enabled, true);
+  assert.equal(expressOn.json().card.express_pay_remaining, 3);
+  const exLookup = (await app.inject({ method: "POST", url: "/v1/cards/lookup", payload: { card_key: key } })).json();
+  assert.equal(exLookup.express.enabled, true);
+  assert.equal(exLookup.express.remaining, 3);
+  for (const n of [1, 2, 3]) {
+    const exPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "", amount_cents: 500, idempotency_key: `smoke-exp-000${n}` } });
+    assert.equal(exPay.statusCode, 200, exPay.body);
+    assert.equal(exPay.json().card.express_pay_remaining, 3 - n);
+  }
+  const ex4 = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "", amount_cents: 500, idempotency_key: "smoke-exp-0004" } });
+  assert.equal(ex4.json().code, "invalid_credentials");
+  const exPin = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "1234", amount_cents: 500, idempotency_key: "smoke-exp-0005" } });
+  assert.equal(exPin.statusCode, 200, exPin.body);
+  assert.equal(exPin.json().card.express_pay_remaining, 3);
+  const exOver = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "", amount_cents: 5001, idempotency_key: "smoke-exp-0006" } });
+  assert.equal(exOver.json().code, "invalid_credentials");
+  const exAgain = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "", amount_cents: 500, idempotency_key: "smoke-exp-0007" } });
+  assert.equal(exAgain.statusCode, 200, exAgain.body);
+  const expressOff = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/express`, headers: aliceAuth, payload: { enabled: false } });
+  assert.equal(expressOff.json().card.express_pay_enabled, false);
+
   const bad1 = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "9999", amount_cents: 100 } });
   assert.equal(bad1.json().code, "invalid_credentials");
   const notif = (await app.inject({ method: "GET", url: "/v1/notifications", headers: aliceAuth })).json();
@@ -88,7 +112,7 @@ test("v12.2.0 game and web features smoke", async () => {
   assert.equal(tr.statusCode, 200);
   assert.equal(tr.json().fee_cents, 100);
   const bobBal = (await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobAcc.id).balance_cents;
-  assert.equal(bobBal, 3_500);
+  assert.equal(bobBal, 6_000);
 
   const hist = await app.inject({ method: "GET", url: `/v1/accounts/${aliceAcc.id}/history?limit=2&offset=2`, headers: aliceAuth });
   assert.equal(hist.json().offset, 2);
@@ -143,7 +167,7 @@ test("v12.2.0 game and web features smoke", async () => {
   assert.equal(board.notice_of_day, "Bank holiday today");
   assert.equal(board.charts.length, 6);
   assert.ok(board.savings_apr_bps > 0);
-  assert.equal(board.core_version, "12.2.0");
+  assert.equal(board.core_version, "12.3.0");
   const corp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: aliceAuth, payload: { name: "Acme Mining", industry: "Mining" } })).json().corporation;
   assert.equal(corp.public_leaderboard, false);
   const optin = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/leaderboard`, headers: aliceAuth, payload: { is_public: true } });

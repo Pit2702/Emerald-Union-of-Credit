@@ -52,7 +52,7 @@ export function foot() {
 }
 
 export function page({ title, desc, active = "", body, scripts = ["public.js"] }) {
-  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.2.0"></script>`).join("\n");
+  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.3.0"></script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -61,7 +61,7 @@ export function page({ title, desc, active = "", body, scripts = ["public.js"] }
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.2.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.3.0">
 </head>
 <body>
 ${mast(active)}
@@ -70,7 +70,7 @@ ${body}
 
 ${foot()}
 
-<script src="/assets/common.js?v=12.2.0"></script>
+<script src="/assets/common.js?v=12.3.0"></script>
 ${scriptTags}
 </body>
 </html>

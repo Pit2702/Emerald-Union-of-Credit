@@ -21,7 +21,7 @@ import * as recurring from "./recurring.js";
 import * as notifications from "./notifications.js";
 import * as support from "./support.js";
 
-const CORE_VERSION = "12.2.0";
+const CORE_VERSION = "12.3.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -761,6 +761,14 @@ export function buildApp(options: { db: Db; config: Config }) {
     const member = asMember(actor);
     const body = bodyOf(request);
     const card = await cards.setCardLimits(db, { memberId: member.id, cardId: (request.params as { id: string }).id, dailyLimitCents: body.daily_limit_cents, atmLimitCents: body.atm_daily_limit_cents });
+    return { ok: true, card };
+  });
+
+  app.post("/v1/cards/:id/express", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const card = await cards.setExpressPay(db, { memberId: member.id, cardId: (request.params as { id: string }).id, enabled: body.enabled });
     return { ok: true, card };
   });
 

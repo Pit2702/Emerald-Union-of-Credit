@@ -604,6 +604,7 @@
       const diskHolder = el("div");
       const actions = el("div", { class: "actions" });
       let limitsBox = null;
+      let expressBox = null;
 
       if (c.status !== "cancelled") {
         actions.append(el("button", {
@@ -710,6 +711,23 @@
             }),
             limMsg);
         }
+        const exMsg = el("p", { class: "msg" });
+        const exState = c.express_pay_enabled ? "On. " + c.express_pay_remaining + " of " + c.express_pay_max_consecutive + " payments left in a row." : "Off.";
+        expressBox = el("div", { class: "card-limits" },
+          el("h3", { text: "ExpressPay" }),
+          el("p", { class: "hint", text: "Pay up to " + formatMoney(c.express_pay_max_cents) + " at shops without a PIN, up to " + c.express_pay_max_consecutive + " payments in a row. The next payment then needs the PIN. " + exState }),
+          el("button", {
+            class: "btn ghost small", type: "button", text: c.express_pay_enabled ? "Turn off ExpressPay" : "Turn on ExpressPay",
+            onclick: async () => {
+              setMsg(exMsg, "");
+              try {
+                await api("/v1/cards/" + encodeURIComponent(c.id) + "/express", { method: "POST", body: { enabled: !c.express_pay_enabled } });
+                cardsNotice = !c.express_pay_enabled ? "ExpressPay turned on for card ending " + c.last4 + "." : "ExpressPay turned off for card ending " + c.last4 + ".";
+                await renderCards(root);
+              } catch (e) { setMsg(exMsg, e.message, "error"); }
+            },
+          }),
+          exMsg);
       }
 
       box.append(
@@ -717,7 +735,7 @@
         el("div", { class: "num", text: "•••• •••• •••• " + c.last4 }),
         el("div", { class: "meta" }, el("span", { text: "Expires " + c.expiry }), el("span", { text: c.id })),
         c.disk_written_at ? el("div", { class: "meta" }, el("span", { text: "Disk written: " + (c.disk_written_by === "carddesk" ? "Card Desk" : c.disk_written_by === "mint" ? "Mint desk" : "Online banking") + (c.disk_written_label ? " (" + c.disk_written_label + ")" : "") + " / " + formatDate(c.disk_written_at) })) : null,
-        details, limitsBox, actions, diskHolder);
+        details, limitsBox, expressBox, actions, diskHolder);
       listBox.append(box);
     }
     root.append(listBox);

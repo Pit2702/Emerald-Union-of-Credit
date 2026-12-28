@@ -66,12 +66,18 @@ function M.run(cfg)
         idempotency_key = ui.key(),
       }
       local go = true
+      local express = nil
       if card then
         body.card_key = card.key
         local looked, lerr = httpc.request(cfg, "POST", "/v1/cards/lookup", { card_key = card.key }, { anon = true })
         if looked and looked.holder then
           print("Hello, " .. tostring(looked.holder.name) .. " (@" .. tostring(looked.holder.handle) .. ")")
           print("Card: " .. tostring(looked.card.kind) .. " ...." .. tostring(looked.card.last4))
+          local ex = looked.express
+          if ex and ex.enabled and amount <= ex.max_cents and ex.remaining > 0 then
+            express = ex
+            print("ExpressPay: no PIN needed. " .. tostring(ex.remaining) .. " of " .. tostring(ex.max_consecutive) .. " payments left in a row.")
+          end
           local ok = (ui.ask("Charge this card? (y/n)") or ""):lower()
           if ok ~= "y" then
             go = false
@@ -84,7 +90,11 @@ function M.run(cfg)
         body.card_number = (ui.ask("Card number") or ""):gsub("%s", "")
       end
       if go then
-        body.pin = ui.secret("PIN") or ""
+        if express then
+          body.pin = ""
+        else
+          body.pin = ui.secret("PIN") or ""
+        end
         local memo = ui.ask("Memo (optional)") or ""
         body.memo = memo
         local paid, err = httpc.request(cfg, "POST", "/v1/pos/pay", body)

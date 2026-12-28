@@ -1,5 +1,13 @@
 # Changelog
 
+## 12.3.0
+
+Features
+- ExpressPay: a member can turn ExpressPay on or off for each card under Cards in online banking (`POST /v1/cards/:id/express`). With ExpressPay on, a Pocket POS card disk payment of up to $50 needs no PIN, for up to 3 payments in a row. The 4th payment, any payment over $50, and card-number payments need the PIN. A payment with a correct PIN resets the row. A new disk, PIN change, unlock, card freeze or ExpressPay toggle also resets it.
+- Pocket POS reads ExpressPay from `POST /v1/cards/lookup` and skips the PIN prompt when the payment qualifies. It shows how many ExpressPay payments are left in the row.
+- Cards show ExpressPay state and the payments left in the row. Card views include `express_pay_enabled`, `express_pay_streak`, `express_pay_remaining`, `express_pay_max_cents` and `express_pay_max_consecutive`. Schema version 5 adds `cards.express_pay_enabled` and `cards.express_pay_streak`.
+- New endpoint: `POST /v1/cards/:id/express` `{ enabled }`.
+
 ## 12.2.0
 
 Features
