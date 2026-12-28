@@ -87,6 +87,10 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   credit_late_fee_cents: 1500,
   rush_cheque_fee_cents: 0,
   returned_payment_fee_cents: 0,
+  atm_transfer_fee_cents: 100,
+  pin_change_fee_cents: 100,
+  notice_of_day: "",
+  alert_cash_advance_cents: 50000,
 };
 
 export function checkingAccountName(typeId: string): string {

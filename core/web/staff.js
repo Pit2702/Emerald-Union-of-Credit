@@ -53,6 +53,8 @@
     loadTypeRequests();
     loadCreditApplications();
     loadTickets();
+    loadNetwork();
+    loadAuditActivity();
   }
 
   function renderAuditBox() {
@@ -436,6 +438,96 @@
     }
   }
 
+  async function loadNetwork() {
+    const listBox = document.getElementById("network-list");
+    const alertsBox = document.getElementById("network-alerts");
+    const msg = document.getElementById("network-msg");
+    const deviceSelect = document.getElementById("message-device");
+    clear(listBox);
+    clear(alertsBox);
+    try {
+      const res = await api("/v1/staff/network");
+      const versionLine = document.getElementById("network-version");
+      if (versionLine) versionLine.textContent = "Core version " + res.core_version + ". " + res.devices.length + " paired computers. " + res.alerts.length + " open alerts.";
+      const noticeInput = document.getElementById("notice-text");
+      if (noticeInput && document.activeElement !== noticeInput) noticeInput.value = res.notice_of_day || "";
+      if (deviceSelect) {
+        const current = deviceSelect.value;
+        clear(deviceSelect);
+        deviceSelect.append(el("option", { value: "", text: "Pick a computer below" }));
+        for (const device of res.devices) {
+          if (device.status === "revoked") continue;
+          deviceSelect.append(el("option", { value: device.id, text: (device.label || device.id) + " (" + device.kind + ")" }));
+        }
+        if (current) deviceSelect.value = current;
+      }
+      if (!res.alerts.length) alertsBox.append(el("p", { class: "muted small", text: "No open alerts." }));
+      for (const a of res.alerts) {
+        const row = el("div", { class: "history-row" },
+          el("div", { class: "what" }, a.title, " ", el("span", { class: "pill warn", text: a.severity })),
+          el("div", { class: "meta", text: a.body + " / " + formatDate(a.created_at) + (a.handle ? " / @" + a.handle : "") }));
+        const actions = el("div", { class: "row", style: "margin-top: 6px;" });
+        if (a.account_id && canTell()) {
+          actions.append(el("button", { class: "btn danger small", type: "button", text: "Freeze account", onclick: async () => { try { await api("/v1/staff/accounts/" + encodeURIComponent(a.account_id) + "/status", { method: "POST", body: { status: "frozen" } }); setMsg(msg, "Account " + a.account_id + " is frozen.", "ok"); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+        }
+        if (a.card_id && canTell()) {
+          actions.append(el("button", { class: "btn danger small", type: "button", text: "Freeze card", onclick: async () => { try { await api("/v1/staff/cards/" + encodeURIComponent(a.card_id) + "/freeze", { method: "POST", body: { frozen: true } }); setMsg(msg, "Card " + a.card_id + " is frozen.", "ok"); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+        }
+        if (a.member_id && canTell()) {
+          actions.append(el("button", { class: "btn ghost small", type: "button", text: "Open member", onclick: () => openMember(a.member_id) }));
+        }
+        if (canManage()) {
+          actions.append(el("button", { class: "btn ghost small", type: "button", text: "Resolve", onclick: async () => { try { await api("/v1/staff/alerts/" + encodeURIComponent(a.id) + "/resolve", { method: "POST", body: {} }); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+        }
+        if (actions.children.length) row.append(actions);
+        alertsBox.append(row);
+      }
+      if (!res.devices.length) listBox.append(el("p", { class: "muted small", text: "No bank computers yet." }));
+      for (const device of res.devices) {
+        const st = device.self_test;
+        const testText = st
+          ? (st.ok ? "Self-test ok" : "SELF-TEST FAILED: " + (st.note || "a hardware check failed")) + " (printer " + (st.printer ? "yes" : "no") + ", disk drive " + (st.drive ? "yes" : "no") + ", monitor " + (st.monitor ? "yes" : "no") + ")"
+          : "No self-test yet";
+        const row = el("div", { class: "history-row" },
+          el("div", { class: "what" }, (device.label || device.id) + " ", statusPill(device.status), device.rekey_requested ? el("span", { class: "pill warn", text: "pair again pending", style: "margin-left: 6px;" }) : null, device.owner_type === "member" ? el("span", { class: "pill", text: "member POS", style: "margin-left: 6px;" }) : null),
+          el("div", { class: "meta", text: device.kind + " / " + device.id + " / location: " + (device.location || "none") + " / Core version: " + (device.app_version || "unknown") }),
+          el("div", { class: "meta", text: "Last seen: " + (device.last_seen_at ? formatDate(device.last_seen_at) : "never") + " / " + testText + (device.self_test_at ? " / tested " + formatDate(device.self_test_at) : "") }));
+        const actions = el("div", { class: "row", style: "margin-top: 6px;" });
+        if (canManage() && device.status === "active") {
+          actions.append(el("button", { class: "btn small", type: "button", text: "Pair again", onclick: async () => { try { await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/rekey", { method: "POST", body: {} }); setMsg(msg, "The computer gets a new key at its next contact.", "ok"); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+        }
+        if (canManage() && device.status !== "revoked") {
+          actions.append(el("button", { class: "btn danger small", type: "button", text: "Revoke", onclick: async () => { if (!window.confirm("Revoke this computer? Its key stops working.")) return; try { await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/revoke", { method: "POST", body: {} }); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+        }
+        if (actions.children.length) row.append(actions);
+        listBox.append(row);
+      }
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function loadAuditActivity() {
+    const box = document.getElementById("audit-activity");
+    const msg = document.getElementById("audit-activity-msg");
+    clear(box);
+    try {
+      const source = document.getElementById("audit-activity-source").value;
+      const res = await api("/v1/staff/audit/activity" + (source ? "?source=" + encodeURIComponent(source) : ""));
+      if (!res.events.length) {
+        box.append(el("p", { class: "muted small", text: "No activity yet." }));
+        return;
+      }
+      for (const ev of res.events) {
+        box.append(el("div", { class: "history-row" },
+          el("div", { class: "what" }, ev.title, el("span", { class: "pill" + (ev.source === "game" ? " warn" : ""), text: ev.source === "game" ? "in game" : "web", style: "margin-left: 6px;" })),
+          el("div", { class: "meta", text: (ev.body ? ev.body + " / " : "") + formatDate(ev.created_at) })));
+      }
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
   async function loadDevices() {
     const box = document.getElementById("device-list");
     clear(box);
@@ -505,6 +597,46 @@
 
   document.getElementById("member-search-form").addEventListener("submit", searchMembers);
   document.getElementById("load-devices").addEventListener("click", loadDevices);
+  document.getElementById("network-refresh").addEventListener("click", loadNetwork);
+  document.getElementById("audit-activity-refresh").addEventListener("click", loadAuditActivity);
+  document.getElementById("audit-activity-source").addEventListener("change", loadAuditActivity);
+  document.getElementById("notice-save").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const msg = document.getElementById("notice-msg");
+    setMsg(msg, "");
+    button.disabled = true;
+    try {
+      const res = await api("/v1/staff/notice", { method: "POST", body: { text: document.getElementById("notice-text").value } });
+      setMsg(msg, res.notice_of_day ? "Notice saved. Game computers show it at their next contact." : "Notice cleared.", "ok");
+      await loadNetwork();
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.getElementById("message-send").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const msg = document.getElementById("message-msg");
+    setMsg(msg, "");
+    const text = document.getElementById("message-text").value.trim();
+    const deviceId = document.getElementById("message-device").value;
+    const kind = document.getElementById("message-kind").value;
+    if (!text) { setMsg(msg, "Write a message first.", "error"); return; }
+    const body = { message: text };
+    if (deviceId) body.device_id = deviceId;
+    else body.kind = kind;
+    button.disabled = true;
+    try {
+      await api("/v1/staff/messages", { method: "POST", body });
+      setMsg(msg, "Message queued. It shows on the computer at its next contact.", "ok");
+      document.getElementById("message-text").value = "";
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.getElementById("type-requests-refresh").addEventListener("click", loadTypeRequests);
   document.getElementById("type-requests-status").addEventListener("change", loadTypeRequests);
   document.getElementById("credit-apps-refresh").addEventListener("click", loadCreditApplications);

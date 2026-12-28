@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { freshDb, addStaff, testConfig } from "./helper.js";
+import { buildApp } from "../src/app.js";
+import { totpCode } from "../src/crypto.js";
+import { pairStart, pairApprove, pairClaim } from "../src/devices.js";
+
+test("v12.2.0 game and web features smoke", async () => {
+  const db = await freshDb();
+  const app = buildApp({ db, config: testConfig });
+  const manager = await addStaff(db, "mgr", "manager");
+  const teller = await addStaff(db, "tel", "teller");
+  const mgrToken = (await app.inject({ method: "POST", url: "/v1/staff/login", payload: { handle: "mgr", password: manager.password, totp: totpCode(manager.secret) } })).json().session;
+  const telToken = (await app.inject({ method: "POST", url: "/v1/staff/login", payload: { handle: "tel", password: teller.password, totp: totpCode(teller.secret) } })).json().session;
+  const mgr = { authorization: `Bearer ${mgrToken}` };
+  const tel = { authorization: `Bearer ${telToken}` };
+
+  const regA = (await app.inject({ method: "POST", url: "/v1/members/register", payload: { handle: "alice", password: "alice-password-1", mc_name: "AliceMC" } })).json();
+  const regB = (await app.inject({ method: "POST", url: "/v1/members/register", payload: { handle: "bob", password: "bob-password-1", mc_name: "BobMC" } })).json();
+  const aliceAuth = { authorization: `Bearer ${regA.session}` };
+  const bobAuth = { authorization: `Bearer ${regB.session}` };
+  const aliceAcc = regA.accounts[0];
+  const bobAcc = regB.accounts[0];
+  assert.equal((await app.inject({ method: "POST", url: "/v1/staff/issue", headers: tel, payload: { account_id: aliceAcc.id, amount_cents: 1_000_000, reason: "Seed" } })).statusCode, 200);
+
+  const card = (await app.inject({ method: "POST", url: "/v1/cards", headers: aliceAuth, payload: { account_id: aliceAcc.id, pin: "1234", label: "Everyday" } })).json().card;
+  const disk = (await app.inject({ method: "POST", url: `/v1/cards/${card.id}/disk`, headers: aliceAuth, payload: { source: "carddesk", label: "Lobby desk" } })).json();
+  assert.equal(disk.card.disk_written_by, "carddesk");
+  assert.equal(disk.card.disk_written_label, "Lobby desk");
+  const key = disk.card_key;
+
+  const lookup = (await app.inject({ method: "POST", url: "/v1/cards/lookup", payload: { card_key: key } })).json();
+  assert.equal(lookup.holder.handle, "alice");
+  assert.equal(lookup.holder.name, "AliceMC");
+
+  const limits = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/limits`, headers: aliceAuth, payload: { daily_limit_cents: 10_000, atm_daily_limit_cents: 5_000 } });
+  assert.equal(limits.statusCode, 200);
+  assert.equal(limits.json().card.daily_limit_cents, 10_000);
+  assert.equal(limits.json().card.atm_daily_limit_cents, 5_000);
+
+  const pocketStart = await pairStart(db, { kind: "pocket", label: "Shop POS" }, 600);
+  await pairApprove(db, pocketStart.code, { type: "member", id: regB.member.id });
+  const pocket = await pairClaim(db, { device_id: pocketStart.device_id, claim_token: pocketStart.claim_token });
+  const posAuth = { authorization: `Bearer ${pocket.device_key}` };
+
+  const paid = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "1234", amount_cents: 3_000, memo: "Bread", idempotency_key: "smoke-pos-0001" } });
+  assert.equal(paid.statusCode, 200, paid.body);
+  const summary = (await app.inject({ method: "GET", url: "/v1/device/pos/summary", headers: posAuth })).json();
+  assert.equal(summary.today_cents, 3_000);
+  assert.equal(summary.count, 1);
+  const posLog = await app.inject({ method: "GET", url: "/v1/pos/log.csv", headers: bobAuth });
+  assert.equal(posLog.statusCode, 200);
+  assert.match(posLog.body, /3000/);
+
+  const bad1 = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_key: key, pin: "9999", amount_cents: 100 } });
+  assert.equal(bad1.json().code, "invalid_credentials");
+  const notif = (await app.inject({ method: "GET", url: "/v1/notifications", headers: aliceAuth })).json();
+  assert.ok(notif.notifications.some((n: { kind: string }) => n.kind === "pos_declined"));
+  const bad2 = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: key, pin: "9999" } });
+  assert.equal(bad2.json().code, "invalid_credentials");
+  const bad3 = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: key, pin: "9999" } });
+  assert.equal(bad3.json().code, "card_locked");
+  const locked = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: key, pin: "1234" } });
+  assert.equal(locked.json().code, "card_locked");
+  const badUnlock = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/unlock`, headers: aliceAuth, payload: { pin: "1234", password: "wrong-password" } });
+  assert.equal(badUnlock.json().code, "invalid_credentials");
+  const unlock = await app.inject({ method: "POST", url: `/v1/cards/${card.id}/unlock`, headers: aliceAuth, payload: { pin: "1234", password: "alice-password-1" } });
+  assert.equal(unlock.statusCode, 200);
+  assert.equal(unlock.json().card.pin_locked, false);
+
+  const signin = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: key, pin: "1234" } });
+  assert.equal(signin.statusCode, 200);
+  const wd = await app.inject({ method: "POST", url: "/v1/atm/withdraw", payload: { card_key: key, pin: "1234", amount_cents: 1_000, idempotency_key: "smoke-wd-0001" } });
+  assert.equal(wd.statusCode, 200);
+  assert.ok(wd.json().notes.length >= 1);
+  const wd2 = await app.inject({ method: "POST", url: "/v1/atm/withdraw", payload: { card_key: key, pin: "1234", amount_cents: 4_500, idempotency_key: "smoke-wd-0002" } });
+  assert.equal(wd2.json().code, "card_limit");
+
+  const pin1 = await app.inject({ method: "POST", url: "/v1/atm/pin", payload: { card_key: key, pin: "1234", new_pin: "2222" } });
+  assert.equal(pin1.statusCode, 200);
+  assert.equal(pin1.json().fee_cents, 0);
+  const pin2 = await app.inject({ method: "POST", url: "/v1/atm/pin", payload: { card_key: key, pin: "2222", new_pin: "3333" } });
+  assert.equal(pin2.json().fee_cents, 100);
+  const signin2 = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: key, pin: "3333" } });
+  assert.equal(signin2.statusCode, 200);
+
+  const tr = await app.inject({ method: "POST", url: "/v1/transfers", headers: aliceAuth, payload: { from_account: aliceAcc.id, to_handle: "bob", amount_cents: 500, memo: "ATM send", channel: "atm", idempotency_key: "smoke-atmtr-0001" } });
+  assert.equal(tr.statusCode, 200);
+  assert.equal(tr.json().fee_cents, 100);
+  const bobBal = (await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobAcc.id).balance_cents;
+  assert.equal(bobBal, 3_500);
+
+  const hist = await app.inject({ method: "GET", url: `/v1/accounts/${aliceAcc.id}/history?limit=2&offset=2`, headers: aliceAuth });
+  assert.equal(hist.json().offset, 2);
+  assert.equal(hist.json().entries.length, 2);
+  const game = (await app.inject({ method: "GET", url: `/v1/accounts/${aliceAcc.id}/game-activity`, headers: aliceAuth })).json();
+  assert.ok(game.totals.count >= 2);
+  assert.equal(game.months.length, 6);
+  assert.ok(game.recent.some((r: { kind: string }) => r.kind === "atm_withdraw"));
+  const ev = (await app.inject({ method: "GET", url: "/v1/events?since=0", headers: aliceAuth })).json();
+  assert.ok(ev.events.some((e: { kind: string }) => e.kind === "card_locked"));
+  assert.ok(ev.events.some((e: { kind: string }) => e.kind === "atm_withdraw"));
+
+  const mintStart = await pairStart(db, { kind: "mint", label: "Mint 1" }, 600);
+  await pairApprove(db, mintStart.code, { type: "staff", id: manager.id });
+  const mint = await pairClaim(db, { device_id: mintStart.device_id, claim_token: mintStart.claim_token });
+  const mintAuth = { authorization: `Bearer ${mint.device_key}` };
+  const sync1 = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth, payload: { since: 0, location: "Mint at spawn", version: "12.2.0", self_test: { ok: false, printer: false, drive: true, monitor: false, note: "No printer attached." } } })).json();
+  assert.equal(sync1.ok, true);
+  assert.equal(typeof sync1.cursor, "number");
+  const net = (await app.inject({ method: "GET", url: "/v1/staff/network", headers: mgr })).json();
+  assert.equal(net.devices.find((d: { id: string }) => d.id === mintStart.device_id).location, "Mint at spawn");
+  assert.ok(net.alerts.some((a: { kind: string }) => a.kind === "device_defect"));
+  assert.equal(net.notice_of_day, "");
+  const notice = await app.inject({ method: "POST", url: "/v1/staff/notice", headers: mgr, payload: { text: "Bank holiday today" } });
+  assert.equal(notice.json().notice_of_day, "Bank holiday today");
+  await app.inject({ method: "POST", url: "/v1/staff/messages", headers: mgr, payload: { device_id: mintStart.device_id, message: "Count the notes" } });
+  const sync2 = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth, payload: { since: sync1.cursor } })).json();
+  assert.equal(sync2.notice_of_day, "Bank holiday today");
+  assert.ok(sync2.events.some((e: { kind: string }) => e.kind === "staff_message" || e.kind === "notice"));
+
+  const ticket = await app.inject({ method: "POST", url: "/v1/support/tickets", headers: aliceAuth, payload: { subject: "Help me", category: "cards", message: "My card disk does not work." } });
+  assert.equal(ticket.statusCode, 201);
+  const ticketId = ticket.json().ticket.id;
+  const ticketSync = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth, payload: { since: sync2.cursor } })).json();
+  assert.ok(ticketSync.events.some((e: { kind: string }) => e.kind === "ticket_new"));
+  const mintTickets = (await app.inject({ method: "GET", url: "/v1/device/tickets", headers: mintAuth })).json();
+  assert.ok(mintTickets.tickets.some((t: { id: string }) => t.id === ticketId));
+  const reply = await app.inject({ method: "POST", url: `/v1/device/tickets/${ticketId}/messages`, headers: mintAuth, payload: { message: "We are on it." } });
+  assert.equal(reply.statusCode, 200);
+  const evAfter = (await app.inject({ method: "GET", url: "/v1/events?since=0", headers: aliceAuth })).json();
+  assert.ok(evAfter.events.some((e: { kind: string }) => e.kind === "support_reply"));
+
+  const rekey = await app.inject({ method: "POST", url: `/v1/staff/devices/${mintStart.device_id}/rekey`, headers: mgr });
+  assert.equal(rekey.statusCode, 200);
+  const sync3 = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth, payload: { since: ticketSync.cursor } })).json();
+  assert.equal(sync3.rekeyed, true);
+  assert.ok(typeof sync3.device_key === "string" && sync3.device_key.startsWith("euc_dev_"));
+  assert.equal((await app.inject({ method: "GET", url: "/v1/device/me", headers: mintAuth })).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/v1/device/me", headers: { authorization: `Bearer ${sync3.device_key}` } })).statusCode, 200);
+
+  const board = (await app.inject({ method: "GET", url: "/v1/public/board" })).json();
+  assert.equal(board.notice_of_day, "Bank holiday today");
+  assert.equal(board.charts.length, 6);
+  assert.ok(board.savings_apr_bps > 0);
+  assert.equal(board.core_version, "12.2.0");
+  const corp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: aliceAuth, payload: { name: "Acme Mining", industry: "Mining" } })).json().corporation;
+  assert.equal(corp.public_leaderboard, false);
+  const optin = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/leaderboard`, headers: aliceAuth, payload: { is_public: true } });
+  assert.equal(optin.json().corporation.public_leaderboard, true);
+  await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/transfers`, headers: aliceAuth, payload: { from_account: aliceAcc.id, to_account: corp.treasury.id, amount_cents: 2_000, idempotency_key: "smoke-corp-0001" } });
+  const board2 = (await app.inject({ method: "GET", url: "/v1/public/board" })).json();
+  assert.ok(board2.leaderboard.some((r: { name: string }) => r.name === "Acme Mining"));
+
+  const freeze = await app.inject({ method: "POST", url: `/v1/staff/cards/${card.id}/freeze`, headers: tel, payload: { frozen: true } });
+  assert.equal(freeze.json().card.status, "frozen");
+  const diskFrozen = await app.inject({ method: "POST", url: "/v1/cards/signin", payload: { card_key: key, pin: "3333" } });
+  assert.equal(diskFrozen.json().code, "card_frozen");
+  await app.inject({ method: "POST", url: `/v1/cards/${card.id}/freeze`, headers: aliceAuth, payload: { frozen: false } });
+
+  const activityGame = (await app.inject({ method: "GET", url: "/v1/staff/audit/activity?source=game", headers: mgr })).json();
+  assert.ok(activityGame.events.length > 0);
+  assert.ok(activityGame.events.every((e: { source: string }) => e.source === "game"));
+  const activityWeb = (await app.inject({ method: "GET", url: "/v1/staff/audit/activity?source=web", headers: mgr })).json();
+  assert.ok(activityWeb.events.some((e: { source: string }) => e.source === "web"));
+});

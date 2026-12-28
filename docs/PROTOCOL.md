@@ -18,23 +18,30 @@ Public
 - `POST /v1/members/register` — handle, password, optional email and Minecraft name. Opens a Freedom Checking account only.
 - `POST /v1/auth/login` — members
 - `POST /v1/staff/login` — staff with TOTP code
-- `POST /v1/cards/signin` — `card_key` (from a card disk) or `card_number`, and `pin`; debit cards only; returns a member session. A credit card disk fails with `not_a_debit_card`.
-- `POST /v1/atm/cash-advance` — `card_key`, `pin`, `amount_cents`, optional `idempotency_key`. Credit and Credit Plus disks only. Adds the amount and the cash advance fee to the credit balance and returns the printed Emerald Notes. No session is made.
+- `GET /v1/public/board` — public dashboard and Branch board data: `core_version`, `notice_of_day`, `stats`, `charts` (6 months of deposits and credit outstanding), `savings_apr_bps`, `account_types`, `rates`, `leaderboard` (opt-in corporations: name, treasury balance). No auth.
+- `POST /v1/cards/signin` — `card_key` (from a card disk) or `card_number`, and `pin`; debit cards only; returns a member session. A credit card disk fails with `not_a_debit_card`. 3 wrong PINs lock the card; later tries fail with `card_locked`.
+- `POST /v1/atm/cash-advance` — `card_key`, `pin`, `amount_cents`, optional `idempotency_key`. Credit and Credit Plus disks only. Adds the amount and the cash advance fee to the credit balance and returns the printed Emerald Notes. No session is made. A locked card fails with `card_locked`; a big cash advance raises a staff alert.
+- `POST /v1/atm/withdraw` — `card_key`, `pin`, `amount_cents`, optional `idempotency_key`. Debit cards only. Pays Emerald Notes and debits the checking account, up to the card's daily ATM limit (`card_limit`).
+- `POST /v1/atm/pin` — `card_key`, `pin`, `new_pin`. Changes the card PIN. The first change is free; later changes charge the PIN change fee (`fee_cents`).
+- `POST /v1/cards/lookup` — `card_key` or `card_number`; returns `holder` (handle, Minecraft name) and card summary for POS confirmation. No PIN needed.
+- `GET /v1/events?since=<id>` — member live feed. Returns `cursor` and `events` newer than `since`: card payments, withdrawals, transfers, notes, staff replies, alerts and staff broadcasts. Each event has `kind`, `title`, `body`, `source` (`game` or `web`), `created_at`.
 
 Pairing
 - `POST /v1/pair/start` `{ kind, label }` → `{ device_id, claim_token, code, expires_at }`. Kinds: `pocket` for a Pocket POS (approved by a member), and `mint`, `atm`, `branch`, `kiosk`, `viewer`, `scoreboard` for bank computers (approved by staff).
 - `POST /v1/pair/approve` `{ code }` — a signed-in member (pocket devices) or staff (bank computers)
 - `POST /v1/pair/claim` `{ device_id, claim_token }` → `{ status: "pending" }` or `{ status: "active", device_key }`
-- `GET /v1/device/me` — device key
+- `GET /v1/device/me` — device key; returns device, `core_version`, `notice_of_day`, `events` since the last sync, `rekeyed` and `device_key` when staff asked to pair again.
+- `POST /v1/device/sync` — `{ since?, location?, version?, self_test? }`. `self_test` is `{ ok, printer, drive, monitor, note }`. Saves location, version and self-test (a failed self-test raises a staff alert), returns `{ ok, cursor, events, notice_of_day, rekeyed, device_key?, location, core_version }`. When `rekeyed` is true the client must save the new `device_key`.
 
 Member (session)
 - `GET /v1/me` — member, tier (account type), accounts
 - `POST /v1/accounts/savings` — open the savings account of the member's account type
 - Account types: `GET /v1/account-type/requests`, `POST /v1/account-type/requests` `{ type_id }`, `POST /v1/account-type/requests/:id/withdraw`
-- `GET /v1/accounts/:id/history?limit=` — entries include `id` for receipt links
-- `POST /v1/transfers` — `from_account`, `to_account` or `to_handle`, `amount_cents`, `memo`; returns `from_entry_id`. Transfers from a member's own account count toward the account type limit per UTC day (`transfer_limit_day_cents`). A transfer over the limit fails with `transfer_limit`.
+- `GET /v1/accounts/:id/history?limit=&offset=` — entries include `id` for receipt links; returns `entries`, `limit`, `offset`
+- `GET /v1/accounts/:id/game-activity` — in-game activity: ATM withdrawals, card payments and note redemptions with 6-month `months` in and out, `recent` entries and `totals`
+- `POST /v1/transfers` — `from_account`, `to_account` or `to_handle`, `amount_cents`, `memo`, optional `channel` (`web` default, `atm` adds the ATM transfer fee and returns `fee_cents`); returns `from_entry_id`. Transfers from a member's own account count toward the account type limit per UTC day (`transfer_limit_day_cents`). A transfer over the limit fails with `transfer_limit`.
 - `POST /v1/me/totp/enroll`, `POST /v1/me/totp/activate`
-- Cards: `GET /v1/cards`, `POST /v1/cards` (debit card: `account_id`, `pin`, `label`; charges the card fee from checking), `GET /v1/cards/:id` (full number, CVV, expiry), `POST /v1/cards/:id/pin|freeze|cancel|replace|disk|pay`. `disk` returns `{ card, card_key, color }` (green debit, blue credit, gold credit_plus) and replaces the old disk key. `replace` charges the card fee from checking except for Credit Plus.
+- Cards: `GET /v1/cards`, `POST /v1/cards` (debit card: `account_id`, `pin`, `label`; charges the card fee from checking), `GET /v1/cards/:id` (full number, CVV, expiry), `POST /v1/cards/:id/pin|freeze|cancel|replace|disk|pay|limits|unlock|replace-disk`. `disk` accepts optional `source` and `label`, returns `{ card, card_key, color }` (green debit, blue credit, gold credit_plus) and replaces the old disk key; frozen, cancelled and locked cards are refused. `replace` charges the card fee from checking except for Credit Plus. `limits` takes `daily_limit_cents` and `atm_daily_limit_cents` (debit cards, 0 = account type limit, maximum 500000). `unlock` takes `pin` and `password` (account password) and clears the PIN lock. `replace-disk` takes `pin` and `label`: replaces a lost card (fee applies) and returns the new `card_key`. Card views include `pin_locked`, `pin_changes`, `atm_daily_limit_cents`, `disk_written_at`, `disk_written_by`, `disk_written_label`.
 - Credit: `GET /v1/credit` (accounts, statements, cards, applications, credit_score), `POST /v1/credit/apply` `{ product: "credit"|"credit_plus", requested_limit_cents }`, `POST /v1/credit/applications/:id/accept|withdraw`, `POST /v1/credit/cards` `{ credit_account_id, pin, label }` (charges the card fee), `POST /v1/credit/pay` (returns `from_entry_id`)
 - Cheques: `GET /v1/cheques` (`issued`, `received`), `POST /v1/cheques/:id/deposit`, `POST /v1/cheques/:id/cancel`. Members do not write cheques; staff write them at the mint desk.
 - Notes: `POST /v1/notes/redeem` — `serial`, `code`, `account_id`
@@ -45,9 +52,13 @@ Member (session)
 - Standing payments: `GET /v1/recurring`, `POST /v1/recurring`, `POST /v1/recurring/:id/cancel`
 - Corporations: `GET /v1/corporations`, `POST /v1/corporations`, `GET /v1/corporations/:id`, `GET /v1/corporations/:id/overview` (corporation, treasury insights, recent entries, invoice summary, payroll runs), `POST /v1/corporations/:id/officers`, `DELETE /v1/corporations/:id/officers/:memberId`, `POST /v1/corporations/:id/transfers`, `POST /v1/corporations/:id/cards`, `GET|POST /v1/corporations/:id/invoices`, `POST /v1/corporations/:id/invoices/:invoiceId/void`, `POST /v1/corporations/:id/payroll`
 - Invoices: `GET /v1/invoices`, `POST /v1/invoices/:id/pay`, `GET /v1/invoices/:id/pdf` (the customer or a corporation officer). Invoice views include `overdue`.
+- POS log: `GET /v1/pos/log.csv` — CSV of card payments the member's Pocket POS took.
+- Corporation leaders board: `POST /v1/corporations/:id/leaderboard` `{ is_public }` (officer).
 
 Devices (device key)
-- `POST /v1/pos/pay` — `card_key` or `card_number`, `pin`, `amount_cents`, `memo`; pays the pocket owner's checking account (or adds to the credit balance for credit cards)
+- `POST /v1/pos/pay` — `card_key` or `card_number`, `pin`, `amount_cents`, `memo`, `idempotency_key`; pays the pocket owner's checking account (or adds to the credit balance for credit cards). A decline notifies the card holder.
+- `GET /v1/device/pos/summary` — today's sales (`today_cents`) and count for the pocket POS owner
+- `GET /v1/device/tickets` (mint), `GET /v1/device/tickets/:id`, `POST /v1/device/tickets/:id/messages` `{ message, close }` (mint) — list and reply to HelpDesk tickets; a reply notifies the member
 
 Staff (session; role in brackets)
 - `GET /v1/staff/members?q=`, `GET /v1/staff/members/:id`
@@ -60,10 +71,16 @@ Staff (session; role in brackets)
 - `GET /v1/staff/credit/applications?status=`, `POST /v1/staff/credit/applications/:id/decide` `{ action: "approve"|"decline", limit_cents, note }` [write: teller, manager, admin]. A lower `limit_cents` on approve sets the application to `offered` for the member to accept or decline.
 - `GET /v1/staff/members/:id/cards`, `POST /v1/staff/cards/:id/disk` [teller, manager, admin] — write a card disk for a member
 - `GET /v1/staff/support/tickets?status=`, `GET /v1/staff/support/tickets/:id`, `POST /v1/staff/support/tickets/:id/messages` `{ message, close }`, `POST /v1/staff/support/tickets/:id/close` [write: teller, manager, admin]
-- `GET /v1/staff/devices`, `POST /v1/staff/devices/:id/revoke` [manager, admin]
+- `GET /v1/staff/network` — devices with `location`, `app_version`, `self_test`, `self_test_at`, `rekey_requested`, open `alerts`, `notice_of_day`, `core_version` [staff]
+- `POST /v1/staff/devices/:id/rekey` — pair again: the device gets a new key at its next sync [manager, admin]
+- `POST /v1/staff/devices/:id/revoke` [manager, admin]; `GET /v1/staff/devices` [staff]
+- `POST /v1/staff/alerts/:id/resolve` [teller, manager, admin], `POST /v1/staff/cards/:id/freeze` `{ frozen }` [teller, manager, admin] (freeze or unfreeze any card, used from alerts)
+- `GET|POST /v1/staff/notice` `{ text }` — notice of the day; clear with empty text [write: teller, manager, admin]
+- `POST /v1/staff/messages` `{ message, device_id }` or `{ message, kind }` — queued message for one computer or all computers of a kind (`bank` = all bank computers, `atm`, `carddesk`, `mint`, `viewer`, `branch`, `pocket`) [teller, manager, admin]
+- `GET /v1/staff/audit/activity?source=game|web` — event log with source filter [staff]
 - `GET|POST /v1/staff/notes` — issue an Emerald Note for a member handle; list notes with `denominations` [write: teller, manager, admin; read: also auditor]
 - `GET|POST /v1/staff/cheques` — write a cheque for a member handle; list cheques [same roles]
 
 ## Common error codes
 
-`invalid`, `unauthorized`, `forbidden`, `not_found` variants, `insufficient_funds`, `account_frozen`, `transfer_limit`, `conflict`, `card_limit`, `card_frozen`, `card_cancelled`, `not_a_debit_card`, `not_a_credit_card`, `not_eligible`, `application_pending`, `invalid_credentials`, `credit_limit`, `overpayment`, `savings_exists`, `same_type`, `request_pending`, `ticket_closed`, `ticket_not_found`, `note_forged`, `note_spent`, `cheque_spent`, `cheque_expired`, `invoice_closed`, `corp_not_found`, `last_director`, `totp_required`, `code_invalid`, `code_expired`, `rate_limited`.
+`invalid`, `unauthorized`, `forbidden`, `not_found` variants, `insufficient_funds`, `account_frozen`, `transfer_limit`, `conflict`, `card_limit`, `card_frozen`, `card_cancelled`, `card_locked`, `not_a_debit_card`, `not_a_credit_card`, `not_eligible`, `application_pending`, `invalid_credentials`, `credit_limit`, `overpayment`, `savings_exists`, `same_type`, `request_pending`, `ticket_closed`, `ticket_not_found`, `note_forged`, `note_spent`, `cheque_spent`, `cheque_expired`, `invoice_closed`, `corp_not_found`, `last_director`, `totp_required`, `code_invalid`, `code_expired`, `rate_limited`.

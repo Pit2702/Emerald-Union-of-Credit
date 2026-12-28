@@ -113,6 +113,9 @@ const EUC = (() => {
     invoice_payment: "Invoice payment",
     payroll: "Payroll",
     corp_transfer: "Business transfer",
+    atm_withdraw: "ATM withdrawal",
+    pin_change_fee: "PIN change fee",
+    card_payment: "Card payment",
   };
 
   function formatPercent(bps) {
@@ -121,7 +124,7 @@ const EUC = (() => {
 
   function statusPill(status) {
     const text = String(status || "").replace(/_/g, " ");
-    const warn = ["frozen", "cancelled", "overdue", "declined", "pending", "offered", "closed", "carried"].includes(status);
+    const warn = ["frozen", "cancelled", "locked", "revoked", "overdue", "declined", "pending", "offered", "closed", "carried"].includes(status);
     return el("span", { class: "pill" + (warn ? " warn" : ""), text });
   }
 

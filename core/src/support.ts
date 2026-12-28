@@ -1,6 +1,7 @@
 import type { Db, Queryable } from "./db.js";
 import { fail, newId } from "./util.js";
 import { notify } from "./notifications.js";
+import { addEvent } from "./events.js";
 
 interface TicketRow {
   id: string;
@@ -81,12 +82,19 @@ export async function createTicket(db: Db, input: { memberId: string; subject?: 
   const category = CATEGORIES.includes(String(input.category ?? "")) ? String(input.category) : "general";
   const now = input.now ?? new Date();
   return db.tx(async (q) => {
-    const member = await q.query<{ status: string }>("SELECT status FROM members WHERE id = $1", [input.memberId]);
+    const member = await q.query<{ status: string; handle: string }>("SELECT status, handle FROM members WHERE id = $1", [input.memberId]);
     if (!member.rows[0] || member.rows[0].status !== "active") fail("forbidden", "This membership is not active", 403);
     const priority = await hasPriority(q, input.memberId);
     const id = newId("TKT", 4);
     await q.query("INSERT INTO support_tickets (id, member_id, subject, category, priority, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$6)", [id, input.memberId, subject, category, priority, now]);
     await q.query("INSERT INTO support_messages (ticket_id, author_type, author_id, body, created_at) VALUES ($1,'member',$2,$3,$4)", [id, input.memberId, body, now]);
+    await addEvent(q, {
+      kind: priority ? "ticket_priority" : "ticket_new",
+      title: priority ? "New priority HelpDesk ticket" : "New HelpDesk ticket",
+      body: `@${member.rows[0].handle} / ${subject}`,
+      deviceKind: "mint",
+      payload: { ticket_id: id, subject, handle: member.rows[0].handle },
+    });
     const rows = await q.query<TicketRow>(`${SELECT_TICKETS} WHERE t.id = $1`, [id]);
     return { ticket: ticketView(rows.rows[0]), messages: await messagesOf(q, id) };
   });
@@ -115,6 +123,7 @@ export async function addMemberMessage(db: Db, input: { memberId: string; id: st
     if (ticket.status === "closed") fail("ticket_closed", "This ticket is closed. Open a new one.", 409);
     await q.query("INSERT INTO support_messages (ticket_id, author_type, author_id, body, created_at) VALUES ($1,'member',$2,$3,$4)", [ticket.id, input.memberId, body, now]);
     await q.query("UPDATE support_tickets SET status = 'open', updated_at = $2 WHERE id = $1", [ticket.id, now]);
+    await addEvent(q, { kind: "ticket_reply", title: "Member replied to a HelpDesk ticket", body: `${ticket.id} / ${ticket.subject}: ${body.slice(0, 80)}`, deviceKind: "mint", payload: { ticket_id: ticket.id } });
     return getMyTicket(q, input.memberId, ticket.id);
   });
 }
@@ -157,6 +166,7 @@ export async function addStaffMessage(db: Db, input: { staffId: string; id: stri
     const close = input.close === true;
     await q.query("UPDATE support_tickets SET status = $2, updated_at = $3, closed_at = CASE WHEN $2::text = 'closed' THEN $3::timestamptz ELSE NULL END WHERE id = $1", [ticket.id, close ? "closed" : "answered", now]);
     await notify(q, ticket.member_id, "support_reply", close ? "HelpDesk answered and closed your ticket" : "HelpDesk answered your ticket", `Ticket ${ticket.id} (${ticket.subject}): ${body.slice(0, 240)}`);
+    await addEvent(q, { kind: "support_reply", title: close ? "HelpDesk answered and closed your ticket" : "HelpDesk answered your ticket", body: `Ticket ${ticket.id} (${ticket.subject}): ${body.slice(0, 240)}`, memberId: ticket.member_id });
     return getTicketForStaff(q, ticket.id);
   });
 }

@@ -823,3 +823,10 @@ td, th { line-height: 1.45; }
   .card > h2 { margin: -18px -16px 14px; padding: 10px 16px; }
   .chart-donut { width: 150px; height: 150px; }
 }
+
+/* v14 card limits, live feed and network suite */
+.card-limits { margin-top: 12px; padding-top: 10px; border-top: 1px solid #d7e2da; }
+.card-limits h3 { font-size: 1rem; margin: 0 0 8px; }
+.card-limits input[type="range"] { width: 100%; max-width: 280px; accent-color: #0b4a30; }
+.card-limits .row { align-items: center; gap: 10px; flex-wrap: wrap; }
+input[type="range"] { accent-color: #0b4a30; }

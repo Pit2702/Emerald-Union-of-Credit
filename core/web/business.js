@@ -195,6 +195,31 @@ window.EUCBusiness = (function () {
         quickfact(s.open, "Open invoices (" + s.open_count + ")"),
         quickfact(s.overdue, "Overdue (" + s.overdue_count + ")"),
         quickfact(s.paid, "Paid invoices (" + s.paid_count + ")")),
+      el("div", { class: "biz-panel-block" },
+        el("h3", { text: "Public leaders board" }),
+        el("p", { class: "hint", text: "Opt in to show this corporation on the public dashboard, the branch boards and the notice boards. The board shows the corporation name and treasury balance." }),
+        el("label", { class: "wiz-radio" },
+          el("input", {
+            type: "checkbox", checked: corp.public_leaderboard === true ? true : null,
+            onchange: async (event) => {
+              const input = event.currentTarget;
+              input.disabled = true;
+              try {
+                const res = await api("/v1/corporations/" + encodeURIComponent(currentCorpId) + "/leaderboard", { method: "POST", body: { is_public: input.checked } });
+                corp = res.corporation;
+                flash = corp.public_leaderboard ? "The corporation is now on the public leaders board." : "The corporation was removed from the public leaders board.";
+                flashKind = "ok";
+                paint();
+                return;
+              } catch (e) {
+                input.checked = !input.checked;
+                flash = e.message;
+                flashKind = "error";
+                paint();
+              }
+            },
+          }),
+          " Show the corporation on the public leaders board")),
       el("div", { class: "chart-grid" },
         el("div", { class: "chart-card" },
           el("h3", { text: "Money in and out" }),

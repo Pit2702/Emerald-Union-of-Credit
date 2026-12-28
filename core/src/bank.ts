@@ -6,6 +6,7 @@ import { post, GL, verifyLedger, auditBalances } from "./ledger.js";
 import { getSetting, getTier, listTiers, updateTier, toTierView, checkingAccountName, savingsAccountName, PERSONAL_TYPES, type TierRow } from "./tiers.js";
 import { createSession, deleteSession, type MemberRow, type StaffRow } from "./auth.js";
 import { notify } from "./notifications.js";
+import { addEvent } from "./events.js";
 
 export interface AccountRow {
   id: string;
@@ -186,15 +187,22 @@ export async function getAccountOwned(q: Queryable, accountId: string, memberId:
   return account;
 }
 
-export async function accountHistory(q: Queryable, accountId: string, limit: number) {
+export async function accountHistory(q: Queryable, accountId: string, limit: number, offset = 0) {
   const accountRows = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [accountId]);
   const account = accountRows.rows[0];
   if (!account) fail("account_not_found", "Account not found", 404);
   const rows = await q.query<{ id: string; tx_id: string; amount_cents: string; created_at: string; kind: string; memo: string; seq: string }>(
-    "SELECT e.id, e.tx_id, e.amount_cents, e.created_at, t.kind, t.memo, t.seq FROM ledger_entries e JOIN ledger_tx t ON t.seq = e.tx_seq WHERE e.account_id = $1 ORDER BY e.id DESC LIMIT $2",
-    [accountId, limit],
+    "SELECT e.id, e.tx_id, e.amount_cents, e.created_at, t.kind, t.memo, t.seq FROM ledger_entries e JOIN ledger_tx t ON t.seq = e.tx_seq WHERE e.account_id = $1 ORDER BY e.id DESC LIMIT $2 OFFSET $3",
+    [accountId, limit, offset],
   );
   let running = Number(account.balance_cents);
+  if (offset > 0) {
+    const boundary = await q.query<{ id: string }>("SELECT id FROM ledger_entries WHERE account_id = $1 ORDER BY id DESC LIMIT 1 OFFSET $2", [accountId, offset - 1]);
+    if (boundary.rows[0]) {
+      const skipped = await q.query<{ total: string }>("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM ledger_entries WHERE account_id = $1 AND id > $2", [accountId, boundary.rows[0].id]);
+      running -= Number(skipped.rows[0]?.total ?? 0);
+    }
+  }
   const entries = rows.rows.map((r) => {
     const amount = Number(r.amount_cents);
     const after = running;
@@ -212,7 +220,51 @@ export async function accountHistory(q: Queryable, accountId: string, limit: num
       created_at: r.created_at,
     };
   });
-  return { account: accountView(account), entries };
+  return { account: accountView(account), entries, offset, limit };
+}
+
+export async function gameActivity(q: Queryable, accountId: string) {
+  const accountRows = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [accountId]);
+  const account = accountRows.rows[0];
+  if (!account) fail("account_not_found", "Account not found", 404);
+  const kinds = ["atm_withdraw", "card_purchase", "note_redeem"];
+  const rows = await q.query<{ id: string; amount_cents: string; created_at: string | Date; kind: string; memo: string }>(
+    "SELECT e.id, e.amount_cents, e.created_at, t.kind, t.memo FROM ledger_entries e JOIN ledger_tx t ON t.seq = e.tx_seq WHERE e.account_id = $1 AND t.kind = ANY($2::text[]) AND e.created_at >= now() - interval '180 days' ORDER BY e.id DESC LIMIT 200",
+    [accountId, kinds],
+  );
+  const now = new Date();
+  const months: InsightMonth[] = [];
+  const byMonth = new Map<string, InsightMonth>();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const key = d.toISOString().slice(0, 7);
+    const item = { month: key, label: monthLabel(key), in_cents: 0, out_cents: 0 };
+    months.push(item);
+    byMonth.set(key, item);
+  }
+  const labels: Record<string, string> = { atm_withdraw: "ATM withdrawal", card_purchase: "Card spending", note_redeem: "Emerald Note redeemed" };
+  let total = 0;
+  const recent = rows.rows.map((r) => {
+    const cents = Number(r.amount_cents);
+    const key = monthKey(r.created_at);
+    const bucket = byMonth.get(key);
+    if (bucket) {
+      if (cents >= 0) bucket.in_cents += cents;
+      else bucket.out_cents += -cents;
+    }
+    total += Math.abs(cents);
+    return {
+      id: Number(r.id),
+      tx_id: "",
+      kind: r.kind,
+      label: labels[r.kind] ?? r.kind,
+      memo: r.memo,
+      amount_cents: cents,
+      amount: formatMoney(cents),
+      created_at: r.created_at,
+    };
+  });
+  return { account: accountView(account), months, totals: { count: recent.length, value_cents: total, value: formatMoney(total) }, recent };
 }
 
 const INSIGHT_LABELS: Record<string, string> = {
@@ -329,6 +381,7 @@ export interface TransferInput {
   memo?: unknown;
   idempotencyKey?: unknown;
   corporationId?: string;
+  channel?: unknown;
   now?: Date;
 }
 
@@ -391,8 +444,10 @@ export async function transfer(db: Db, input: TransferInput) {
     }
     if (to.id === from.id) fail("same_account", "Pick a different destination account");
 
+    const channel = String(input.channel ?? "web");
     const feeBps = Number(await getSetting<number>(q, "transfer_fee_bps", 0));
-    const fee = feeBps > 0 ? Math.floor((amount * feeBps) / 10000) : 0;
+    let fee = feeBps > 0 ? Math.floor((amount * feeBps) / 10000) : 0;
+    if (channel === "atm" && input.toHandle) fee += Number(await getSetting<number>(q, "atm_transfer_fee_cents", 100));
     const legs = [
       { account: from.id, amount: -(amount + fee) },
       { account: to.id, amount },
@@ -409,6 +464,15 @@ export async function transfer(db: Db, input: TransferInput) {
     });
     if (!res.replayed && to.member_id) {
       await notify(q, to.member_id, "payment_received", "Payment received", `You received ${formatMoney(amount)}${memo ? ` (${memo})` : ""}.`);
+    }
+    if (!res.replayed) {
+      const source = channel === "atm" ? "game" : "web";
+      if (from.member_id) {
+        await addEvent(q, { kind: "transfer_sent", title: "Transfer sent", body: `${formatMoney(amount)} sent${memo ? ` (${memo})` : ""}${fee > 0 ? `. Fee ${formatMoney(fee)}.` : "."}`, memberId: from.member_id, source });
+      }
+      if (to.member_id) {
+        await addEvent(q, { kind: "transfer_received", title: "Transfer received", body: `${formatMoney(amount)} received${memo ? ` (${memo})` : ""}.`, memberId: to.member_id, source });
+      }
     }
     const after = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = ANY($1::text[])", [[from.id, to.id]]);
     const map = new Map(after.rows.map((a) => [a.id, a]));
@@ -656,6 +720,49 @@ export async function activateMemberTotp(db: Db, memberId: string, codeInput: un
     await q.query("UPDATE members SET totp_activated = true WHERE id = $1", [member.id]);
     return { member: memberView({ ...member, totp_activated: true }) };
   });
+}
+
+export async function publicBoard(db: Db, version: string) {
+  const accountTypes = await listTiers(db);
+  const freedom = accountTypes.find((t) => t.id === "freedom");
+  const notice = String(await getSetting<string>(db, "notice_of_day", ""));
+  const leaderboard = await db.query<{ name: string; industry: string; balance_cents: string }>(
+    "SELECT c.name, c.industry, a.balance_cents FROM corporations c JOIN accounts a ON a.id = c.treasury_account_id WHERE c.public_leaderboard = true AND c.status = 'active' AND a.status = 'open' ORDER BY a.balance_cents DESC, c.name LIMIT 10",
+  );
+  const totals = await db.query<{ deposits: string; credit: string }>(
+    "SELECT (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind IN ('checking','savings') AND status <> 'closed') AS deposits, (SELECT COALESCE(-SUM(balance_cents), 0) FROM accounts WHERE id = $1) AS credit",
+    [GL.creditReceivable],
+  );
+  const now = new Date();
+  const keys: string[] = [];
+  for (let i = 5; i >= 0; i--) keys.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)).toISOString();
+  const moveRows = await db.query<{ month: string; dep: string; cr: string }>(
+    "SELECT to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month, COALESCE(SUM(CASE WHEN a.kind IN ('checking','savings') THEN e.amount_cents ELSE 0 END), 0) AS dep, COALESCE(SUM(CASE WHEN e.account_id = $1 THEN e.amount_cents ELSE 0 END), 0) AS cr FROM ledger_entries e JOIN accounts a ON a.id = e.account_id WHERE e.created_at >= $2 GROUP BY 1",
+    [GL.creditReceivable, start],
+  );
+  const moves = new Map(moveRows.rows.map((r) => [r.month, { dep: Number(r.dep), cr: Number(r.cr) }]));
+  let depBalance = Number(totals.rows[0]?.deposits ?? 0);
+  let creditBalance = Number(totals.rows[0]?.credit ?? 0);
+  const charts: { month: string; label: string; deposits_cents: number; credit_cents: number }[] = [];
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const key = keys[i];
+    charts[i] = { month: key, label: monthLabel(key), deposits_cents: depBalance, credit_cents: creditBalance };
+    const mv = moves.get(key) ?? { dep: 0, cr: 0 };
+    depBalance -= mv.dep;
+    creditBalance -= mv.cr;
+  }
+  const nextInterest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  return {
+    generated_at: now.toISOString(),
+    core_version: version,
+    notice_of_day: notice,
+    next_interest_at: nextInterest.toISOString(),
+    savings_apr_bps: freedom ? freedom.savings_apr_bps : 600,
+    checking_apr_bps: freedom ? freedom.checking_apr_bps : 36,
+    leaderboard: leaderboard.rows.map((r) => ({ name: r.name, industry: r.industry, balance_cents: Number(r.balance_cents), balance: formatMoney(Number(r.balance_cents)) })),
+    charts,
+  };
 }
 
 export { listTiers, toTierView, pinHash };

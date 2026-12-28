@@ -1,10 +1,14 @@
 local httpc = require("lib.http")
 local ui = require("lib.ui")
-local carddisk = require("lib.disk")
+local disk = require("lib.disk")
 local M = {}
 
 local KIND_NAMES = { debit = "Emerald Card (debit)", credit = "Credit Card", credit_plus = "Credit Plus" }
 local COLORS = { debit = "GREEN", credit = "BLUE", credit_plus = "GOLD" }
+
+local function computerLabel()
+  return os.getComputerLabel() or "Card Desk"
+end
 
 local function signIn(cfg)
   while true do
@@ -27,6 +31,63 @@ local function signIn(cfg)
     ui.bad(tostring(err and err.error or "Sign-in failed."))
     ui.pause()
   end
+end
+
+local function statusText(card)
+  if card.pin_locked then
+    return "locked"
+  end
+  return tostring(card.status or "active")
+end
+
+local function writeDiskNow(cfg, token, card, res, kind)
+  local written, werr = disk.write(res.card, res.card_key)
+  if not written then
+    ui.bad(tostring(werr or "Could not write the disk."))
+    ui.pause()
+    return
+  end
+  ui.good(COLORS[kind] .. " disk written for " .. (KIND_NAMES[kind] or kind) .. " ...." .. tostring(res.card.last4) .. ".")
+  print("The old disk for this card no longer works.")
+  print("The card PIN is needed for every use.")
+  ui.pause()
+end
+
+local function replaceAndWrite(cfg, token, card)
+  print("")
+  print("A lost card is cancelled. A new card is made with the same account.")
+  if card.kind == "credit_plus" then
+    print("Credit Plus card replacement is free.")
+  else
+    print("The card fee comes from your checking account.")
+  end
+  print("")
+  local newPin = ui.secret("New card PIN (4 digits)") or ""
+  if not newPin:match("^%d%d%d%d$") then
+    ui.bad("The PIN must be 4 digits.")
+    ui.pause()
+    return
+  end
+  local again = ui.secret("New card PIN again") or ""
+  if again ~= newPin then
+    ui.bad("The two PINs do not match.")
+    ui.pause()
+    return
+  end
+  print("")
+  print("Put a " .. COLORS[card.kind] .. " floppy disk in the drive.")
+  local confirm = (ui.ask("Replace the card and write the disk now? (y/n)") or ""):lower()
+  if confirm ~= "y" then
+    return
+  end
+  local res, err = httpc.request(cfg, "POST", "/v1/cards/" .. card.id .. "/replace-disk", { pin = newPin, label = computerLabel() }, { key = token })
+  if not res then
+    ui.bad(tostring(err.error))
+    ui.pause()
+    return
+  end
+  ui.good("New card ...." .. tostring(res.card.last4) .. " is active. The old card is cancelled.")
+  writeDiskNow(cfg, token, res.card, res, card.kind)
 end
 
 local function writeDisk(cfg, token)
@@ -55,35 +116,43 @@ local function writeDisk(cfg, token)
     return
   end
   for i, c in ipairs(usable) do
-    print(i .. ". " .. (KIND_NAMES[c.kind] or c.kind) .. " " .. (c.label or "") .. " ...." .. c.last4 .. " (" .. COLORS[c.kind] .. " disk)" .. (c.status ~= "active" and (" [" .. c.status .. "]") or ""))
+    local status = statusText(c)
+    print(i .. ". " .. (KIND_NAMES[c.kind] or c.kind) .. " " .. (c.label or "") .. " ...." .. c.last4 .. " (" .. COLORS[c.kind] .. " disk)" .. (status ~= "active" and (" [" .. status .. "]") or ""))
   end
   write("Card number: ")
   local card = usable[tonumber(read() or "")]
   if not card then
     return
   end
+  if card.status == "frozen" then
+    ui.bad("This card is frozen. Unfreeze it in online banking or at a branch before a disk is written.")
+    ui.pause()
+    return
+  end
+  if card.pin_locked then
+    ui.bad("This card is locked after wrong PIN tries. Unlock it in online banking before a disk is written.")
+    ui.pause()
+    return
+  end
   print("")
-  print("Put a " .. COLORS[card.kind] .. " floppy disk in the drive.")
-  local confirm = (ui.ask("Write the disk now? (y/n)") or ""):lower()
-  if confirm ~= "y" then
-    return
+  local choice = ui.menu({ "Write a disk for this card", "Card is lost: replace the card and write a new disk", "Back" })
+  if choice == 2 then
+    replaceAndWrite(cfg, token, card)
+  elseif choice == 1 then
+    print("")
+    print("Put a " .. COLORS[card.kind] .. " floppy disk in the drive.")
+    local confirm = (ui.ask("Write the disk now? (y/n)") or ""):lower()
+    if confirm ~= "y" then
+      return
+    end
+    local res, err2 = httpc.request(cfg, "POST", "/v1/cards/" .. card.id .. "/disk", { source = "carddesk", label = computerLabel() }, { key = token })
+    if not res then
+      ui.bad(tostring(err2.error))
+      ui.pause()
+      return
+    end
+    writeDiskNow(cfg, token, card, res, card.kind)
   end
-  local res, err2 = httpc.request(cfg, "POST", "/v1/cards/" .. card.id .. "/disk", {}, { key = token })
-  if not res then
-    ui.bad(tostring(err2.error))
-    ui.pause()
-    return
-  end
-  local written, werr = carddisk.write(res.card, res.card_key)
-  if not written then
-    ui.bad(tostring(werr or "Could not write the disk."))
-    ui.pause()
-    return
-  end
-  ui.good(COLORS[card.kind] .. " disk written for " .. (KIND_NAMES[card.kind] or card.kind) .. " ...." .. card.last4 .. ".")
-  print("The old disk for this card no longer works.")
-  print("The card PIN is needed for every use.")
-  ui.pause()
 end
 
 function M.run(cfg)
@@ -91,7 +160,7 @@ function M.run(cfg)
     ui.title("Card Desk")
     ui.paint(colors.yellow, "Emerald Union of Credit")
     print("")
-    print("Write a card key on your floppy disk.")
+    print("Write a card key on your floppy disk, or replace a lost card.")
     print("")
     local choice = ui.menu({ "Sign in and write a card disk", "Stop" })
     if not choice or choice == 2 then

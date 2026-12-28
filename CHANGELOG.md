@@ -1,5 +1,21 @@
 # Changelog
 
+## 12.2.0
+
+Features
+- ATM: greet by Minecraft name; notice of the day; show checking, savings and credit balances, credit limit and next statement date; cash withdrawal from a debit card up to the card's daily ATM limit, paid in Emerald Notes; last 5 transactions per page with paging; send money to another member for a $1 fee; change the card PIN (first change free, then the PIN change fee); print a receipt on request. Every deposit of a cheque, note redemption and card use gives a short event on the member feed.
+- Card security: 3 wrong PINs lock the card. The holder unlocks it under Cards in online banking with the card PIN and account password. The Card Desk and disk writing refuse frozen, cancelled and locked cards. Card Desk can replace a lost card and write the new disk in one step, with the card fee.
+- Card limits: per-card daily spending and ATM withdrawal sliders up to $5,000 for debit cards. A value of 0 uses the account type limit. Cards show where and when the disk was last written (web, Card Desk, Mint desk, with the computer location label). The Emerald Card spending limit maximum is $5,000.
+- Mint desk: shows and replies to HelpDesk tickets; shows the member's balance and account type before a note, cheque or card disk; notes the channel (game); shows the disk source and location.
+- Pocket POS: shows today's sales and count; looks up the card and asks the cashier to confirm the holder name before payment; keeps a local `euc-pos-log.csv` and the same log is on the website (`GET /v1/pos/log.csv`). Declined payments notify the member.
+- Public dashboard and new Branch board (`branch` role): chart of deposits and credit outstanding, opt-in corporation leaders board, notice of the day, and a warning when the Core is unreachable or old. The Branch board rotates 3 pages.
+- Live activity: the member feed (`GET /v1/events`) updates on the page without a reload; game computers refresh on web changes at their menus without extra network load.
+- Staff console: bank computer network suite with location, version, self-test results, "Pair again" (new device key at the next sync) and revoke; open alerts with one-click Freeze account and Freeze card; notice of the day form; message one computer or all computers of a type; activity log with game and web filter.
+- Devices: `POST /v1/device/sync` sends location, app version and a self-test. A failed self-test or an odd in-game event (PIN lock, big cash advance, note surge) raises an alert. Staff can freeze a card from an alert.
+- Business: corporations opt in to the public leaders board from the Business Overview.
+- New endpoints: `GET /v1/public/board`, `POST /v1/cards/lookup`, `POST /v1/cards/:id/limits|unlock|replace-disk`, `POST /v1/atm/withdraw`, `POST /v1/atm/pin`, `GET /v1/pos/log.csv`, `GET /v1/events`, `GET /v1/accounts/:id/game-activity`, `POST /v1/corporations/:id/leaderboard`, `POST /v1/device/sync`, `GET /v1/device/tickets`, `POST /v1/device/tickets/:id/messages`, `GET /v1/device/pos/summary`, `GET /v1/staff/network`, `POST /v1/staff/devices/:id/rekey`, `POST /v1/staff/alerts/:id/resolve`, `GET|POST /v1/staff/notice`, `POST /v1/staff/messages`, `POST /v1/staff/cards/:id/freeze`, `GET /v1/staff/audit/activity`. Schema version 4 adds `events` and `alerts`, card PIN lock and limit columns, device location, version, self-test and rekey columns, and `corporations.public_leaderboard`.
+- In-game Lua: new `branch` role; `lib/sync.lua` (self-test, device sync, staff message popup and notice); ATM, Card Desk, Pocket POS, Mint desk and public dashboard rewritten for the features above. The installer asks for a location label and pairs every role that has a device key.
+
 ## 12.1.0
 
 Features

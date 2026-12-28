@@ -56,13 +56,14 @@ Pick a role:
 
 | Role | Needs | Use |
 | --- | --- | --- |
-| ATM | Disk drive | Members sign in with their debit card disk (green) and card PIN. Credit card disks only offer a cash advance. Balances, activity, transfers, cheque deposit, note redemption. |
-| Card Desk | Disk drive | Members sign in with handle and password and write a card key on their floppy disk (green debit, blue credit, gold Credit Plus). |
-| Mint and cheque desk | Printer (optional), disk drive for card disks, staff pairing code | Prints Emerald Notes, writes paper cheques and writes card disks. Staff sign in with handle, password and 6-digit code. |
-| Pocket POS | Pocket computer, member pairing code | Shopkeeper reads the card disk and takes card payments into their checking account. |
-| Public dashboard | Monitor (optional) | Shows members, deposits, notes and credit outstanding, and the account type rates. Refreshes every 30 seconds. |
+| ATM | Disk drive, staff pairing code | Members sign in with their debit card disk (green) and card PIN. Credit card disks only offer a cash advance. Balances, credit, cash withdrawal, activity with paging, transfers ($1 fee), PIN change, cheque deposit, note redemption, optional receipt. |
+| Card Desk | Disk drive, staff pairing code | Members sign in with handle and password, see card status, write a card key on their floppy disk, or replace a lost card and write the new disk. |
+| Mint and cheque desk | Printer (optional), disk drive for card disks, staff pairing code | Prints Emerald Notes, writes paper cheques and card disks, shows the member balance and account type, and shows and replies to HelpDesk tickets. |
+| Pocket POS | Pocket computer, member pairing code | Shopkeeper reads the card disk, confirms the holder name and takes card payments into their checking account. Shows today's sales and keeps a local CSV log. |
+| Public dashboard | Monitor (optional), staff pairing code | Shows members, deposits, notes and credit outstanding, charts, the leaders board, the notice of the day and the rates. Warns when the Core is offline or old. |
+| Branch board | Monitor (optional), staff pairing code | Rotates 3 pages: charts and totals, leaders board, rates and the notice of the day. |
 
-For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer", members at `/app` under Settings, "Pair a pocket POS". The installer sends `kind = "mint"` for a Mint computer (approved by staff) and `kind = "pocket"` for a Pocket POS (approved by its member owner). A Pocket POS needs a pocket computer; the ATM, Card Desk and the public dashboard need no pairing.
+For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer", members at `/app` under Settings, "Pair a pocket POS". The installer sends `kind = "mint"` for a Mint computer (approved by staff) and `kind = "pocket"` for a Pocket POS (approved by its member owner). A Pocket POS needs a pocket computer. The installer asks for a location label so staff can find each computer in the network suite at `/staff`.
 
 Files live in `/.euc/`; `/startup.lua` starts the computer on boot. To update the files later run `/.euc/install.lua update` (or `/tmp/install.lua update` if you kept a copy there). An update keeps the existing pairing and writes the files of the same role again. To change a role, run the installer again and pick the new role; pairing is done again for a role that needs a device key.
 
@@ -73,7 +74,10 @@ The installer checks the Core version from `/health`, downloads only the files o
 - Accounts: checking per member, with an optional savings account, double-entry ledger with a hash chain and an audit, daily interest, monthly fees on day 1.
 - Account types: Freedom Checking, Freedom Plus, Century Checking and Business. Each sets checking and savings APR, monthly fees, limits and access to Credit Plus. Members request a change in online banking; staff approve or decline it.
 - Cards on floppy disks: green disk for the Emerald Card (debit), blue for the Credit Card, gold for Credit Plus. A disk holds a random card key; the card PIN is needed for every use. A $15 card fee comes from checking each time a card is made or replaced (Credit Plus replacement is free).
-- ATM and POS: debit disk sign-in at the ATM, credit disk cash advances with a printer paying out Emerald Notes (5% fee, minimum $10, interest from that day), and Pocket POS payments with any card disk.
+- ATM and POS: debit disk sign-in at the ATM, cash withdrawal up to the card's daily ATM limit, credit disk cash advances with a printer paying out Emerald Notes (5% fee, minimum $10, interest from that day), PIN change at the ATM, member transfers with a $1 fee, and Pocket POS payments with any card disk.
+- Card safety and controls: 3 wrong PINs lock the card; unlock in online banking with the card PIN and account password. Daily spending and ATM withdrawal sliders per debit card up to $5,000. Locked, frozen and cancelled cards cannot get a disk. Card disks show where and when they were written.
+- Network suite for staff: every bank computer with location, version and self-test, "Pair again", open alerts with one-click freeze of an account or card, notice of the day, staff messages to a computer or a group, and an activity log filtered by game or web.
+- Live activity feed in online banking, an in-game activity chart per account, a leaders board that corporations can opt in to, and HelpDesk tickets at the mint desk.
 - Credit: credit requests to staff (approve at the requested limit or offer a lower limit the member accepts or declines), monthly statements, $15 late fee, interest on unpaid balances after the due date, cash advances, a credit score from 300 to 850. Credit Plus: gold card, up to $50,000, Freedom Plus and Century Checking only, $29.99 a month from checking, priority HelpDesk, no daily cash advance limit, free card replacement.
 - Cheques and notes: paper cheques written and printed by staff at the mint desk, deposited or cancelled on the website; Emerald Notes issued by the ATM and mint desk.
 - Payments: multi-step transfer wizard (own account, member handle, account number) with a review step, standing payments, invoices.

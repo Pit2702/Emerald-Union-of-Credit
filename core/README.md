@@ -61,11 +61,11 @@ Railway builds the root `Dockerfile` using the root `railway.json`. In the servi
 The Core serves the pages from `web/`:
 
 - `/` public page: sign in, open a membership, what the union offers, rates and tiers
-- `/app` member dashboard with a side menu: Accounts (cards, Account insights charts, account types, notifications), Transfers, Cards, Credit, Business, Cheques, Statements, HelpDesk and Settings
+- `/app` member dashboard with a side menu: Accounts (cards, Account insights charts, in-game activity, live activity feed, account types, notifications), Transfers, Cards (limits, unlock, disk source), Credit, Business, Cheques, Statements, HelpDesk and Settings (POS log CSV)
 - `/app#business` business banking: corporations, treasury with charts and statements, officers, company cards, invoices with PDF, payroll history and runs, invoices to pay (also `/business`, which redirects here)
 - `/cards` and `/services` redirect to `/app`
 - `/mint` staff mint and cheque desk: print Emerald Notes and cheques, registries
-- `/staff` staff console: find members, freeze accounts, issue or recall funds, tiers, approve a bank computer, devices, audit
+- `/staff` staff console: find members, freeze accounts, issue or recall funds, tiers, approve a bank computer, network suite (location, version, self-test, Pair again, alerts with freeze, notice of the day, staff messages), activity log, devices, audit
 
 The pages are plain HTML, CSS and JavaScript. They call the same API as the game computers and use the `euc_session` cookie. The Core must be reachable over HTTPS in production, and the session cookie is marked `Secure` when `NODE_ENV=production`.
 
@@ -110,6 +110,14 @@ Sign in with `POST /v1/auth/login` (members) or `POST /v1/staff/login` (staff). 
 | POST | `/v1/cards/:id/pin`, `/freeze`, `/cancel`, `/pay` | member or corporation officer | Card actions |
 | POST | `/v1/cards/signin` | public | Sign in with card number and PIN |
 | POST | `/v1/pos/pay` | pocket device | Card payment to the pocket owner's checking |
+| GET | `/v1/device/pos/summary`, `/v1/pos/log.csv` | pocket device / member | Today's POS sales / POS payments CSV |
+| POST | `/v1/cards/lookup`, `/v1/atm/withdraw`, `/v1/atm/pin` | public (card disk) | POS holder lookup, ATM cash withdrawal, ATM PIN change |
+| POST | `/v1/cards/:id/limits`, `/unlock`, `/replace-disk`, `/v1/staff/cards/:id/freeze` | member / staff | Card limits, unlock, lost-card replace with disk, staff freeze |
+| GET | `/v1/events`, `/v1/accounts/:id/game-activity`, `/v1/public/board` | member / public | Live feed, in-game activity, public dashboard and branch board |
+| POST | `/v1/device/sync`, `/v1/staff/devices/:id/rekey` | device / manager | Device self-test and message sync / pair again |
+| GET | `/v1/staff/network`, `/v1/staff/audit/activity` | staff | Network suite, alerts, activity log |
+| POST | `/v1/staff/notice`, `/v1/staff/messages`, `/v1/staff/alerts/:id/resolve` | teller, manager, admin | Notice of the day, staff messages, resolve alert |
+| GET/POST | `/v1/device/tickets`, `/v1/device/tickets/:id/messages` | mint device | HelpDesk tickets at the mint desk |
 | GET | `/v1/credit` | member | Credit accounts, statements, credit cards, score |
 | POST | `/v1/credit/open`, `/v1/credit/cards`, `/v1/credit/pay` | member | Open credit with a card, more cards, pay |
 | GET/POST | `/v1/cheques` | member | List / write cheques |

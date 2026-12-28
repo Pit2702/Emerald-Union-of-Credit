@@ -5,9 +5,9 @@ import { post, GL } from "./ledger.js";
 import { getSetting } from "./tiers.js";
 import { notify } from "./notifications.js";
 import { accountView, type AccountRow } from "./bank.js";
-import { cardView, cardByKey, cardExpired, CARD_KIND_NAMES, type CardRow } from "./cards.js";
+import { cardView, cardByKey, cardExpired, verifyCardPin, LOCKED_MESSAGE, CARD_KIND_NAMES, type CardRow } from "./cards.js";
 import { noteDenominations, noteCode, noteSig } from "./notes.js";
-import { pinHash, safeEqual } from "./crypto.js";
+import { addEvent, addAlert } from "./events.js";
 
 export const CREDIT_PRODUCT_NAMES: Record<string, string> = { credit: "Credit Card", credit_plus: "Credit Plus" };
 
@@ -53,6 +53,13 @@ export interface CreditApplicationRow {
   handle?: string | null;
 }
 
+export function nextStatementDate(day: number, now = new Date()): string {
+  const safeDay = Math.min(28, Math.max(1, day || 1));
+  const thisMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), safeDay));
+  const next = thisMonth.getTime() > now.getTime() ? thisMonth : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, safeDay));
+  return next.toISOString().slice(0, 10);
+}
+
 export function creditView(row: CreditAccountRow) {
   const limit = Number(row.credit_limit_cents);
   const balance = Number(row.balance_cents);
@@ -69,6 +76,7 @@ export function creditView(row: CreditAccountRow) {
     available: formatMoney(limit - balance),
     apr_bps: row.apr_bps,
     statement_day: row.statement_day,
+    next_statement_date: nextStatementDate(row.statement_day),
     status: row.status,
     opened_at: row.opened_at,
   };
@@ -334,13 +342,16 @@ export async function cashAdvance(
   if (!keyText || !/^\d{4}$/.test(pin)) fail("invalid_credentials", "Wrong card or PIN", 401);
   const now = input.now ?? new Date();
   const rawKey = typeof input.idempotencyKey === "string" && input.idempotencyKey.length >= 8 && input.idempotencyKey.length <= 100 ? input.idempotencyKey : null;
-  return db.tx(async (q) => {
+  const result = await db.tx<any>(async (q) => {
     const card = await cardByKey(q, config, keyText, true);
-    if (!card || !safeEqual(pinHash(config.secret, card.id, pin), card.pin_hash)) fail("invalid_credentials", "Wrong card or PIN", 401);
+    if (!card) fail("invalid_credentials", "Wrong card or PIN", 401);
     if (card.kind === "debit") fail("not_a_credit_card", "Use a credit card for a cash advance", 403);
+    if (card.pin_locked) fail("card_locked", LOCKED_MESSAGE, 403);
     if (card.status === "frozen") fail("card_frozen", "This card is frozen", 403);
     if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 403);
     if (cardExpired(card, now)) fail("card_expired", "This card has expired", 403);
+    const pinCheck = await verifyCardPin(q, config, card, pin);
+    if (!pinCheck.ok) return { pinFailed: true, locked: pinCheck.locked };
 
     const idemKey = rawKey ? `cashadv:${card.id}:${rawKey}` : null;
     if (idemKey) {
@@ -423,8 +434,18 @@ export async function cashAdvance(
     );
     const after = (await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1", [credit.id])).rows[0];
     await notify(q, card.member_id, "cash_advance", "Cash advance", `You took a cash advance of ${formatMoney(amount)} with your ${CARD_KIND_NAMES[card.kind] || "card"}. Fee ${formatMoney(fee)}. New credit balance ${formatMoney(Number(after.balance_cents))}.`);
+    if (card.member_id) await addEvent(q, { kind: "cash_advance", title: "Cash advance", body: `${formatMoney(amount)} cash advance with card ending ${card.last4}. Fee ${formatMoney(fee)}.`, memberId: card.member_id, source: "game" });
+    const alertAt = Number(await getSetting<number>(q, "alert_cash_advance_cents", 50000));
+    if (alertAt > 0 && amount >= alertAt) {
+      await addAlert(q, { kind: "big_cash_advance", title: "Big cash advance", body: `${formatMoney(amount)} cash advance on card ${card.id} ending ${card.last4} by member ${card.member_id ?? "?"}.`, memberId: card.member_id, cardId: card.id });
+    }
     return { tx_id: res.txId, replayed: false, amount_cents: amount, fee_cents: fee, total_cents: amount + fee, credit: creditView(after), notes: issued };
   });
+  if ("pinFailed" in result) {
+    if (result.locked) fail("card_locked", LOCKED_MESSAGE, 403);
+    fail("invalid_credentials", "Wrong card or PIN", 401);
+  }
+  return result;
 }
 
 export async function runCreditStatements(db: Db, now = new Date()) {

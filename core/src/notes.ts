@@ -5,6 +5,7 @@ import { hmacHex, safeEqual } from "./crypto.js";
 import { post, GL } from "./ledger.js";
 import { getSetting } from "./tiers.js";
 import { notify } from "./notifications.js";
+import { addEvent } from "./events.js";
 import { accountView, type AccountRow } from "./bank.js";
 
 export async function noteDenominations(q: Queryable): Promise<number[]> {
@@ -77,7 +78,7 @@ export async function issueNote(db: Db, config: Config, input: { memberId: strin
   });
 }
 
-export async function redeemNote(db: Db, config: Config, input: { memberId: string; serial?: unknown; code?: unknown; accountId?: unknown; now?: Date }) {
+export async function redeemNote(db: Db, config: Config, input: { memberId: string; serial?: unknown; code?: unknown; accountId?: unknown; channel?: unknown; now?: Date }) {
   const serial = String(input.serial ?? "").trim().toUpperCase();
   const code = String(input.code ?? "").trim().toUpperCase();
   const now = input.now ?? new Date();
@@ -109,6 +110,7 @@ export async function redeemNote(db: Db, config: Config, input: { memberId: stri
     });
     await q.query("UPDATE notes SET status = 'redeemed', redeemed_at = $2, redeemed_account_id = $3 WHERE serial = $1", [note.serial, now, account.id]);
     await notify(q, input.memberId, "note_redeem", "Emerald Note redeemed", `${formatMoney(cents)} from note ${note.serial} went to your account ${account.id}.`);
+    await addEvent(q, { kind: "note_redeem", title: "Emerald Note redeemed", body: `${formatMoney(cents)} from note ${note.serial} went to account ${account.id}.`, memberId: input.memberId, source: String(input.channel ?? "web") === "game" ? "game" : "web" });
     const after = (await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [account.id])).rows[0];
     return { tx_id: res.txId, serial: note.serial, amount_cents: cents, amount: formatMoney(cents), account: accountView(after) };
   });

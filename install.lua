@@ -2,15 +2,16 @@ local BASE = "https://raw.githubusercontent.com/Pit2702/Emerald-Union-of-Credit/
 local args = { ... }
 
 local ROLES = {
-  { id = "atm", label = "ATM", note = "Member touchscreen. Debit disk sign-in, credit card cash advances, transfers, cheques and Emerald Notes. Needs a disk drive. No pairing code." },
-  { id = "carddesk", label = "Card Desk", note = "Writes card keys on member floppy disks. Member signs in with handle and password. Needs a disk drive. No pairing code." },
-  { id = "mint", label = "Mint and cheque desk", note = "Prints Emerald Notes, writes cheques and card disks for members. Needs a staff pairing code. Printer optional." },
+  { id = "atm", label = "ATM", note = "Member touchscreen. Debit disk sign-in, cash withdrawals, credit advances, transfers, cheques, PIN change and Emerald Notes. Needs a disk drive. Staff approve the pairing code." },
+  { id = "carddesk", label = "Card Desk", note = "Writes card keys on member floppy disks and replaces lost cards. Needs a disk drive. Staff approve the pairing code." },
+  { id = "mint", label = "Mint and cheque desk", note = "Prints Emerald Notes, writes cheques and card disks, and answers HelpDesk tickets. Needs a staff pairing code. Printer optional." },
   { id = "pos", label = "Pocket POS", note = "Card payments for a shopkeeper on a pocket computer. Reads the card disk. Pairing code approved in your member account." },
-  { id = "viewer", label = "Public dashboard", note = "Read-only economy board on a monitor. No pairing code." },
+  { id = "viewer", label = "Public dashboard", note = "Read-only economy board with charts, leaders and the notice of the day. Works on a monitor. Staff approve the pairing code." },
+  { id = "branch", label = "Branch board", note = "Big monitor board for a bank branch. Rotates rates, account types, news and leaders. Staff approve the pairing code." },
 }
 
 local CONFIG = "/.euc/config.json"
-local PAIR_KIND = { mint = "mint", pos = "pocket" }
+local PAIR_KIND = { atm = "atm", carddesk = "carddesk", mint = "mint", pos = "pocket", viewer = "viewer", branch = "branch" }
 
 local function paint(color, text)
   if term.isColor() then term.setTextColor(color) end
@@ -177,6 +178,10 @@ if not health or health.ok ~= true then
 end
 ok("Core is up: " .. tostring(health.name or "EUC Core") .. ", version " .. tostring(health.version or "?"))
 
+local location = ask("Location label (for example ATM at spawn)", existing and existing.location or roleInfo.label)
+or {}
+if type(location) == "table" then location = "" end
+
 head("Reading the file list (" .. ref .. ")")
 local mtext, merr = fetch(BASE .. ref .. "/manifest.lua")
 if not mtext then
@@ -226,6 +231,7 @@ local cfg = existing or {}
 cfg.role = roleId
 cfg.baseUrl = baseUrl
 cfg.version = manifest.version
+cfg.location = tostring(location or ""):sub(1, 60)
 
 local pairKind = PAIR_KIND[roleInfo.id]
 if pairKind then
@@ -241,10 +247,10 @@ if pairKind then
     print("")
     paint(colors.yellow, "  Pairing code: " .. started.code)
     print("")
-    if roleId == "mint" then
-      info("In the web staff console (/staff), find 'Approve a bank computer' and enter this code.")
-    else
+    if roleId == "pos" then
       info("In your member account (/app), open Settings, find 'Pair a pocket POS' and enter this code.")
+    else
+      info("In the web staff console (/staff), find 'Approve a bank computer' and enter this code.")
     end
     info("Waiting for approval. The code expires in 10 minutes.")
     local claimed = nil

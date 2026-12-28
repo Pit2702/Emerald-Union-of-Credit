@@ -6,6 +6,7 @@ import { getTier } from "./tiers.js";
 import { notify } from "./notifications.js";
 import { accountView, accountInsights, accountHistory, newAccountId, transfer, type AccountRow } from "./bank.js";
 import { createCard, cardDetail, cardView, type CardRow } from "./cards.js";
+import { addEvent } from "./events.js";
 
 interface CorpRow {
   id: string;
@@ -15,6 +16,7 @@ interface CorpRow {
   tier_id: string;
   treasury_account_id: string;
   status: string;
+  public_leaderboard: boolean;
   created_at: string;
 }
 
@@ -94,6 +96,7 @@ export async function corpDetail(q: Queryable, corpId: string) {
     industry: corp.industry,
     tier_id: corp.tier_id,
     status: corp.status,
+    public_leaderboard: Boolean(corp.public_leaderboard),
     created_at: corp.created_at,
     treasury: accountView(treasury),
     officers: officers.rows.map((o) => ({ member_id: o.member_id, handle: o.handle, role: o.role, title: o.title })),
@@ -324,7 +327,12 @@ export async function payInvoice(db: Db, input: { memberId: string; invoiceId?: 
       updated = (await q.query<InvoiceRow>("UPDATE invoices SET status = 'paid', paid_at = $2, payment_tx_id = $3 WHERE id = $1 RETURNING *", [invoice.id, now, res.txId])).rows[0];
       await notify(q, input.memberId, "invoice_paid", `Invoice ${invoice.number} paid`, `You paid ${formatMoney(amount)} to ${corp.name}.`);
       const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1 AND role IN ('director','treasurer')", [corp.id]);
-      for (const officer of officers.rows) await notify(q, officer.member_id, "invoice_paid", `Invoice ${invoice.number} paid`, `@${(await q.query<{ handle: string }>("SELECT handle FROM members WHERE id = $1", [input.memberId])).rows[0]?.handle ?? "A member"} paid ${formatMoney(amount)} to ${corp.name}.`);
+      const payerHandle = (await q.query<{ handle: string }>("SELECT handle FROM members WHERE id = $1", [input.memberId])).rows[0]?.handle ?? "A member";
+      for (const officer of officers.rows) {
+        await notify(q, officer.member_id, "invoice_paid", `Invoice ${invoice.number} paid`, `@${payerHandle} paid ${formatMoney(amount)} to ${corp.name}.`);
+        await addEvent(q, { kind: "invoice_paid", title: `Invoice ${invoice.number} paid`, body: `@${payerHandle} paid ${formatMoney(amount)} to ${corp.name}.`, memberId: officer.member_id });
+      }
+      await addEvent(q, { kind: "invoice_paid", title: `Invoice ${invoice.number} paid`, body: `You paid ${formatMoney(amount)} to ${corp.name} (invoice ${invoice.number}).`, memberId: input.memberId });
     }
     const after = (await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [source.id])).rows[0];
     return {
@@ -346,6 +354,15 @@ export async function voidInvoice(db: Db, input: { actorMemberId: string; corpId
     if (invoice.status !== "open") fail("invoice_closed", `This invoice is ${invoice.status}`, 409);
     const updated = await q.query<InvoiceRow>("UPDATE invoices SET status = 'void' WHERE id = $1 RETURNING *", [invoice.id]);
     return invoiceView(updated.rows[0]);
+  });
+}
+
+export async function setCorpLeaderboard(db: Db, input: { actorMemberId: string; corpId: string; isPublic?: unknown }) {
+  return db.tx(async (q) => {
+    await requireOfficer(q, input.corpId, input.actorMemberId, ["director", "treasurer"]);
+    const updated = await q.query<CorpRow>("UPDATE corporations SET public_leaderboard = $2 WHERE id = $1 RETURNING *", [input.corpId, Boolean(input.isPublic)]);
+    await notify(q, input.actorMemberId, "corp_leaderboard", "Public leaderboard changed", Boolean(input.isPublic) ? "Your corporation is now shown on the public leaders board." : "Your corporation is no longer shown on the public leaders board.");
+    return corpDetail(q, updated.rows[0].id);
   });
 }
 

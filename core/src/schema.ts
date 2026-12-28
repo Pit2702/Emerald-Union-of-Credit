@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -431,4 +431,55 @@ CREATE TABLE IF NOT EXISTS payroll_runs (
   tx_id text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_changes int NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_fails int NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS pin_locked boolean NOT NULL DEFAULT false;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS atm_daily_limit_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_written_at timestamptz;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_written_by text;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS disk_written_label text;
+ALTER TABLE card_tx DROP CONSTRAINT IF EXISTS card_tx_kind_check;
+ALTER TABLE card_tx ADD CONSTRAINT card_tx_kind_check CHECK (kind IN ('purchase','payment','refund','cash_advance','withdrawal'));
+
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS location text NOT NULL DEFAULT '';
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS app_version text NOT NULL DEFAULT '';
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS self_test jsonb;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS self_test_at timestamptz;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS rekey_requested boolean NOT NULL DEFAULT false;
+
+ALTER TABLE corporations ADD COLUMN IF NOT EXISTS public_leaderboard boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS events (
+  id bigserial PRIMARY KEY,
+  kind text NOT NULL,
+  title text NOT NULL,
+  body text NOT NULL DEFAULT '',
+  member_id text,
+  staff boolean NOT NULL DEFAULT false,
+  device_kind text,
+  device_id text,
+  source text NOT NULL DEFAULT 'web',
+  payload jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS events_member_idx ON events(member_id, id DESC);
+CREATE INDEX IF NOT EXISTS events_device_idx ON events(device_kind, device_id, id);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id bigserial PRIMARY KEY,
+  kind text NOT NULL,
+  severity text NOT NULL DEFAULT 'warn',
+  title text NOT NULL,
+  body text NOT NULL DEFAULT '',
+  member_id text,
+  card_id text,
+  account_id text,
+  device_id text,
+  status text NOT NULL DEFAULT 'open',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  resolved_by text
+);
+CREATE INDEX IF NOT EXISTS alerts_status_idx ON alerts(status, id DESC);
 `;

@@ -1,6 +1,7 @@
 import type { Db, Queryable } from "./db.js";
 import { fail, randomToken, sha256Hex, newId } from "./util.js";
 import { safeEqual } from "./crypto.js";
+import { addAlert } from "./events.js";
 
 export interface DeviceRow {
   id: string;
@@ -15,11 +16,17 @@ export interface DeviceRow {
   approved_by_id: string | null;
   created_at: string;
   approved_at: string | null;
+  last_seen_at: string | null;
+  location: string;
+  app_version: string;
+  self_test: { ok?: boolean; printer?: boolean; drive?: boolean; monitor?: boolean; note?: string } | null;
+  self_test_at: string | null;
+  rekey_requested: boolean;
 }
 
 const PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const MEMBER_DEVICE_KINDS = new Set(["pocket"]);
-export const BANK_DEVICE_KINDS = new Set(["branch", "atm", "kiosk", "mint", "viewer", "scoreboard"]);
+export const BANK_DEVICE_KINDS = new Set(["branch", "atm", "carddesk", "kiosk", "mint", "viewer", "scoreboard"]);
 
 function newPairCode(): string {
   const bytes = Buffer.from(randomToken(8).replace(/[^A-Za-z0-9]/g, "").padEnd(8, "A")).subarray(0, 8);
@@ -43,6 +50,12 @@ function deviceView(d: DeviceRow) {
     status: d.status,
     created_at: d.created_at,
     approved_at: d.approved_at,
+    last_seen_at: d.last_seen_at,
+    location: d.location ?? "",
+    app_version: d.app_version ?? "",
+    self_test: d.self_test ?? null,
+    self_test_at: d.self_test_at ?? null,
+    rekey_requested: Boolean(d.rekey_requested),
   };
 }
 
@@ -121,7 +134,56 @@ export async function listDevices(q: Queryable) {
 }
 
 export async function revokeDevice(db: Db, id: string) {
-  const res = await db.query("UPDATE devices SET status = 'revoked', token_hash = NULL WHERE id = $1 AND status <> 'revoked'", [id]);
+  const res = await db.query("UPDATE devices SET status = 'revoked', token_hash = NULL, rekey_requested = false WHERE id = $1 AND status <> 'revoked'", [id]);
   if (res.rowCount === 0) fail("device_not_found", "Device not found", 404);
   return { device_id: id, status: "revoked" };
+}
+
+export async function rekeyDevice(db: Db, id: string) {
+  const res = await db.query<DeviceRow>("UPDATE devices SET rekey_requested = true WHERE id = $1 AND status = 'active' RETURNING *", [id]);
+  if (!res.rows[0]) fail("device_not_found", "Active device not found", 404);
+  return { device: deviceView(res.rows[0]) };
+}
+
+export interface SelfTest {
+  ok: boolean;
+  printer: boolean;
+  drive: boolean;
+  monitor: boolean;
+  note: string;
+}
+
+export async function syncDevice(db: Db, device: DeviceRow, input: { location?: unknown; version?: unknown; self_test?: unknown }) {
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (typeof input.location === "string") {
+    params.push(input.location.trim().slice(0, 60));
+    sets.push(`location = $${params.length + 1}`);
+  }
+  if (typeof input.version === "string") {
+    params.push(input.version.trim().slice(0, 20));
+    sets.push(`app_version = $${params.length + 1}`);
+  }
+  let selfTest: SelfTest | null = null;
+  if (input.self_test && typeof input.self_test === "object") {
+    const st = input.self_test as Record<string, unknown>;
+    selfTest = { ok: st.ok !== false, printer: Boolean(st.printer), drive: Boolean(st.drive), monitor: Boolean(st.monitor), note: String(st.note ?? "").slice(0, 120) };
+    params.push(JSON.stringify(selfTest));
+    sets.push(`self_test = $${params.length + 1}::jsonb`);
+    sets.push("self_test_at = now()");
+  }
+  let newKey: string | null = null;
+  if (device.rekey_requested) {
+    newKey = `euc_dev_${randomToken(32)}`;
+    params.push(sha256Hex(newKey));
+    sets.push(`token_hash = $${params.length + 1}`);
+    sets.push("rekey_requested = false");
+  }
+  if (sets.length) await db.query(`UPDATE devices SET ${sets.join(", ")}, last_seen_at = now() WHERE id = $1`, [device.id, ...params]);
+  const updated = (await db.query<DeviceRow>("SELECT * FROM devices WHERE id = $1", [device.id])).rows[0];
+  const wasBad = Boolean(device.self_test && device.self_test.ok === false);
+  if (selfTest && !selfTest.ok && !wasBad) {
+    await addAlert(db, { kind: "device_defect", title: "Computer self-test failed", body: `${device.kind} "${device.label}" reported: ${selfTest.note || "a hardware check failed"}`, deviceId: device.id });
+  }
+  return { device: updated, newKey, selfTest };
 }

@@ -11,6 +11,7 @@
   let totpEnroll = null;
   let totpNotice = "";
   let cardsNotice = "";
+  const pollers = [];
 
   const byId = (id) => document.getElementById(id);
 
@@ -115,9 +116,10 @@
       if (!accountId || !window.EUCCharts) return;
       insightGrid.append(el("p", { class: "muted loading", text: "Building charts..." }));
       try {
-        const [ins, hist] = await Promise.all([
+        const [ins, hist, game] = await Promise.all([
           api("/v1/accounts/" + encodeURIComponent(accountId) + "/insights"),
           api("/v1/accounts/" + encodeURIComponent(accountId) + "/history?limit=60"),
+          api("/v1/accounts/" + encodeURIComponent(accountId) + "/game-activity"),
         ]);
         clear(insightGrid);
         const points = [...hist.entries].reverse().map((e) => ({
@@ -144,7 +146,26 @@
               slices: EUC.charts.topSlices(ins.categories),
               centerLabel: "Money out",
               centerValue: formatMoney(ins.totals.out_cents),
-            })));
+            })),
+          el("div", { class: "chart-card chart-wide" },
+            el("h3", { text: "In-game activity" }),
+            el("p", { class: "hint", text: "ATM withdrawals, card payments and Emerald Notes, last 180 days. Total " + game.totals.value + " in " + game.totals.count + " entries." }),
+            EUC.charts.bars({
+              groups: game.months.map((m) => ({ label: m.label, values: [m.in_cents, m.out_cents] })),
+              series: [{ name: "Money in", color: "#0f6742" }, { name: "Money out", color: "#c9a54e" }],
+              label: "In-game activity",
+            }),
+            (() => {
+              const list = el("div", { class: "entry-list", style: "margin-top: 10px;" });
+              if (!game.recent.length) list.append(el("p", { class: "muted small", text: "No in-game activity yet." }));
+              for (const item of game.recent.slice(0, 5)) {
+                list.append(el("div", { class: "history-row" },
+                  el("div", { class: "what" }, item.label + " " + item.amount + (item.memo ? " - " + item.memo : "")),
+                  el("div", { class: "meta", text: formatDate(item.created_at) }),
+                  el("div", { class: "row", style: "margin-top: 6px;" }, receiptLink(item.id, "Receipt PDF"))));
+              }
+              return list;
+            })()));
         insightLinks.append(el("a", { class: "btn ghost small", href: "/v1/accounts/" + encodeURIComponent(accountId) + "/history.csv", text: "Download activity (CSV)" }));
       } catch (e) {
         clear(insightGrid);
@@ -234,6 +255,33 @@
           class: "btn ghost small", type: "button", text: "Mark all as read",
           onclick: async () => { try { await api("/v1/notifications/read-all", { method: "POST", body: {} }); await renderAccounts(root); } catch (e) { showError(e.message); } },
         }))));
+
+    const feedBox = el("div", { class: "entry-list" });
+    const feedEmpty = el("p", { class: "muted small", text: "No live activity yet. Card payments, transfers and ATM actions show here as they happen." });
+    feedBox.append(feedEmpty);
+    const feedState = { cursor: null, busy: false };
+    async function pollFeed() {
+      if (feedState.busy || document.visibilityState === "hidden" || !document.body.contains(feedBox)) return;
+      feedState.busy = true;
+      try {
+        const res = await api("/v1/events?since=" + (feedState.cursor === null ? 0 : feedState.cursor));
+        feedState.cursor = res.cursor;
+        for (const ev of res.events) {
+          if (feedEmpty.parentNode) feedEmpty.remove();
+          feedBox.prepend(el("div", { class: "history-row" },
+            el("div", { class: "what" }, ev.title, ev.source === "game" ? el("span", { class: "pill", text: "in game", style: "margin-left: 6px;" }) : null),
+            el("div", { class: "meta", text: (ev.body ? ev.body + " / " : "") + formatDate(ev.created_at) })));
+        }
+        while (feedBox.children.length > 20) feedBox.removeChild(feedBox.lastChild);
+      } catch (e) { /* keep trying later */ }
+      feedState.busy = false;
+    }
+    pollFeed();
+    pollers.push(setInterval(pollFeed, 10000));
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" },
+      el("h2", { text: "Live activity" }),
+      el("p", { class: "hint", text: "The same feed as the game computers. Updates on its own while this page is open." }),
+      feedBox));
   }
 
   async function renderTransfers() {
@@ -555,6 +603,7 @@
       const details = el("div", { class: "card-details hidden", style: "margin-top: 8px;" });
       const diskHolder = el("div");
       const actions = el("div", { class: "actions" });
+      let limitsBox = null;
 
       if (c.status !== "cancelled") {
         actions.append(el("button", {
@@ -608,9 +657,22 @@
               const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/disk", { method: "POST", body: {} });
               clear(diskHolder);
               diskHolder.append(diskBox(c, res));
+              await loadProfile();
             } catch (e) { showError(e.message); }
           },
         }));
+        if (c.pin_locked) {
+          actions.append(el("button", {
+            class: "btn gold small", type: "button", text: "Unlock card",
+            onclick: async () => {
+              const pin = window.prompt("Card PIN (4 digits):");
+              if (pin === null) return;
+              const password = window.prompt("Your account password:");
+              if (password === null) return;
+              try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/unlock", { method: "POST", body: { pin: pin.trim(), password } }); cardsNotice = "Card unlocked. Wrong PIN tries were reset."; await renderCards(root); } catch (e) { showError(e.message); }
+            },
+          }));
+        }
         actions.append(el("button", {
           class: "btn danger small", type: "button", text: "Cancel card",
           onclick: async () => {
@@ -618,13 +680,44 @@
             try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/cancel", { method: "POST", body: {} }); cardsNotice = "Card cancelled."; await renderCards(root); } catch (e) { showError(e.message); }
           },
         }));
+        if (c.kind === "debit") {
+          const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "10", value: String(Math.round((c.daily_limit_cents || 0) / 100)), "aria-label": "Card spending limit" });
+          const atmInput = el("input", { type: "range", min: "0", max: "5000", step: "10", value: String(Math.round((c.atm_daily_limit_cents || 0) / 100)), "aria-label": "ATM withdrawal limit" });
+          const spendLabel = el("span", { class: "hint" });
+          const atmLabel = el("span", { class: "hint" });
+          const syncLabels = () => {
+            spendLabel.textContent = Number(spendInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(spendInput.value) * 100) + " a day";
+            atmLabel.textContent = Number(atmInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(atmInput.value) * 100) + " a day";
+          };
+          spendInput.addEventListener("input", syncLabels);
+          atmInput.addEventListener("input", syncLabels);
+          syncLabels();
+          const limMsg = el("p", { class: "msg" });
+          limitsBox = el("div", { class: "card-limits" },
+            el("h3", { text: "Daily limits for this card" }),
+            el("div", { class: "field" }, el("label", { text: "Card spending limit a day" }), el("div", { class: "row" }, spendInput, spendLabel)),
+            el("div", { class: "field" }, el("label", { text: "ATM withdrawal limit a day" }), el("div", { class: "row" }, atmInput, atmLabel)),
+            el("button", {
+              class: "btn ghost small", type: "button", text: "Save limits",
+              onclick: async () => {
+                setMsg(limMsg, "");
+                try {
+                  await api("/v1/cards/" + encodeURIComponent(c.id) + "/limits", { method: "POST", body: { daily_limit_cents: Number(spendInput.value) * 100, atm_daily_limit_cents: Number(atmInput.value) * 100 } });
+                  cardsNotice = "Card limits saved.";
+                  await renderCards(root);
+                } catch (e) { setMsg(limMsg, e.message, "error"); }
+              },
+            }),
+            limMsg);
+        }
       }
 
       box.append(
-        el("div", { class: "meta" }, el("span", { text: CARD_KIND_NAMES[c.kind] + " - " + (c.label || "") }), statusPill(c.status)),
+        el("div", { class: "meta" }, el("span", { text: CARD_KIND_NAMES[c.kind] + " - " + (c.label || "") }), statusPill(c.pin_locked && c.status === "active" ? "locked" : c.status)),
         el("div", { class: "num", text: "•••• •••• •••• " + c.last4 }),
         el("div", { class: "meta" }, el("span", { text: "Expires " + c.expiry }), el("span", { text: c.id })),
-        details, actions, diskHolder);
+        c.disk_written_at ? el("div", { class: "meta" }, el("span", { text: "Disk written: " + (c.disk_written_by === "carddesk" ? "Card Desk" : c.disk_written_by === "mint" ? "Mint desk" : "Online banking") + (c.disk_written_label ? " (" + c.disk_written_label + ")" : "") + " / " + formatDate(c.disk_written_at) })) : null,
+        details, limitsBox, actions, diskHolder);
       listBox.append(box);
     }
     root.append(listBox);
@@ -1081,6 +1174,10 @@
         el("p", { class: "hint", text: "Run the EUC installer on a pocket computer, pick Pocket POS and enter the code it shows here." }),
         el("div", { style: "margin-top: 10px;" }, pairForm, pairMsg)),
       el("section", { class: "card", style: "margin-top: 20px;" },
+        el("h2", { text: "Point of sale payments" }),
+        el("p", { class: "hint", text: "Your Pocket POS saves each payment in euc-pos-log.csv on the pocket computer. The same payments are listed here." }),
+        el("a", { class: "btn ghost small", href: "/v1/pos/log.csv", text: "Download POS payments (CSV)" })),
+      el("section", { class: "card", style: "margin-top: 20px;" },
         el("h2", { text: "More" }),
         el("p", { class: "small" }, el("a", { href: "/app#business", text: "Business banking" })),
         el("p", { class: "small" }, el("a", { href: "/helpdesk", text: "Public HelpDesk and FAQ" }))));
@@ -1105,6 +1202,7 @@
   }
 
   async function show() {
+    for (const timer of pollers.splice(0)) clearInterval(timer);
     const name = currentSection();
     for (const s of SECTIONS) byId("sec-" + s).classList.toggle("hidden", s !== name);
     for (const a of document.querySelectorAll("#sidenav a")) a.classList.toggle("active", a.dataset.section === name);

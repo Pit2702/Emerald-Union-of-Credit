@@ -5,7 +5,9 @@ import type { Db } from "./db.js";
 import type { Config } from "./config.js";
 import { AppError, fail, formatMoney } from "./util.js";
 import { resolveSession, type MemberRow, type StaffRow } from "./auth.js";
-import { resolveDevice, pairStart, pairApprove, pairClaim, listDevices, revokeDevice, type DeviceRow } from "./devices.js";
+import { resolveDevice, pairStart, pairApprove, pairClaim, listDevices, revokeDevice, rekeyDevice, syncDevice, type DeviceRow } from "./devices.js";
+import * as events from "./events.js";
+import * as atm from "./atm.js";
 import * as bank from "./bank.js";
 import { listTiers, getSetting } from "./tiers.js";
 import { verifyLedger } from "./ledger.js";
@@ -18,6 +20,8 @@ import * as statements from "./statements.js";
 import * as recurring from "./recurring.js";
 import * as notifications from "./notifications.js";
 import * as support from "./support.js";
+
+const CORE_VERSION = "12.2.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -177,7 +181,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     return {
       ok: true,
       name: "Emerald Union of Credit Core",
-      version: "12.1.0",
+      version: CORE_VERSION,
       time: new Date().toISOString(),
       ledger: { seq: Number(state.rows[0]?.seq ?? 0), head: state.rows[0]?.head_hash ?? "" },
     };
@@ -256,8 +260,17 @@ export function buildApp(options: { db: Db; config: Config }) {
     const { id } = request.params as { id: string };
     const q = queryOf(request);
     const limitValue = Math.min(200, Math.max(1, Number(q.limit ?? 50) || 50));
+    const offsetValue = Math.max(0, Math.floor(Number(q.offset ?? 0) || 0));
     await statements.accountForMember(db, id, member.id);
-    return { ok: true, ...(await bank.accountHistory(db, id, limitValue)) };
+    return { ok: true, ...(await bank.accountHistory(db, id, limitValue, offsetValue)) };
+  });
+
+  app.get("/v1/accounts/:id/game-activity", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const { id } = request.params as { id: string };
+    await statements.accountForMember(db, id, member.id);
+    return { ok: true, ...(await bank.gameActivity(db, id)) };
   });
 
   app.get("/v1/accounts/:id/insights", async (request) => {
@@ -288,6 +301,7 @@ export function buildApp(options: { db: Db; config: Config }) {
       amountCents: body.amount_cents,
       memo: body.memo,
       idempotencyKey: idem,
+      channel: body.channel,
     });
     return { ok: true, ...res };
   });
@@ -427,7 +441,8 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     asStaff(actor, ["teller", "manager", "admin"]);
     const { id } = request.params as { id: string };
-    return { ok: true, ...(await cards.issueCardDisk(db, config, { cardId: id, staff: true })) };
+    const body = bodyOf(request);
+    return { ok: true, ...(await cards.issueCardDisk(db, config, { cardId: id, staff: true, source: body.source === "game" ? "mint" : "web", label: typeof body.label === "string" ? body.label : "" })) };
   });
 
   app.get("/v1/staff/support/tickets", async (request) => {
@@ -471,6 +486,66 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...(await revokeDevice(db, id)) };
   });
 
+  app.get("/v1/staff/network", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    return {
+      ok: true,
+      core_version: CORE_VERSION,
+      devices: await listDevices(db),
+      alerts: await events.listOpenAlerts(db, "open"),
+      notice_of_day: await events.getNotice(db),
+    };
+  });
+
+  app.post("/v1/staff/devices/:id/rekey", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["manager", "admin"]);
+    const { id } = request.params as { id: string };
+    return { ok: true, ...(await rekeyDevice(db, id)) };
+  });
+
+  app.post("/v1/staff/alerts/:id/resolve", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["manager", "admin"]);
+    return { ok: true, ...(await events.resolveAlert(db, Number((request.params as { id: string }).id), staff.id)) };
+  });
+
+  app.get("/v1/staff/notice", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    return { ok: true, notice_of_day: await events.getNotice(db) };
+  });
+
+  app.post("/v1/staff/notice", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["manager", "admin"]);
+    return { ok: true, ...(await events.setNotice(db, bodyOf(request).text, staff.id)) };
+  });
+
+  app.post("/v1/staff/messages", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await events.sendStaffMessage(db, { deviceId: body.device_id, kind: body.kind, message: body.message, staffId: staff.id })) };
+  });
+
+  app.post("/v1/staff/cards/:id/freeze", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const card = await cards.freezeCard(db, { memberId: staff.id, cardId: (request.params as { id: string }).id, frozen: bodyOf(request).frozen !== false, staff: true });
+    return { ok: true, card };
+  });
+
+  app.get("/v1/staff/audit/activity", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["auditor", "manager", "admin"]);
+    const q = queryOf(request);
+    const source = typeof q.source === "string" && (q.source === "game" || q.source === "web") ? q.source : null;
+    const limitValue = Math.min(200, Math.max(1, Number(q.limit ?? 100) || 100));
+    return { ok: true, events: await events.auditEvents(db, source, limitValue) };
+  });
+
   app.post("/v1/pair/start", async (request) => {
     limit(`pair:${request.ip}`, 30, 600000);
     return { ok: true, ...(await pairStart(db, { kind: bodyOf(request).kind, label: bodyOf(request).label }, config.pairTtlSec)) };
@@ -491,7 +566,77 @@ export function buildApp(options: { db: Db; config: Config }) {
   app.get("/v1/device/me", async (request) => {
     const actor = await actorOf(request);
     const device = asDevice(actor);
-    return { ok: true, device: { id: device.id, kind: device.kind, label: device.label, owner_type: device.owner_type, owner_id: device.owner_id, status: device.status } };
+    return {
+      ok: true,
+      notice_of_day: await events.getNotice(db),
+      device: {
+        id: device.id,
+        kind: device.kind,
+        label: device.label,
+        owner_type: device.owner_type,
+        owner_id: device.owner_id,
+        status: device.status,
+        location: device.location ?? "",
+        last_seen_at: device.last_seen_at,
+      },
+    };
+  });
+
+  app.post("/v1/device/sync", async (request) => {
+    limit(`devsync:${request.ip}`, 600, 60000);
+    const actor = await actorOf(request);
+    const device = asDevice(actor);
+    const body = bodyOf(request);
+    const synced = await syncDevice(db, device, { location: body.location, version: body.version, self_test: body.self_test });
+    const ev = await events.deviceEvents(db, device, body.since);
+    return {
+      ok: true,
+      cursor: ev.cursor,
+      events: ev.events,
+      notice_of_day: await events.getNotice(db),
+      rekeyed: synced.newKey !== null,
+      device_key: synced.newKey ?? undefined,
+      location: synced.device.location,
+    };
+  });
+
+  const asMintDevice = (actor: Actor) => {
+    const device = asDevice(actor);
+    if (device.kind !== "mint") fail("forbidden", "Only a mint and cheque desk computer can do that", 403);
+    return device;
+  };
+
+  app.get("/v1/device/tickets", async (request) => {
+    const actor = await actorOf(request);
+    asMintDevice(actor);
+    const q = queryOf(request);
+    const status = q.status === "open" || q.status === "answered" || q.status === "closed" ? q.status : null;
+    return { ok: true, tickets: await support.listAllTickets(db, status, 100) };
+  });
+
+  app.get("/v1/device/tickets/:id", async (request) => {
+    const actor = await actorOf(request);
+    asMintDevice(actor);
+    return { ok: true, ...(await support.getTicketForStaff(db, (request.params as { id: string }).id)) };
+  });
+
+  app.post("/v1/device/tickets/:id/messages", async (request) => {
+    const actor = await actorOf(request);
+    const device = asMintDevice(actor);
+    const body = bodyOf(request);
+    return { ok: true, ...(await support.addStaffMessage(db, { staffId: String(device.approved_by_id || device.id), id: (request.params as { id: string }).id, body: body.message, close: body.close })) };
+  });
+
+  app.get("/v1/device/pos/summary", async (request) => {
+    const actor = await actorOf(request);
+    const device = asDevice(actor);
+    if (device.kind !== "pocket" || device.owner_type !== "member" || !device.owner_id) fail("forbidden", "This device cannot take card payments", 403);
+    const rows = await db.query<{ today: string; count: string }>(
+      "SELECT COALESCE(SUM(ct.amount_cents), 0) AS today, COUNT(*) AS count FROM card_tx ct JOIN accounts a ON a.id = ct.merchant_account_id WHERE ct.kind = 'purchase' AND a.member_id = $1 AND a.kind = 'checking' AND ct.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
+      [device.owner_id],
+    );
+    const today = Number(rows.rows[0]?.today ?? 0);
+    return { ok: true, today_cents: today, today: formatMoney(today), count: Number(rows.rows[0]?.count ?? 0), notice_of_day: await events.getNotice(db) };
   });
 
   const memberByHandle = async (handleInput: unknown) => {
@@ -547,11 +692,18 @@ export function buildApp(options: { db: Db; config: Config }) {
     };
   });
 
+  app.get("/v1/public/board", async () => ({ ok: true, ...(await bank.publicBoard(db, CORE_VERSION)) }));
+
   app.post("/v1/cards/signin", async (request, reply) => {
     limit(`cardsignin:${request.ip}`, 30, 600000);
     const res = await cards.cardSignin(db, config, bodyOf(request), config.sessionTtlSec);
     setSessionCookie(reply, res.session.token);
     return { ok: true, member: bank.memberView(res.member), card: res.card, session: res.session.token, expires_at: res.session.expiresAt };
+  });
+
+  app.post("/v1/cards/lookup", async (request) => {
+    limit(`cardlookup:${request.ip}`, 180, 600000);
+    return { ok: true, ...(await cards.lookupCardForPos(db, config, { card_key: bodyOf(request).card_key })) };
   });
 
   app.get("/v1/cards", async (request) => {
@@ -599,7 +751,32 @@ export function buildApp(options: { db: Db; config: Config }) {
   app.post("/v1/cards/:id/disk", async (request) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
-    return { ok: true, ...(await cards.issueCardDisk(db, config, { cardId: (request.params as { id: string }).id, memberId: member.id })) };
+    const body = bodyOf(request);
+    const source = body.source === "carddesk" ? "carddesk" : "web";
+    return { ok: true, ...(await cards.issueCardDisk(db, config, { cardId: (request.params as { id: string }).id, memberId: member.id, source, label: typeof body.label === "string" ? body.label : "" })) };
+  });
+
+  app.post("/v1/cards/:id/limits", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const card = await cards.setCardLimits(db, { memberId: member.id, cardId: (request.params as { id: string }).id, dailyLimitCents: body.daily_limit_cents, atmLimitCents: body.atm_daily_limit_cents });
+    return { ok: true, card };
+  });
+
+  app.post("/v1/cards/:id/unlock", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const card = await cards.unlockCard(db, config, { memberId: member.id, cardId: (request.params as { id: string }).id, pin: body.pin, password: body.password });
+    return { ok: true, card };
+  });
+
+  app.post("/v1/cards/:id/replace-disk", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    return { ok: true, ...(await cards.replaceCardDisk(db, config, { memberId: member.id, cardId: (request.params as { id: string }).id, pin: body.pin, source: "carddesk", label: typeof body.label === "string" ? body.label : "" })) };
   });
 
   app.post("/v1/cards/:id/replace", async (request) => {
@@ -619,6 +796,25 @@ export function buildApp(options: { db: Db; config: Config }) {
       amountCents: body.amount_cents,
       idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
     });
+    return { ok: true, ...res };
+  });
+
+  app.post("/v1/atm/withdraw", async (request) => {
+    limit(`atmwithdraw:${request.ip}`, 30, 600000);
+    const body = bodyOf(request);
+    const res = await atm.atmWithdraw(db, config, {
+      cardKey: body.card_key,
+      pin: body.pin,
+      amountCents: body.amount_cents,
+      idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
+    });
+    return { ok: true, ...res };
+  });
+
+  app.post("/v1/atm/pin", async (request) => {
+    limit(`atmpin:${request.ip}`, 20, 600000);
+    const body = bodyOf(request);
+    const res = await cards.changePinAtAtm(db, config, { cardKey: body.card_key, pin: body.pin, newPin: body.new_pin });
     return { ok: true, ...res };
   });
 
@@ -651,6 +847,29 @@ export function buildApp(options: { db: Db; config: Config }) {
       idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
     });
     return { ok: true, ...res };
+  });
+
+  const csvCell = (value: unknown) => {
+    const text = String(value ?? "");
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+
+  app.get("/v1/pos/log.csv", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const rows = await db.query<{ created_at: string; amount_cents: string; memo: string; last4: string; tx_id: string }>(
+      "SELECT ct.created_at, ct.amount_cents, t.memo, c.last4, ct.tx_id FROM card_tx ct JOIN accounts a ON a.id = ct.merchant_account_id JOIN ledger_tx t ON t.id = ct.tx_id JOIN cards c ON c.id = ct.card_id WHERE ct.kind = 'purchase' AND a.member_id = $1 AND a.kind = 'checking' ORDER BY ct.created_at DESC LIMIT 1000",
+      [member.id],
+    );
+    const csv = ["date,amount,amount_cents,memo,card_last4,tx_id", ...rows.rows.map((r) => [r.created_at, formatMoney(Number(r.amount_cents)), r.amount_cents, r.memo, r.last4, r.tx_id].map(csvCell).join(","))].join("\n");
+    return reply.type("text/csv; charset=utf-8").header("content-disposition", 'attachment; filename="euc-pos-payments.csv"').send(csv);
+  });
+
+  app.get("/v1/events", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const q = queryOf(request);
+    return { ok: true, ...(await events.memberEvents(db, member.id, q.since)) };
   });
 
   app.get("/v1/credit", async (request) => {
@@ -725,7 +944,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const member = asMember(actor);
     const body = bodyOf(request);
-    const res = await notes.redeemNote(db, config, { memberId: member.id, serial: body.serial, code: body.code, accountId: body.account_id });
+    const res = await notes.redeemNote(db, config, { memberId: member.id, serial: body.serial, code: body.code, accountId: body.account_id, channel: body.channel });
     return { ok: true, ...res };
   });
 
@@ -879,6 +1098,13 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...(await corps.corpOverview(db, (request.params as { id: string }).id, member.id)) };
   });
 
+  app.post("/v1/corporations/:id/leaderboard", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const corporation = await corps.setCorpLeaderboard(db, { actorMemberId: member.id, corpId: (request.params as { id: string }).id, isPublic: bodyOf(request).is_public === true });
+    return { ok: true, corporation };
+  });
+
   app.post("/v1/corporations/:id/transfers", async (request) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
@@ -968,6 +1194,12 @@ export function buildApp(options: { db: Db; config: Config }) {
     const body = bodyOf(request);
     const target = await memberByHandle(body.handle);
     const res = await notes.issueNote(db, config, { memberId: target.id, accountId: body.account_id, denominationCents: body.denomination_cents });
+    await events.addEvent(db, { kind: "note_issue", title: "Emerald Note printed", body: `${res.note.denomination} note ${res.note.serial} was given to @${target.handle}.`, memberId: target.id, source: body.channel === "game" ? "game" : "web" });
+    const recent = await db.query<{ count: string }>("SELECT COUNT(*) AS count FROM notes WHERE issued_at >= now() - interval '10 minutes'");
+    const surge = Number(await getSetting<number>(db, "note_alert_count", 10));
+    if (surge > 0 && Number(recent.rows[0]?.count ?? 0) === surge) {
+      await events.addAlert(db, { kind: "note_surge", title: "Many Emerald Notes printed", body: `${surge} notes were printed in 10 minutes. Last: ${res.note.serial} (${res.note.denomination}) for @${target.handle}.`, memberId: target.id });
+    }
     return reply.code(201).send({ ok: true, ...res, holder: target.handle });
   });
 
@@ -986,6 +1218,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     const body = bodyOf(request);
     const target = await memberByHandle(body.handle);
     const res = await cheques.issueCheque(db, config, { memberId: target.id, accountId: body.account_id, payeeHandle: body.payee_handle, amountCents: body.amount_cents, memo: body.memo });
+    await events.addEvent(db, { kind: "cheque_issue", title: "Cheque written", body: `Cheque ${res.cheque.id} for ${res.cheque.amount} to @${String(body.payee_handle ?? "").replace(/^@/, "")}.`, memberId: target.id, source: body.channel === "game" ? "game" : "web" });
     return reply.code(201).send({ ok: true, ...res });
   });
 
