@@ -383,8 +383,6 @@ CREATE TABLE IF NOT EXISTS card_tx (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS card_tx_card_idx ON card_tx(card_id, created_at DESC);
-ALTER TABLE card_tx DROP CONSTRAINT IF EXISTS card_tx_kind_check;
-ALTER TABLE card_tx ADD CONSTRAINT card_tx_kind_check CHECK (kind IN ('purchase','payment','refund','cash_advance'));
 
 CREATE TABLE IF NOT EXISTS support_tickets (
   id text PRIMARY KEY,
