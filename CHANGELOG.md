@@ -12,6 +12,9 @@ Features
 - Website motion: cards, tiles and boxes fade and rise in while scrolling; buttons have a gloss shine on hover; cards, tiles, boxes and accounts lift on hover; the header drifts slowly; page heads have a sheen; live stats count up; tabs and sections animate. All motion stops when the user asks for reduced motion.
 - Readability: larger base font, more line height, larger table and form text, darker muted text, larger inputs and buttons, and a wider content area.
 
+Fixes
+- PDF text no longer loses letters. A bad text filter replaced many normal letters and symbols with `?` in statements, receipts and invoices. The filter now keeps all printable ASCII and Latin-1 text.
+
 ## 12.0.0
 
 Account types, cards on disks, credit requests, Credit Plus, cash advances, PDFs, new dashboard and HelpDesk

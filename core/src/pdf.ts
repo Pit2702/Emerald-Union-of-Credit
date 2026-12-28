@@ -32,7 +32,10 @@ function ascii(value: string): string {
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"')
     .replace(/[\u2013\u2014]/g, "-")
-    .replace(/[^\\x20-\\x7e]/g, "?");
+    .replace(/[\u2022\u00b7]/g, "-")
+    .replace(/\u20ac/g, "EUR ")
+    .replace(/\u00a3/g, "GBP ")
+    .replace(/[^\x20-\x7e\xa0-\xff]/g, "?");
 }
 
 function escapeText(value: string): string {
