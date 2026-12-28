@@ -1,5 +1,10 @@
 # Changelog
 
+## 12.5.3
+
+Fixes
+- Printed papers now print all their lines. The printer `write` call does not make a new line for `\n`, so every line was written on the first row. `ui.printPaper` now puts each line on its own row with `setCursorPos(1, row)`. Long lines wrap to the printer page width (25 characters), and papers longer than one page (21 rows) continue on more pages with "(1/2)" style page numbers in the title. If the printer runs out of ink or paper, the call returns false so the screen shows the print error. This fixes ATM receipts, Emerald bills, cheques and cheque desk papers.
+
 ## 12.5.2
 
 Fixes

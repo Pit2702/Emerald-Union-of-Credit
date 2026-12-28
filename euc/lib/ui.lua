@@ -785,19 +785,75 @@ function M.accountPick(accounts, opts)
   return nil
 end
 
+local function wrapPaperLine(text, width)
+  text = tostring(text or ""):gsub("\r", "")
+  if text == "" then
+    return { "" }
+  end
+  local out = {}
+  while #text > width do
+    local cut = width
+    local head = text:sub(1, width)
+    local space = head:match("^.*()%s")
+    if space and space > 1 then
+      cut = space - 1
+    end
+    local part = text:sub(1, cut):gsub("%s+$", "")
+    out[#out + 1] = part
+    text = text:sub(cut + 1):gsub("^%s+", "")
+  end
+  if text ~= "" or #out == 0 then
+    out[#out + 1] = text
+  end
+  return out
+end
+
 function M.printPaper(title, lines)
   local printer = peripheral.find("printer")
   if not printer then
     return false
   end
   local ok, done = pcall(function()
-    if printer.newPage() == false then
-      return false
+    local width, height = 25, 21
+    if printer.getPageSize then
+      local okSize, w, h = pcall(printer.getPageSize)
+      if okSize and tonumber(w) and tonumber(h) and tonumber(w) > 0 and tonumber(h) > 0 then
+        width = math.floor(tonumber(w))
+        height = math.floor(tonumber(h))
+      end
     end
-    printer.setPageTitle(title)
-    printer.write(table.concat(lines, "\n") .. "\n")
-    if printer.endPage() == false then
-      return false
+    local rows = {}
+    for _, line in ipairs(lines or {}) do
+      local wrapped = wrapPaperLine(line, width)
+      for _, part in ipairs(wrapped) do
+        rows[#rows + 1] = part
+      end
+    end
+    if #rows == 0 then
+      rows = { "" }
+    end
+    local totalPages = math.ceil(#rows / height)
+    for page = 1, totalPages do
+      if printer.newPage() == false then
+        return false
+      end
+      local pageTitle = tostring(title or "EUC")
+      if totalPages > 1 then
+        pageTitle = pageTitle .. " (" .. tostring(page) .. "/" .. tostring(totalPages) .. ")"
+      end
+      pcall(printer.setPageTitle, pageTitle)
+      local from = (page - 1) * height + 1
+      local to = math.min(#rows, page * height)
+      for i = from, to do
+        local text = rows[i]
+        if text ~= "" then
+          printer.setCursorPos(1, i - from + 1)
+          printer.write(text)
+        end
+      end
+      if printer.endPage() == false then
+        return false
+      end
     end
     return true
   end)

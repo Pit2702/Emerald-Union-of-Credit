@@ -1,13 +1,13 @@
 return {
-  version = "12.5.2",
+  version = "12.5.3",
   files = {
     { path = "euc/boot.lua", dest = "/.euc/boot.lua", size = 1008, sha = "016ad9c1eeb64bc3db3172a00736005914bf6dfda4af0b60221912da429cf7aa", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
-    { path = "euc/lib/defaults.lua", dest = "/.euc/lib/defaults.lua", size = 82, sha = "a0a0247526e6a9cf38fba0cdfd0e7485cfb9f15c5d66c2ba4100fea508188e18", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
+    { path = "euc/lib/defaults.lua", dest = "/.euc/lib/defaults.lua", size = 82, sha = "0c701b7699f65268b6c891c55847af1620cc644ca496f00b8b2f01ce4a9e2ac3", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
     { path = "euc/lib/disk.lua", dest = "/.euc/lib/disk.lua", size = 1868, sha = "2548bf0a87924b780fc96410e2735fc1059f42b19d082094dd2b1d5b808d6d67", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
     { path = "euc/lib/http.lua", dest = "/.euc/lib/http.lua", size = 3816, sha = "abc7ebcb739b134b0cca53af5d47c7cf8ee4729697f4c52feffb3ca6aff3c1be", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
     { path = "euc/lib/store.lua", dest = "/.euc/lib/store.lua", size = 642, sha = "21e920035da2bb2db8c0c9bde5ce67789426763c9bb1a815c3a4a3fba06874ef", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
     { path = "euc/lib/sync.lua", dest = "/.euc/lib/sync.lua", size = 3672, sha = "156e1baabfddbc5ccfa1b3b5014d1998c822ce4f13c3e23b3eda78e02936e112", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
-    { path = "euc/lib/ui.lua", dest = "/.euc/lib/ui.lua", size = 25954, sha = "479ac49cc1183e39612875cd70f536f92af2e3b9ed47e93c4f485a24aa163ae7", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
+    { path = "euc/lib/ui.lua", dest = "/.euc/lib/ui.lua", size = 27577, sha = "fd58860dd3585eb3b224149549b938262addd63cb8015c9b94e60407b9bd698c", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
     { path = "euc/lib/update.lua", dest = "/.euc/lib/update.lua", size = 2911, sha = "5a10ce764c6095aefc73cd3a2eafe1c16168378c7ba7077b4dfe83a680134c53", roles = { "atm", "branch", "carddesk", "mint", "pos", "viewer" } },
     { path = "euc/roles/atm.lua", dest = "/.euc/roles/atm.lua", size = 19767, sha = "dc8577cb8327bdcd21a6517de1f8e19bf091be7a66ae9df66569be3d6797687a", roles = { "atm" } },
     { path = "euc/roles/branch.lua", dest = "/.euc/roles/branch.lua", size = 7370, sha = "3b6bf59742cfd80875f6b95a403937b45d069dc71e052e088c228d858d26625c", roles = { "branch" } },
