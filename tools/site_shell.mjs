@@ -29,7 +29,7 @@ export function foot() {
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
@@ -52,7 +52,7 @@ export function foot() {
 }
 
 export function page({ title, desc, active = "", body, scripts = ["public.js"] }) {
-  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.4.0"></script>`).join("\n");
+  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.5.0"></script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -61,7 +61,7 @@ export function page({ title, desc, active = "", body, scripts = ["public.js"] }
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.4.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.5.0">
 </head>
 <body>
 ${mast(active)}
@@ -70,7 +70,7 @@ ${body}
 
 ${foot()}
 
-<script src="/assets/common.js?v=12.4.0"></script>
+<script src="/assets/common.js?v=12.5.0"></script>
 ${scriptTags}
 </body>
 </html>

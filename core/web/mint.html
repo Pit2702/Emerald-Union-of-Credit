@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mint and cheques | Emerald Union of Credit</title>
+<title>Cheque desk | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.4.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.5.0">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Staff</span></a>
   <nav class="nav">
     <a href="/staff">Staff console</a>
-    <a class="active" href="/mint">Mint and cheques</a>
+    <a class="active" href="/mint">Cheque desk</a>
     <a href="/">Public page</a>
   </nav>
 </header>
 
 <main class="wrap">
   <section id="mint-login" class="card login-card">
-    <h2>Mint and cheque desk</h2>
-    <p class="muted small">Staff sign-in. Tellers, managers and admins can print Emerald Notes and cheques for members. Auditors can view the lists.</p>
+    <h2>Cheque desk</h2>
+    <p class="muted small">Staff sign-in. Tellers, managers and admins can write cheques for members. Auditors can view the lists. Emerald bills are paid out only by ATMs when a member withdraws cash.</p>
     <form id="mint-login-form" class="stack">
       <div class="field">
         <label for="mint-handle">Staff handle</label>
@@ -43,7 +43,7 @@
     <section class="card wide">
       <div class="summary" style="margin-bottom: 0;">
         <div>
-          <p class="eyebrow dark">Mint and cheque desk</p>
+          <p class="eyebrow dark">Cheque desk</p>
           <h1 id="mint-who">Staff</h1>
           <p class="muted small" id="mint-role" style="margin: 4px 0 0;"></p>
         </div>
@@ -51,33 +51,9 @@
       </div>
     </section>
 
-    <section class="card" id="note-desk">
-      <h2>Print an Emerald Note</h2>
-      <p class="muted small">The note value is taken from the member's checking account and held by the union until someone redeems the note.</p>
-      <form id="note-issue-form" class="stack">
-        <div class="row">
-          <div class="field grow">
-            <label for="ni-handle">Member handle</label>
-            <input id="ni-handle" placeholder="handle" autocomplete="off" required>
-          </div>
-          <div class="field grow">
-            <label for="ni-denom">Value</label>
-            <select id="ni-denom" required></select>
-          </div>
-        </div>
-        <div class="field">
-          <label for="ni-account">Take from account (optional)</label>
-          <input id="ni-account" placeholder="ACC-123456, leave empty for their checking" autocomplete="off">
-        </div>
-        <button class="btn gold" type="submit">Print note</button>
-        <p class="msg" id="note-issue-msg" role="status"></p>
-      </form>
-      <div id="note-print"></div>
-    </section>
-
     <section class="card" id="cheque-desk">
       <h2>Write a cheque for a member</h2>
-      <p class="muted small">The cheque is drawn on the member's checking account and made out to the payee handle.</p>
+      <p class="muted small">The cheque is drawn on the member's checking account. A certified cheque needs a payee handle, only that member can deposit it, and the money is held by the Union at once. A personal cheque has no payee and anyone can deposit it.</p>
       <form id="cheque-issue-form" class="stack">
         <div class="row">
           <div class="field grow">
@@ -85,8 +61,15 @@
             <input id="ci-handle" placeholder="handle" autocomplete="off" required>
           </div>
           <div class="field grow">
-            <label for="ci-payee">Pay to (handle)</label>
-            <input id="ci-payee" placeholder="handle" autocomplete="off" required>
+            <label for="ci-kind">Cheque kind</label>
+            <select id="ci-kind">
+              <option value="certified">Certified (payee only)</option>
+              <option value="personal">Personal (anyone can deposit)</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="ci-payee">Pay to (handle, certified only)</label>
+            <input id="ci-payee" placeholder="handle" autocomplete="off">
           </div>
         </div>
         <div class="row">
@@ -111,7 +94,8 @@
 
     <section class="card wide">
       <div class="summary" style="margin-bottom: 0;">
-        <h2>Emerald Notes registry</h2>
+        <h2>Emerald bills registry</h2>
+        <p class="muted small" style="margin: 4px 0 0;">Bills are paid out only by ATMs on cash withdrawal. This list is for checking bill serials.</p>
         <div class="row">
           <div class="field">
             <label for="notes-status">Status</label>
@@ -155,7 +139,7 @@
       <div class="table-wrap">
         <table id="cheques-table">
           <thead>
-            <tr><th>Cheque</th><th>Drawer</th><th>Pay to</th><th class="num">Amount</th><th>Memo</th><th>Status</th><th>Issued</th></tr>
+            <tr><th>Cheque</th><th>Kind</th><th>Drawer</th><th>Pay to</th><th class="num">Amount</th><th>Memo</th><th>Status</th><th>Issued</th></tr>
           </thead>
           <tbody></tbody>
         </table>
@@ -169,13 +153,13 @@
     <span>Emerald Union of Credit Online Banking.</span>
     <nav>
       <a href="/staff">Staff console</a>
-      <a href="/mint">Mint and cheques</a>
+      <a href="/mint">Cheque desk</a>
       <a href="/">Public page</a>
     </nav>
   </div>
 </footer>
 
-<script src="/assets/common.js?v=12.4.0"></script>
-<script src="/assets/mint.js?v=12.4.0"></script>
+<script src="/assets/common.js?v=12.5.0"></script>
+<script src="/assets/mint.js?v=12.5.0"></script>
 </body>
 </html>

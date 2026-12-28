@@ -8,7 +8,7 @@ const LIMIT_HEAD = '<thead><tr><th>Account type</th><th class="num">Debit card a
 
 files["index.html"] = page({
   title: "Emerald Union of Credit | Member banking, open 24 hours",
-  desc: "The Emerald Union of Credit is a member-owned bank for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking, open around the clock.",
+  desc: "The Emerald Union of Credit is a member-owned bank for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, open around the clock.",
   active: "home",
   scripts: ["public.js", "index.js"],
   body: `<section class="hero">
@@ -16,7 +16,7 @@ files["index.html"] = page({
     <div>
       <p class="eyebrow">Member owned. Open 24 hours.</p>
       <h1>A member-owned bank<br>for the realm.</h1>
-      <p class="lead">Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald Notes and business banking. The Union keeps its books outside the game, so your money keeps working while the server is off.</p>
+      <p class="lead">Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking. The Union keeps its books outside the game, so your money keeps working while the server is off.</p>
       <div class="hero-actions">
         <a class="btn gold" href="/open">Open an account</a>
         <a class="btn ghost-light" href="/personal">See personal banking</a>
@@ -65,7 +65,7 @@ files["index.html"] = page({
       <div class="service"><h3>Account types</h3><p>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account. Daily interest, monthly fees and a PDF statement for every month.</p></div>
       <div class="service"><h3>Cards and disks</h3><p>The Emerald Card debit card, the Credit Card and the Credit Plus card live on floppy disks. Use the card PIN at an ATM or a Pocket POS.</p></div>
       <div class="service"><h3>Credit and Credit Plus</h3><p>Send a credit request from online banking. Staff approve it or offer a lower limit. Credit Plus is a gold-disk credit line for Freedom Plus and Century Checking members.</p></div>
-      <div class="service"><h3>Cheques and Emerald Notes</h3><p>Cheques are paper items written and printed at the Mint desk. Emerald Notes are printed cash for the game, paid out by the ATM and redeemed for their full value.</p></div>
+      <div class="service"><h3>Cheques and Emerald bills</h3><p>Cheques are paper items: members write personal or certified cheques at an ATM, and staff write them at the cheque desk. Emerald bills are printed cash, paid out by ATMs only and redeemed on the web for their full value.</p></div>
       <div class="service"><h3>Transfers and PDFs</h3><p>Move money with a step-by-step wizard: your own accounts, a member handle or an account number. Download statements and single receipts as PDF files.</p></div>
       <div class="service"><h3>HelpDesk</h3><p>Answers to common questions, and a ticket you can send straight to staff from online banking. Credit Plus members get priority.</p></div>
     </div>
@@ -98,7 +98,7 @@ files["index.html"] = page({
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
     ${linkBox("Products", [["/personal", "Personal banking"], ["/business-banking", "Business banking"], ["/emerald-card", "Cards"], ["/borrowing", "Credit and Credit Plus"], ["/rates", "Rates & Fees"]])}
-    ${box("The Union by the numbers", `<p><strong data-stat="notes">...</strong> in Emerald Notes outstanding.</p><p><strong data-stat="credit">...</strong> in credit balances outstanding.</p><p class="fineprint">Updated from the Core on each visit.</p>`)}
+    ${box("The Union by the numbers", `<p><strong data-stat="notes">...</strong> in Emerald bills outstanding.</p><p><strong data-stat="credit">...</strong> in credit balances outstanding.</p><p class="fineprint">Updated from the Core on each visit.</p>`)}
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
@@ -106,7 +106,7 @@ files["index.html"] = page({
 
 files["personal.html"] = page({
   title: "Personal banking | Emerald Union of Credit",
-  desc: "Freedom Checking, Freedom Plus, Century Checking and savings, the Emerald Card, credit and Credit Plus, cheques and Emerald Notes for members of the Emerald Union of Credit.",
+  desc: "Freedom Checking, Freedom Plus, Century Checking and savings, the Emerald Card, credit and Credit Plus, cheques and Emerald bills for members of the Emerald Union of Credit.",
   active: "personal",
   body: `${head("Personal banking", "One membership gives you a checking account, an optional savings account, cards on disks and access to credit. Everything works from a browser or from a Branch computer in the game.", "Personal")}
 <section class="wrap layout">
@@ -138,15 +138,15 @@ files["personal.html"] = page({
     <p>See the current rates on <a href="/rates">Rates &amp; Fees</a> and how each type works on <a href="/membership">Account types</a>.</p>
 
     <h2>Cards</h2>
-    <p>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk or at the Mint desk, then use it with your card PIN at the ATM or at a Pocket POS. See <a href="/emerald-card">Cards</a>.</p>
+    <p>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk, then use it with your card PIN at the ATM or at a Pocket POS. See <a href="/emerald-card">Cards</a>.</p>
 
     <h2>Credit and Credit Plus</h2>
     <p>Send a credit request from online banking. Staff approve it at the limit you asked for, or offer a lower limit that you can accept or decline. Your blue Credit Card spends up to $5,000. A gold Credit Plus card goes up to $50,000 for Freedom Plus and Century Checking members. See <a href="/borrowing">Borrowing</a>.</p>
 
-    <h2>Cheques and Emerald Notes</h2>
+    <h2>Cheques and Emerald bills</h2>
     <ul>
-      <li><strong>Cheques.</strong> Paper cheques, written and printed by staff at the Mint desk. The money stays in the writer's account until the payee deposits the cheque. You can deposit a cheque you received, or cancel one you wrote, on the Cheques page.</li>
-      <li><strong>Emerald Notes.</strong> Printed notes in fixed values. Take them from the ATM with a card, or redeem them at the web page or a Mint desk for their full value.</li>
+      <li><strong>Cheques.</strong> Paper cheques written by members at an ATM (when the ATM has a printer) or by staff at the cheque desk. A personal cheque can be deposited by anyone who holds it. A certified cheque names the payee and only that payee can deposit it; the money is set aside when the cheque is written. On the Cheques page you can deposit a cheque you received, or cancel one you wrote.</li>
+      <li><strong>Emerald bills.</strong> Printed bills in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value.</li>
     </ul>
 
     <h2>Transfers, statements and HelpDesk</h2>
@@ -188,7 +188,8 @@ files["business-banking.html"] = page({
     <ul>
       <li>Transfers from the Treasury pay officers, companies or members. They do not count toward any member's personal daily limit.</li>
       <li>The Business account type sets the treasury's daily card limit and transfer limit. See the <a href="/rates">Rates &amp; Fees</a> page.</li>
-      <li>Business is a staff-set account type for registered corporations.</li>
+      <li>Business is a staff-set account type for registered corporations. It costs $10.99 a month from the Treasury Account on day 1.</li>
+      <li>A Pocket POS pays only into a corporation business account (Treasury Account). It cannot be linked to a personal account.</li>
     </ul>
 
     <h2>Officers</h2>
@@ -206,8 +207,9 @@ files["business-banking.html"] = page({
     <h2>Who can use it</h2>
     <ul>
       <li>Any signed-in member can register a corporation from the business page.</li>
-      <li>The Treasury Account uses the Business account type.</li>
+      <li>The Treasury Account uses the Business account type, at $10.99 a month.</li>
       <li>Invoices, payroll, officers and company cards are on the same page.</li>
+      <li>Pocket POS units link only to a Treasury Account. When you pair a POS, pick the corporation where you are a director or treasurer.</li>
     </ul>
     <p><a class="btn" href="/app#accounts">Sign in to business banking</a></p>
     <p class="fineprint">The business page is inside online banking. Sign in first, then open Business from the menu.</p>
@@ -215,7 +217,7 @@ files["business-banking.html"] = page({
   <aside class="sidebar">
     ${SIDEBAR_BUSINESS}
     <div class="box"><h2 class="box-head">Business account type</h2><div class="box-body">
-      <p>Monthly fee, card limit and transfer limit for the Business account type come from the live schedule.</p>
+      <p>The Business account type costs $10.99 a month from the Treasury Account. Card and transfer limits come from the live schedule.</p>
       <p><a href="/rates">Rates &amp; Fees</a></p>
     </div></div>
     ${SIDEBAR_HELP}
@@ -277,10 +279,10 @@ files["rates.html"] = page({
         </tbody>
       </table>
     </div>
-    <p>Writing and depositing cheques, redeeming Emerald Notes, standing payments, statements and receipts, freezing or cancelling a card, and bank charges on Emerald Notes carry no fee. If the Union adds a fee, it is listed on this page.</p>
+    <p>Writing and depositing cheques, redeeming Emerald bills, standing payments, statements and receipts, freezing or cancelling a card, and bank charges on Emerald bills carry no fee. If the Union adds a fee, it is listed on this page.</p>
 
-    <h2>Notes in circulation</h2>
-    <p>Emerald Notes are printed in these values: <strong data-rate="note-denominations">...</strong>. Notes are issued by the ATM and the Mint desk and redeemed for their full value.</p>
+    <h2>Emerald bills in circulation</h2>
+    <p>Emerald bills are printed in these values: <strong data-rate="note-denominations">...</strong>. Bills come only from ATMs (cash withdrawals and cash advances) and are redeemed on the web for their full value.</p>
 
     <h2>Credit, Credit Plus and cash advances</h2>
     <ul>
@@ -315,7 +317,7 @@ files["membership.html"] = page({
       <li>Open an account with a handle and a password of at least 10 characters. An email address is optional.</li>
       <li>Your membership starts at once with a Freedom Checking account on the Freedom Checking account type.</li>
       <li>Sign in to add a savings account, move money and download statements.</li>
-      <li>Ask the Card Desk or the Mint desk for an Emerald Card on a green disk when you need one.</li>
+      <li>Ask at the Card Desk for an Emerald Card on a green disk when you need one.</li>
     </ol>
     <p><a class="btn gold" href="/open">Open an account</a></p>
 
@@ -325,7 +327,7 @@ files["membership.html"] = page({
       <li><strong>Freedom Checking.</strong> The standard account type. Comes with an optional Freedom Savings account.</li>
       <li><strong>Freedom Plus.</strong> A higher checking and savings rate, and access to Credit Plus. Comes with an optional Freedom Savings account.</li>
       <li><strong>Century Checking.</strong> The top customer account type, with the highest rates and free Century Savings. Comes with an optional Century Savings account.</li>
-      <li><strong>Business.</strong> For registered corporations and their Treasury Account.</li>
+      <li><strong>Business.</strong> For registered corporations and their Treasury Account. $10.99 a month from the Treasury Account.</li>
     </ul>
     <div class="table-wrap">
       <table data-tier-table="types">
@@ -366,7 +368,7 @@ files["emerald-card.html"] = page({
   title: "Cards on floppy disks | Emerald Union of Credit",
   desc: "The Emerald Card, Credit Card and Credit Plus card from the Emerald Union of Credit live on floppy disks: green for debit, blue for credit and gold for Credit Plus.",
   active: "card",
-  body: `${head("Cards on floppy disks", "Every card is a floppy disk in the game: green for the Emerald Card, blue for the Credit Card and gold for the Credit Plus card. Write a disk at the Card Desk or the Mint desk.", "Cards")}
+  body: `${head("Cards on floppy disks", "Every card is a floppy disk in the game: green for the Emerald Card, blue for the Credit Card and gold for the Credit Plus card. Write a disk at the Card Desk.", "Cards")}
 <section class="wrap layout">
   <div class="prose">
     <h2>Three disks, three cards</h2>
@@ -377,14 +379,14 @@ files["emerald-card.html"] = page({
     </ul>
 
     <h2>Writing a disk</h2>
-    <p>Put a clean floppy disk in the Card Desk computer at a Branch, or ask staff at the Mint desk. The computer writes your card key on the disk. Each disk holds a random card key, and the card PIN is needed for every use. Writing a new disk for a card stops the old disk working.</p>
+    <p>Put a clean floppy disk in the Card Desk computer at a Branch. Sign in, pick your card and the computer writes your card key on the disk at once. The Card Desk can also replace a lost card and write the new disk in the same step. Each disk holds a random card key, and the card PIN is needed for every use. Writing a new disk for a card stops the old disk working.</p>
     <p>You can also see your card number, expiry and CVV on the Cards page in online banking.</p>
 
     <h2>Paying in shops</h2>
-    <p>A Pocket POS reads the disk and asks for the card PIN. All three card kinds work at a Pocket POS: debit spends from checking, credit and Credit Plus add to the credit balance.</p>
+    <p>A Pocket POS links only to a corporation business account. It reads the disk and asks for the card PIN. All three card kinds work at a Pocket POS: debit spends from the corporation's Treasury Account, credit and Credit Plus add to the credit balance.</p>
 
     <h2>Cash advances</h2>
-    <p>Take a credit disk to the ATM, enter the PIN and pick Cash advance. The ATM pays out Emerald Notes, and the amount must fit the note values. The printer must hold notes. A cash advance fee of <strong data-rate="cash-advance-fee">...</strong> applies, minimum <strong data-rate="cash-advance-min">...</strong>, and interest starts that day.</p>
+    <p>Take a credit disk to the ATM, enter the PIN and pick Cash advance. The ATM pays out Emerald bills, and the amount must fit the bill values. The printer must be attached and hold paper. A cash advance fee of <strong data-rate="cash-advance-fee">...</strong> applies, minimum <strong data-rate="cash-advance-min">...</strong>, and interest starts that day.</p>
 
     <h2>Fees and replacement</h2>
     <ul>

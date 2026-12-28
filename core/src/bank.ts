@@ -242,7 +242,7 @@ export async function gameActivity(q: Queryable, accountId: string) {
     months.push(item);
     byMonth.set(key, item);
   }
-  const labels: Record<string, string> = { atm_withdraw: "ATM withdrawal", card_purchase: "Card spending", note_redeem: "Emerald Note redeemed" };
+  const labels: Record<string, string> = { atm_withdraw: "ATM withdrawal", card_purchase: "Card spending", note_redeem: "Emerald bill redeemed" };
   let total = 0;
   const recent = rows.rows.map((r) => {
     const cents = Number(r.amount_cents);
@@ -284,7 +284,9 @@ const INSIGHT_LABELS: Record<string, string> = {
   cheque_deposit: "Cheques",
   invoice_payment: "Invoices",
   payroll: "Payroll",
-  note_redeem: "Emerald Notes",
+  cheque_certify: "Certified cheques",
+  cheque_refund: "Cheque refunds",
+  note_redeem: "Emerald bills",
   corp_transfer: "Business transfers",
 };
 

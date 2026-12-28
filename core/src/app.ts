@@ -5,7 +5,7 @@ import type { Db } from "./db.js";
 import type { Config } from "./config.js";
 import { AppError, fail, formatMoney } from "./util.js";
 import { resolveSession, type MemberRow, type StaffRow } from "./auth.js";
-import { resolveDevice, pairStart, pairApprove, pairClaim, listDevices, revokeDevice, rekeyDevice, syncDevice, type DeviceRow } from "./devices.js";
+import { resolveDevice, pairStart, pairApprove, pairClaim, listDevices, revokeDevice, rekeyDevice, syncDevice, setDeviceSuspended, requestDeviceUpdate, queueUpdateAll, type DeviceRow } from "./devices.js";
 import * as events from "./events.js";
 import * as atm from "./atm.js";
 import * as bank from "./bank.js";
@@ -21,7 +21,7 @@ import * as recurring from "./recurring.js";
 import * as notifications from "./notifications.js";
 import * as support from "./support.js";
 
-const CORE_VERSION = "12.4.0";
+const CORE_VERSION = "12.5.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -110,6 +110,19 @@ export function buildApp(options: { db: Db; config: Config }) {
     if (bucket.count >= max) fail("rate_limited", "Too many tries. Wait and try again.", 429);
     bucket.count++;
   };
+
+  app.addHook("onRequest", async (request) => {
+    if (request.url.split("?")[0] === "/v1/device/sync") return;
+    const header = request.headers["x-euc-device"];
+    let key = typeof header === "string" ? header.trim() : "";
+    if (!key) {
+      const auth = request.headers["authorization"];
+      if (typeof auth === "string" && /^Bearer\s+euc_dev_/i.test(auth)) key = auth.replace(/^Bearer\s+/i, "").trim();
+    }
+    if (!key) return;
+    const device = await resolveDevice(db, key);
+    if (device && device.suspended) fail("device_suspended", "This machine is suspended by bank staff.", 403);
+  });
 
   const setSessionCookie = (reply: FastifyReply, token: string) => {
     reply.header("set-cookie", `euc_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${config.sessionTtlSec}${config.cookieSecure ? "; Secure" : ""}`);
@@ -505,6 +518,29 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...(await rekeyDevice(db, id)) };
   });
 
+  app.post("/v1/staff/devices/:id/suspend", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["manager", "admin"]);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    const res = await setDeviceSuspended(db, id, body.suspended !== false, staff.id);
+    await events.addEvent(db, { kind: body.suspended !== false ? "device_suspended" : "device_unsuspended", title: body.suspended !== false ? "Computer suspended" : "Computer turned on", body: `${res.device.kind} "${res.device.label}" was ${body.suspended !== false ? "suspended" : "turned on again"} by staff.`, staff: true });
+    return { ok: true, ...res };
+  });
+
+  app.post("/v1/staff/devices/:id/update", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["manager", "admin"]);
+    const { id } = request.params as { id: string };
+    return { ok: true, ...(await requestDeviceUpdate(db, id, bodyOf(request).action, CORE_VERSION)) };
+  });
+
+  app.post("/v1/staff/devices/update-all", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["manager", "admin"]);
+    return { ok: true, ...(await queueUpdateAll(db, CORE_VERSION)) };
+  });
+
   app.post("/v1/staff/alerts/:id/resolve", async (request) => {
     const actor = await actorOf(request);
     const staff = asStaff(actor, ["manager", "admin"]);
@@ -555,7 +591,8 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     if (actor.type === "device") fail("forbidden", "A person must approve a pairing", 403);
     const approver = actor.type === "member" ? { type: "member" as const, id: actor.member.id } : { type: "staff" as const, id: actor.staff.id };
-    return { ok: true, ...(await pairApprove(db, bodyOf(request).code, approver)) };
+    const body = bodyOf(request);
+    return { ok: true, ...(await pairApprove(db, body.code, approver, body.corporation_id)) };
   });
 
   app.post("/v1/pair/claim", async (request) => {
@@ -578,6 +615,10 @@ export function buildApp(options: { db: Db; config: Config }) {
         status: device.status,
         location: device.location ?? "",
         last_seen_at: device.last_seen_at,
+        corporation_id: device.corporation_id ?? null,
+        suspended: Boolean(device.suspended),
+        update_requested: Boolean(device.update_requested),
+        update_version: device.update_version ?? null,
       },
     };
   });
@@ -587,8 +628,9 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const device = asDevice(actor);
     const body = bodyOf(request);
-    const synced = await syncDevice(db, device, { location: body.location, version: body.version, self_test: body.self_test });
+    const synced = await syncDevice(db, device, { location: body.location, name: body.name, version: body.version, self_test: body.self_test });
     const ev = await events.deviceEvents(db, device, body.since);
+    const updated = synced.device;
     return {
       ok: true,
       cursor: ev.cursor,
@@ -596,7 +638,10 @@ export function buildApp(options: { db: Db; config: Config }) {
       notice_of_day: await events.getNotice(db),
       rekeyed: synced.newKey !== null,
       device_key: synced.newKey ?? undefined,
-      location: synced.device.location,
+      location: updated.location,
+      label: updated.label,
+      suspended: Boolean(updated.suspended),
+      update: updated.update_requested && updated.update_version ? { version: updated.update_version } : null,
     };
   });
 
@@ -630,10 +675,12 @@ export function buildApp(options: { db: Db; config: Config }) {
   app.get("/v1/device/pos/summary", async (request) => {
     const actor = await actorOf(request);
     const device = asDevice(actor);
-    if (device.kind !== "pocket" || device.owner_type !== "member" || !device.owner_id) fail("forbidden", "This device cannot take card payments", 403);
+    if (device.kind !== "pocket" || device.owner_type !== "corporation" || !device.owner_id) fail("forbidden", "This Point of Sale is not linked to a business account", 403);
+    const corp = await db.query<{ treasury_account_id: string }>("SELECT treasury_account_id FROM corporations WHERE id = $1 AND status = 'active'", [device.owner_id]);
+    if (!corp.rows[0]) fail("payee_not_found", "This Point of Sale has no open business account", 404);
     const rows = await db.query<{ today: string; count: string }>(
-      "SELECT COALESCE(SUM(ct.amount_cents), 0) AS today, COUNT(*) AS count FROM card_tx ct JOIN accounts a ON a.id = ct.merchant_account_id WHERE ct.kind = 'purchase' AND a.member_id = $1 AND a.kind = 'checking' AND ct.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
-      [device.owner_id],
+      "SELECT COALESCE(SUM(ct.amount_cents), 0) AS today, COUNT(*) AS count FROM card_tx ct WHERE ct.kind = 'purchase' AND ct.merchant_account_id = $1 AND ct.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
+      [corp.rows[0].treasury_account_id],
     );
     const today = Number(rows.rows[0]?.today ?? 0);
     return { ok: true, today_cents: today, today: formatMoney(today), count: Number(rows.rows[0]?.count ?? 0), notice_of_day: await events.getNotice(db) };
@@ -866,7 +913,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const member = asMember(actor);
     const rows = await db.query<{ created_at: string; amount_cents: string; memo: string; last4: string; tx_id: string }>(
-      "SELECT ct.created_at, ct.amount_cents, t.memo, c.last4, ct.tx_id FROM card_tx ct JOIN accounts a ON a.id = ct.merchant_account_id JOIN ledger_tx t ON t.id = ct.tx_id JOIN cards c ON c.id = ct.card_id WHERE ct.kind = 'purchase' AND a.member_id = $1 AND a.kind = 'checking' ORDER BY ct.created_at DESC LIMIT 1000",
+      "SELECT ct.created_at, ct.amount_cents, t.memo, c.last4, ct.tx_id FROM card_tx ct JOIN accounts a ON a.id = ct.merchant_account_id JOIN corporations corp ON corp.treasury_account_id = a.id JOIN corporation_officers o ON o.corporation_id = corp.id JOIN ledger_tx t ON t.id = ct.tx_id JOIN cards c ON c.id = ct.card_id WHERE ct.kind = 'purchase' AND o.member_id = $1 ORDER BY ct.created_at DESC LIMIT 1000",
       [member.id],
     );
     const csv = ["date,amount,amount_cents,memo,card_last4,tx_id", ...rows.rows.map((r) => [r.created_at, formatMoney(Number(r.amount_cents)), r.amount_cents, r.memo, r.last4, r.tx_id].map(csvCell).join(","))].join("\n");
@@ -932,6 +979,15 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const member = asMember(actor);
     return { ok: true, ...(await cheques.listCheques(db, member.id)) };
+  });
+
+  app.post("/v1/cheques", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const res = await cheques.issueCheque(db, config, { memberId: member.id, accountId: body.account_id, payeeHandle: body.payee_handle, amountCents: body.amount_cents, memo: body.memo, kind: body.kind });
+    await events.addEvent(db, { kind: "cheque_issue", title: res.cheque.kind === "personal" ? "Personal cheque written" : "Certified cheque written", body: `Cheque ${res.cheque.id} for ${res.cheque.amount}${res.cheque.payee_handle ? ` to @${res.cheque.payee_handle}` : " to the bearer"}.`, memberId: member.id, source: body.channel === "game" ? "game" : "web" });
+    return reply.code(201).send({ ok: true, ...res });
   });
 
   app.post("/v1/cheques/:id/deposit", async (request) => {
@@ -1196,19 +1252,10 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...res };
   });
 
-  app.post("/v1/staff/notes", async (request, reply) => {
+  app.post("/v1/staff/notes", async (request) => {
     const actor = await actorOf(request);
     asStaff(actor, ["teller", "manager", "admin"]);
-    const body = bodyOf(request);
-    const target = await memberByHandle(body.handle);
-    const res = await notes.issueNote(db, config, { memberId: target.id, accountId: body.account_id, denominationCents: body.denomination_cents });
-    await events.addEvent(db, { kind: "note_issue", title: "Emerald Note printed", body: `${res.note.denomination} note ${res.note.serial} was given to @${target.handle}.`, memberId: target.id, source: body.channel === "game" ? "game" : "web" });
-    const recent = await db.query<{ count: string }>("SELECT COUNT(*) AS count FROM notes WHERE issued_at >= now() - interval '10 minutes'");
-    const surge = Number(await getSetting<number>(db, "note_alert_count", 10));
-    if (surge > 0 && Number(recent.rows[0]?.count ?? 0) === surge) {
-      await events.addAlert(db, { kind: "note_surge", title: "Many Emerald Notes printed", body: `${surge} notes were printed in 10 minutes. Last: ${res.note.serial} (${res.note.denomination}) for @${target.handle}.`, memberId: target.id });
-    }
-    return reply.code(201).send({ ok: true, ...res, holder: target.handle });
+    fail("minting_disabled", "Emerald bills are paid out only by ATMs. Mint desks cannot print bills.", 403);
   });
 
   app.get("/v1/staff/notes", async (request) => {
@@ -1225,8 +1272,8 @@ export function buildApp(options: { db: Db; config: Config }) {
     asStaff(actor, ["teller", "manager", "admin"]);
     const body = bodyOf(request);
     const target = await memberByHandle(body.handle);
-    const res = await cheques.issueCheque(db, config, { memberId: target.id, accountId: body.account_id, payeeHandle: body.payee_handle, amountCents: body.amount_cents, memo: body.memo });
-    await events.addEvent(db, { kind: "cheque_issue", title: "Cheque written", body: `Cheque ${res.cheque.id} for ${res.cheque.amount} to @${String(body.payee_handle ?? "").replace(/^@/, "")}.`, memberId: target.id, source: body.channel === "game" ? "game" : "web" });
+    const res = await cheques.issueCheque(db, config, { memberId: target.id, accountId: body.account_id, payeeHandle: body.payee_handle, amountCents: body.amount_cents, memo: body.memo, kind: body.kind });
+    await events.addEvent(db, { kind: "cheque_issue", title: res.cheque.kind === "personal" ? "Personal cheque written" : "Certified cheque written", body: `Cheque ${res.cheque.id} for ${res.cheque.amount}${res.cheque.payee_handle ? ` to @${res.cheque.payee_handle}` : " to the bearer"}.`, memberId: target.id, source: body.channel === "game" ? "game" : "web" });
     return reply.code(201).send({ ok: true, ...res });
   });
 

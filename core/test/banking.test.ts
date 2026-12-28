@@ -52,14 +52,20 @@ test("debit card: issue, sign in, pay at POS, limits, freeze and idempotency", a
   const keySignin = await cards.cardSignin(db, testConfig, { card_key: disk.card_key, pin: "1234" }, 3600);
   assert.equal(keySignin.member.id, alice.member.id);
 
-  const merchantDevice = { kind: "pocket", owner_type: "member", owner_id: bob.member.id };
-  const bobChecking = acct(bob, "checking");
+  await assert.rejects(
+    () => cards.payWithCardAtPos(db, testConfig, { kind: "pocket", owner_type: "member", owner_id: bob.member.id }, { card_key: disk.card_key, pin: "1234", amountCents: 100 }),
+    (e: { code?: string }) => e.code === "pos_not_business",
+  );
+  const shop = await corps.createCorporation(db, { memberId: bob.member.id, name: "Bob Shop", industry: "Trade" });
+  const merchantDevice = { kind: "pocket", owner_type: "corporation", owner_id: shop.id };
+  const treasuryAfterPos = async () => (await bank.memberProfile(db, bob.member.id), Number((await db.query<{ balance_cents: string }>("SELECT balance_cents FROM accounts WHERE id = $1", [shop.treasury.id])).rows[0].balance_cents));
   const paid = await cards.payWithCardAtPos(db, testConfig, merchantDevice, { card_key: disk.card_key, pin: "1234", amountCents: 2_500, memo: "Bread", idempotencyKey: "pos-key-0001" });
   assert.equal(paid.replayed, false);
   assert.equal(paid.amount_cents, 2_500);
   assert.equal(paid.account_balance_cents, 496_000);
+  assert.equal(await treasuryAfterPos(), 2_500);
   const profileBob = await bank.memberProfile(db, bob.member.id);
-  assert.equal(profileBob.accounts.find((a) => a.id === bobChecking)!.balance_cents, 2_500);
+  assert.equal(profileBob.accounts.find((a) => a.id === acct(bob, "checking"))!.balance_cents, 0);
 
   const replay = await cards.payWithCardAtPos(db, testConfig, merchantDevice, { card_number: issued.number, pin: "1234", amountCents: 2_500, memo: "Bread", idempotencyKey: "pos-key-0001" });
   assert.equal(replay.replayed, true);
@@ -117,11 +123,14 @@ test("credit card: limit, statements, late fee, interest, score and payments", a
   assert.equal(card.kind, "credit");
   assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 198_500);
 
-  const merchantDevice = { kind: "pocket", owner_type: "member", owner_id: bob.member.id };
+  const shop = await corps.createCorporation(db, { memberId: bob.member.id, name: "Bob Tools", industry: "Trade" });
+  const merchantDevice = { kind: "pocket", owner_type: "corporation", owner_id: shop.id };
   const purchase = await cards.payWithCardAtPos(db, testConfig, merchantDevice, { card_number: card.number, pin: "4321", amountCents: 20_000, memo: "Tools" });
   assert.equal(purchase.credit_balance_cents, 20_000);
   assert.equal(purchase.credit_available_cents, 30_000);
-  assert.equal((await bank.memberProfile(db, bob.member.id)).accounts.find((a) => a.id === bobChecking)!.balance_cents, 20_000);
+  const shopTreasury = await db.query<{ balance_cents: string }>("SELECT balance_cents FROM accounts WHERE id = $1", [shop.treasury.id]);
+  assert.equal(Number(shopTreasury.rows[0].balance_cents), 20_000);
+  assert.equal((await bank.memberProfile(db, bob.member.id)).accounts.find((a) => a.id === bobChecking)!.balance_cents, 0);
   await assert.rejects(
     () => cards.payWithCardAtPos(db, testConfig, merchantDevice, { card_number: card.number, pin: "4321", amountCents: 40_000 }),
     (e: { code?: string }) => e.code === "credit_limit",
@@ -262,7 +271,8 @@ test("emerald notes and cheques", async () => {
 
   const cheque = await cheques.issueCheque(db, testConfig, { memberId: alice.member.id, payeeHandle: "bob", amountCents: 12_000, memo: "Repair work" });
   assert.match(cheque.cheque.id, /^CQ-[0-9A-F]{8}$/);
-  assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 95_000);
+  assert.equal(cheque.cheque.kind, "certified");
+  assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 83_000);
   await assert.rejects(() => cheques.depositCheque(db, { memberId: carol.member.id, chequeId: cheque.cheque.id }), (e: { code?: string }) => e.code === "forbidden");
   const deposited = await cheques.depositCheque(db, { memberId: bob.member.id, chequeId: cheque.cheque.id });
   assert.equal(deposited.amount_cents, 12_000);
@@ -275,7 +285,13 @@ test("emerald notes and cheques", async () => {
   await cheques.cancelCheque(db, { memberId: alice.member.id, chequeId: toCancel.cheque.id });
   await assert.rejects(() => cheques.depositCheque(db, { memberId: bob.member.id, chequeId: toCancel.cheque.id }), (e: { code?: string }) => e.code === "cheque_spent");
 
-  const badCheque = await cheques.issueCheque(db, testConfig, { memberId: carol.member.id, accountId: acct(carol, "checking"), payeeHandle: "bob", amountCents: 500 });
+  await assert.rejects(
+    () => cheques.issueCheque(db, testConfig, { memberId: carol.member.id, accountId: acct(carol, "checking"), payeeHandle: "bob", amountCents: 500 }),
+    (e: { code?: string }) => e.code === "insufficient_funds",
+  );
+  const badCheque = await cheques.issueCheque(db, testConfig, { memberId: carol.member.id, accountId: acct(carol, "checking"), amountCents: 500, kind: "personal" });
+  assert.equal(badCheque.cheque.kind, "personal");
+  assert.equal(badCheque.cheque.payee_handle, null);
   await assert.rejects(() => cheques.depositCheque(db, { memberId: bob.member.id, chequeId: badCheque.cheque.id }), (e: { code?: string }) => e.code === "insufficient_funds");
   const lists = await cheques.listCheques(db, bob.member.id);
   assert.ok(lists.received.length >= 3);

@@ -32,7 +32,7 @@ local function pageOverview(cfg, stats, board, health)
   print("Members: " .. tostring(s.members))
   print("Accounts: " .. tostring(s.accounts))
   print("Deposits: " .. tostring(s.deposits))
-  print("Emerald Notes out: " .. tostring(s.notes_outstanding))
+  print("Emerald bills out: " .. tostring(s.notes_outstanding))
   print("Credit out: " .. tostring(s.credit_outstanding))
   if board and board.notice_of_day and board.notice_of_day ~= "" then
     print("")
@@ -115,50 +115,65 @@ end
 local DRAW = { pageOverview, pageCharts, pageLeaders, pageRates }
 
 function M.run(cfg)
-  local state = { cursor = 0 }
+  local state = { cursor = 0, suspended = false }
   local page = 1
   while true do
-    local stats, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
-    if not stats then
+    if state.suspended then
       ui.onMonitor(function()
-        pageError(err and err.error)
-        ui.present(6)
+        ui.title("Public dashboard")
+        ui.paint(colors.yellow, "Emerald Union of Credit")
+        ui.bad("This board is suspended by bank staff.")
+        print("It shows data again when staff turn it back on.")
+        ui.present(8)
       end)
+      local gate = sync.sync(cfg, state)
+      if gate and not gate.suspended then
+        state.suspended = false
+      end
     else
-      local board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
-      local health = httpc.request(cfg, "GET", "/health", nil, { anon = true })
-      for i = 0, #DRAW - 1 do
-        local n = ((page - 1 + i) % #DRAW) + 1
-        local touched = false
+      local stats, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
+      if not stats then
         ui.onMonitor(function()
-          DRAW[n](cfg, stats, board, health)
-          touched = ui.present(10)
+          pageError(err and err.error)
+          ui.present(6)
         end)
-        if touched then
+      else
+        local board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
+        local health = httpc.request(cfg, "GET", "/health", nil, { anon = true })
+        for i = 0, #DRAW - 1 do
+          local n = ((page - 1 + i) % #DRAW) + 1
+          local touched = false
+          ui.onMonitor(function()
+            DRAW[n](cfg, stats, board, health)
+            touched = ui.present(10)
+          end)
+          if touched then
+            page = n % #DRAW + 1
+            break
+          end
           page = n % #DRAW + 1
-          break
         end
-        page = n % #DRAW + 1
       end
-    end
-    local res = sync.sync(cfg, state)
-    if res then
-      local shown = false
-      if res.notice_of_day and res.notice_of_day ~= "" and res.notice_of_day ~= sync.lastNotice then
-        shown = true
-      end
-      for _, ev in ipairs(res.events or {}) do
-        if ev.kind == "staff_message" or ev.kind == "notice" or ev.kind == "ticket_new" or ev.kind == "ticket_priority" or ev.kind == "ticket_reply" then
+      local res = sync.sync(cfg, state)
+      if res then
+        state.suspended = Boolean(res.suspended)
+        local shown = false
+        if res.notice_of_day and res.notice_of_day ~= "" and res.notice_of_day ~= sync.lastNotice then
           shown = true
         end
-      end
-      if shown then
-        ui.onMonitor(function()
-          ui.title("Message from the bank")
-          sync.show(res)
-          print("Tap or press any key to continue.")
-          ui.present(8)
-        end)
+        for _, ev in ipairs(res.events or {}) do
+          if ev.kind == "staff_message" or ev.kind == "notice" or ev.kind == "ticket_new" or ev.kind == "ticket_priority" or ev.kind == "ticket_reply" then
+            shown = true
+          end
+        end
+        if shown then
+          ui.onMonitor(function()
+            ui.title("Message from the bank")
+            sync.show(res)
+            print("Tap or press any key to continue.")
+            ui.present(8)
+          end)
+        end
       end
     end
   end

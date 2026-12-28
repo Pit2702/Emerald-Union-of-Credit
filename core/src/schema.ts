@@ -449,6 +449,17 @@ ALTER TABLE devices ADD COLUMN IF NOT EXISTS app_version text NOT NULL DEFAULT '
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS self_test jsonb;
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS self_test_at timestamptz;
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS rekey_requested boolean NOT NULL DEFAULT false;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS corporation_id text REFERENCES corporations(id);
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS suspended boolean NOT NULL DEFAULT false;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS suspended_at timestamptz;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS suspended_by text;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS update_requested boolean NOT NULL DEFAULT false;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS update_version text;
+
+ALTER TABLE cheques ALTER COLUMN payee_handle DROP NOT NULL;
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'certified';
+ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_kind_check;
+ALTER TABLE cheques ADD CONSTRAINT cheques_kind_check CHECK (kind IN ('personal','certified'));
 
 ALTER TABLE corporations ADD COLUMN IF NOT EXISTS public_leaderboard boolean NOT NULL DEFAULT false;
 

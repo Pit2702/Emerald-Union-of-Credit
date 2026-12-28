@@ -176,9 +176,11 @@ const KIND_LABELS: Record<string, string> = {
   credit_late_fee: "Credit late fee",
   credit_plus_fee: "Credit Plus fee",
   monthly_fee: "Monthly fee",
-  note_issue: "Emerald Note issued",
-  note_redeem: "Emerald Note redeemed",
+  note_issue: "Emerald bill issued",
+  note_redeem: "Emerald bill redeemed",
   cheque_clear: "Cheque cleared",
+  cheque_certify: "Certified cheque funded",
+  cheque_refund: "Cheque refund",
   invoice_payment: "Invoice payment",
   payroll: "Payroll",
 };

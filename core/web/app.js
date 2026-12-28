@@ -157,7 +157,7 @@
             })),
           el("div", { class: "chart-card chart-wide" },
             el("h3", { text: "In-game activity" }),
-            el("p", { class: "hint", text: "ATM withdrawals, card payments and Emerald Notes, last 180 days. Total " + game.totals.value + " in " + game.totals.count + " entries." }),
+            el("p", { class: "hint", text: "ATM withdrawals, card payments and Emerald bills, last 180 days. Total " + game.totals.value + " in " + game.totals.count + " entries." }),
             EUC.charts.bars({
               groups: game.months.map((m) => ({ label: m.label, values: [m.in_cents, m.out_cents] })),
               series: [{ name: "Money in", color: "#0f6742" }, { name: "Money out", color: "#c9a54e" }],
@@ -529,7 +529,7 @@
 
     root.append(
       el("div", { class: "section-head" }, el("h1", { text: "Cards" })),
-      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are Credit Plus cards. Write a disk at the Card Desk or at the bank mint desk." }),
+      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are Credit Plus cards. Write a disk at the Card Desk." }),
       el("div", { class: "noticebar", text: "A $15 card fee comes from your checking account every time a card is made or replaced. Credit Plus card replacement is free. Debit and credit card sign-in at the ATM needs a disk and the card PIN." }));
 
     if (cardsNotice) {
@@ -686,13 +686,9 @@
         }));
         actions.append(el("button", {
           class: "btn ghost small", type: "button", text: "Write disk",
-          onclick: async () => {
-            try {
-              const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/disk", { method: "POST", body: {} });
-              clear(diskHolder);
-              diskHolder.append(diskBox(c, res));
-              await loadProfile();
-            } catch (e) { showError(e.message); }
+          onclick: () => {
+            clear(diskHolder);
+            diskHolder.append(diskHelp(c));
           },
         }));
         if (c.pin_locked) {
@@ -775,7 +771,7 @@
         el("div", { class: "meta" }, el("span", { text: CARD_KIND_NAMES[c.kind] + " - " + (c.label || "") }), statusPill(c.pin_locked && c.status === "active" ? "locked" : c.status)),
         numLine,
         el("div", { class: "meta" }, expirySpan, hideNote, el("span", { text: c.id })),
-        c.disk_written_at ? el("div", { class: "meta" }, el("span", { text: "Disk written: " + (c.disk_written_by === "carddesk" ? "Card Desk" : c.disk_written_by === "mint" ? "Mint desk" : "Online banking") + (c.disk_written_label ? " (" + c.disk_written_label + ")" : "") + " / " + formatDate(c.disk_written_at) })) : null,
+        c.disk_written_at ? el("div", { class: "meta" }, el("span", { text: "Disk written: " + (c.disk_written_by === "carddesk" ? "Card Desk" : c.disk_written_by === "mint" ? "Cheque desk" : "Online banking") + (c.disk_written_label ? " (" + c.disk_written_label + ")" : "") + " / " + formatDate(c.disk_written_at) })) : null,
         limitsBox, expressBox, actions, diskHolder,
       ].filter(Boolean);
       box.append(...rows);
@@ -784,14 +780,11 @@
     root.append(listBox);
   }
 
-  function diskBox(c, res) {
-    const colorName = res.color === "green" ? "Green" : res.color === "blue" ? "Blue" : "Gold";
-    const data = JSON.stringify({ euc: 1, id: c.id, key: res.card_key, kind: c.kind, last4: c.last4, label: c.label });
+  function diskHelp(c) {
+    const color = c.kind === "debit" ? "green" : c.kind === "credit" ? "blue" : "gold";
     return el("div", { class: "disk-box" },
-      el("h3", { text: colorName + " disk: " + CARD_KIND_NAMES[c.kind] }),
-      el("p", { class: "small", text: "Put a " + res.color + " floppy disk in the Card Desk computer and write this file as disk/euc.card. The disk key shows only once. An old disk for this card stops working." }),
-      el("p", { class: "small muted", text: "File: disk/euc.card" }),
-      el("pre", { class: "print-box", text: data }));
+      el("h3", { text: "Write a " + color + " disk at the Card Desk" }),
+      el("p", { class: "small", text: "Take a " + color + " floppy disk and this " + CARD_KIND_NAMES[c.kind] + " to a Card Desk. Sign in, put the disk in the drive and pick this card. The Card Desk writes the disk in one step. The old disk for this card stops working." }));
   }
 
   async function renderCredit(root) {
@@ -940,17 +933,18 @@
     await loadProfile();
     const accounts = openAccounts();
 
+    const kindText = (c) => c.kind === "personal" ? "Personal cheque: anyone can deposit it" : "Certified cheque: only @" + (c.payee_handle || "the payee") + " can deposit it";
     root.append(
       el("div", { class: "section-head" }, el("h1", { text: "Cheques" })),
-      el("p", { class: "muted", text: "Cheques are paper items. Bank staff write and print them at the mint desk. Bring the paper cheque to the mint desk to clear it. Use this page to deposit a cheque you received, or to cancel a cheque you wrote." }));
+      el("p", { class: "muted", text: "Cheques are paper items. Write a personal or certified cheque at an ATM that has a printer, or ask staff at the cheque desk. A personal cheque can be deposited by anyone. A certified cheque can only be deposited by the member it is made out to, and its money is held by the Union when it is written. Use this page to deposit a cheque or to cancel one you wrote." }));
 
     const receivedBox = el("div", { class: "entry-list" });
     if (!chequesRes.received.length) receivedBox.append(el("p", { class: "muted small", text: "No cheques to deposit." }));
     for (const c of chequesRes.received) {
       const row = el("div", { class: "history-row" },
-        el("div", { class: "what" }, c.amount + " from @" + (c.issuer_handle || "unknown"), statusPill(c.status)),
-        el("div", { class: "meta", text: "Cheque " + c.id + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
-      if (c.status === "issued" && accounts.length) {
+        el("div", { class: "what" }, c.amount + " from @" + (c.issuer_handle || "unknown") + " " + (c.kind === "personal" ? "(personal)" : "(certified)"), statusPill(c.status)),
+        el("div", { class: "meta", text: "Cheque " + c.id + " / " + kindText(c) + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
+      if (c.status === "outstanding" && accounts.length) {
         const accSelect = el("select");
         fillAccountSelect(accSelect, accounts, accounts[0].id);
         const msg = el("p", { class: "msg" });
@@ -971,11 +965,11 @@
     if (!chequesRes.issued.length) issuedBox.append(el("p", { class: "muted small", text: "No cheques written." }));
     for (const c of chequesRes.issued) {
       const row = el("div", { class: "history-row" },
-        el("div", { class: "what" }, c.amount + " to @" + c.payee_handle, statusPill(c.status)),
+        el("div", { class: "what" }, c.amount + (c.kind === "personal" ? " to anyone (personal)" : " to @" + (c.payee_handle || "unknown") + " (certified)"), statusPill(c.status)),
         el("div", { class: "meta", text: "Cheque " + c.id + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
-      if (c.status === "issued") {
+      if (c.status === "outstanding" || c.status === "expired") {
         row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
-          class: "btn danger small", type: "button", text: "Cancel cheque",
+          class: "btn danger small", type: "button", text: c.kind === "personal" ? "Cancel cheque" : "Cancel and refund cheque",
           onclick: async () => { try { await api("/v1/cheques/" + encodeURIComponent(c.id) + "/cancel", { method: "POST", body: {} }); await renderCheques(root); } catch (e) { showError(e.message); } },
         })));
       }
@@ -1050,12 +1044,12 @@
   }
 
   const FAQ = [
-    ["My debit disk does not sign in at the ATM", "Use the green Emerald Card disk and the card PIN. If the disk was replaced, the old disk stops working. Write a new disk at the Card Desk or at the bank mint desk."],
-    ["How do I get cash from my credit card?", "Put the blue Credit Card disk or the gold Credit Plus disk in the ATM and enter the PIN. Credit disks only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The printer must hold Emerald Notes."],
+    ["My debit disk does not sign in at the ATM", "Use the green Emerald Card disk and the card PIN. If the disk was replaced, the old disk stops working. Write a new disk at the Card Desk."],
+    ["How do I get cash from my credit card?", "Put the blue Credit Card disk or the gold Credit Plus disk in the ATM and enter the PIN. Credit disks only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The ATM printer pays out the cash as paper bills."],
     ["How much does a card cost?", "Each new or replaced card costs $15 from your checking account. Credit Plus card replacement is free. There is a $15 fee when a credit card payment is late."],
     ["What is Credit Plus?", "Credit Plus is a gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk."],
     ["How do I change my account type?", "Open Accounts and send a request under Account types. Staff will approve or decline it. Your checking and savings accounts are renamed with the new type."],
-    ["Where are cheques and deposits?", "Cheques are paper items in game. Staff write and print them at the mint desk. Deposit a cheque you received, or cancel one you wrote, on the Cheques page."],
+    ["Where are cheques and deposits?", "Cheques are paper items in game. Write a personal or certified cheque at an ATM that has a printer, or ask staff at the cheque desk. A personal cheque can be deposited by anyone. A certified cheque can only be deposited by its payee. Deposit a cheque or cancel one you wrote on the Cheques page, or deposit it at an ATM."],
     ["How do I get a receipt or statement?", "Open Statements. Every monthly statement has a PDF and CSV file. Every account entry has a receipt PDF."],
   ];
 
@@ -1196,26 +1190,35 @@
   async function renderSettings(root) {
     clear(root);
     await loadProfile();
+    let eligibleCorps = [];
+    try {
+      const corpsRes = await api("/v1/corporations");
+      eligibleCorps = (corpsRes.corporations || []).filter((c) => c.role === "director" || c.role === "treasurer");
+    } catch (e) { eligibleCorps = []; }
     const m = profile.member;
     const totpBox = el("div");
     const pairMsg = el("p", { class: "msg" });
     const pairInput = el("input", { placeholder: "XXX-XXX", autocomplete: "off" });
+    const corpSelect = el("select");
+    for (const c of eligibleCorps) corpSelect.append(el("option", { value: c.id, text: c.name + " / " + c.treasury_account_id + " (" + c.treasury_balance + ")" }));
     const pairForm = el("form", {
       class: "row",
       onsubmit: async (event) => {
         event.preventDefault();
         setMsg(pairMsg, "");
         const code = pairInput.value.trim();
+        if (!eligibleCorps.length) { setMsg(pairMsg, "A Point of Sale needs a corporation business account where you are director or treasurer.", "error"); return; }
         if (!code) { setMsg(pairMsg, "Enter the code shown on the pocket computer.", "error"); return; }
         try {
-          const res = await api("/v1/pair/approve", { method: "POST", body: { code } });
-          setMsg(pairMsg, res.label + " (" + res.kind + ") approved. The computer will finish setup in a few seconds.", "ok");
+          const res = await api("/v1/pair/approve", { method: "POST", body: { code, corporation_id: corpSelect.value } });
+          setMsg(pairMsg, res.label + " approved for " + (res.corporation_name || "the corporation") + ". Payments go to the business account. The computer will finish setup in a few seconds.", "ok");
           pairInput.value = "";
         } catch (e) {
           setMsg(pairMsg, e.message, "error");
         }
       },
     },
+    el("div", { class: "field grow" }, el("label", { text: "Business account (corporation)" }), corpSelect),
     el("div", { class: "field grow" }, el("label", { text: "Pairing code" }), pairInput),
     el("button", { class: "btn small", type: "submit", text: "Approve code" }));
     root.append(
@@ -1232,11 +1235,13 @@
       el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Two-step sign-in" }), totpBox),
       el("section", { class: "card", style: "margin-top: 20px;" },
         el("h2", { text: "Pair a pocket POS" }),
+        el("p", { class: "hint", text: "A Pocket POS links only to a corporation business account where you are a director or treasurer. Card payments go to that corporation Treasury Account." }),
+        eligibleCorps.length ? null : el("p", { class: "hint", text: "You have no corporation business account to link. Create a corporation in Business banking, or ask its director to add you as treasurer." }),
         el("p", { class: "hint", text: "Run the EUC installer on a pocket computer, pick Pocket POS and enter the code it shows here." }),
         el("div", { style: "margin-top: 10px;" }, pairForm, pairMsg)),
       el("section", { class: "card", style: "margin-top: 20px;" },
         el("h2", { text: "Point of sale payments" }),
-        el("p", { class: "hint", text: "Your Pocket POS saves each payment in euc-pos-log.csv on the pocket computer. The same payments are listed here." }),
+        el("p", { class: "hint", text: "A Pocket POS takes card payments for your corporation business account. It saves each payment in euc-pos-log.csv on the pocket computer. The same payments for your corporations are listed here." }),
         el("a", { class: "btn ghost small", href: "/v1/pos/log.csv", text: "Download POS payments (CSV)" })),
       el("section", { class: "card", style: "margin-top: 20px;" },
         el("h2", { text: "More" }),

@@ -803,12 +803,13 @@ async function cardHolderMemberId(db: Db, config: Config, input: { card_key?: un
 }
 
 export async function payWithCardAtPos(db: Db, config: Config, device: { id?: string; kind: string; owner_type: string | null; owner_id: string | null }, input: { card_number?: unknown; card_key?: unknown; pin?: unknown; amountCents?: unknown; memo?: unknown; idempotencyKey?: unknown }) {
-  if (device.kind !== "pocket" || device.owner_type !== "member" || !device.owner_id) fail("forbidden", "This device cannot take card payments", 403);
+  if (device.kind !== "pocket") fail("forbidden", "This device cannot take card payments", 403);
+  if (device.owner_type !== "corporation" || !device.owner_id) fail("pos_not_business", "This Point of Sale is not linked to a business account. Link it again in online banking under Settings.", 403);
   const merchant = await db.query<AccountRow>(
-    "SELECT * FROM accounts WHERE member_id = $1 AND kind = 'checking' AND status <> 'closed' ORDER BY opened_at, id LIMIT 1",
+    "SELECT a.* FROM accounts a JOIN corporations c ON c.treasury_account_id = a.id WHERE c.id = $1 AND c.status = 'active' AND a.status = 'open'",
     [device.owner_id],
   );
-  if (!merchant.rows[0]) fail("payee_not_found", "This merchant has no open checking account", 404);
+  if (!merchant.rows[0]) fail("payee_not_found", "This Point of Sale has no open business account", 404);
   const amount = input.amountCents;
   if (typeof amount !== "number") fail("invalid", "Invalid amount_cents");
   const key = typeof input.idempotencyKey === "string" && input.idempotencyKey.length >= 8 ? `pos:${device.owner_id}:${input.idempotencyKey}` : null;

@@ -1,6 +1,7 @@
 local httpc = require("lib.http")
 local ui = require("lib.ui")
 local carddisk = require("lib.disk")
+local sync = require("lib.sync")
 local M = {}
 
 local function openAccounts(accounts)
@@ -80,15 +81,15 @@ local function printNotes(res)
   for _, note in ipairs(res.notes or {}) do
     local lines = {
       "EMERALD UNION OF CREDIT",
-      "EMERALD NOTE",
+      "EMERALD BILL",
       "Value: " .. note.denomination,
       "Serial: " .. note.serial,
       "Series: " .. note.series,
       "Redeem code: " .. note.code,
       "",
-      "Redeem with the serial and code in a member account or at a Mint desk.",
+      "Deposit it with the serial and code at this ATM, or in online banking.",
     }
-    if ui.printPaper("Emerald Note " .. note.serial, lines) then
+    if ui.printPaper("Emerald Bill " .. note.serial, lines) then
       print(note.denomination .. " / " .. note.serial .. " printed.")
     else
       ui.bad("Printer error. Note " .. note.serial .. " was not printed.")
@@ -103,7 +104,7 @@ local function cashAdvance(cfg)
     print("Put your blue Credit Card or gold Credit Plus disk in the drive.")
     local ready, why = ui.printerReady()
     if not ready then
-      ui.bad((why or "The printer is missing.") .. " A cash advance needs a printer to pay out Emerald Notes.")
+      ui.bad((why or "The printer is missing.") .. " A cash advance needs a printer to pay out paper bills.")
       ui.pause()
       return
     end
@@ -135,7 +136,7 @@ local function cashAdvance(cfg)
             print("Fee: " .. ui.money(res.fee_cents) .. " / Added to credit: " .. ui.money(res.total_cents))
             print("New credit balance: " .. res.credit.balance)
             print("Next statement date: " .. tostring(res.credit.next_statement_date or "-"))
-            print("Printing Emerald Notes...")
+            print("Printing bills...")
             printNotes(res)
             ui.pause()
           end
@@ -236,12 +237,12 @@ end
 local function withdraw(cfg, token, session)
   local ready, why = ui.printerReady()
   if not ready then
-    ui.bad((why or "The printer is missing.") .. " Cash withdrawal needs a printer to pay out Emerald Notes.")
+    ui.bad((why or "The printer is missing.") .. " Cash withdrawal needs a printer to pay out paper bills.")
     ui.pause()
     return nil
   end
   ui.title("Withdraw cash")
-  print("Cash comes from your checking account as Emerald Notes.")
+  print("Cash comes from your checking account as paper bills.")
   local amount = ui.dollars(ui.ask("Cash amount ($)", { number = true, max = 12 }) or "")
   if not amount then
     ui.bad("Enter an amount like 20.00")
@@ -257,7 +258,7 @@ local function withdraw(cfg, token, session)
   ui.title("Withdraw cash")
   ui.good("Withdrew " .. ui.money(res.amount_cents))
   print("New balance: " .. tostring(res.account and res.account.balance or "-"))
-  print("Printing Emerald Notes...")
+  print("Printing bills...")
   printNotes(res)
   local lines = { "EMERALD UNION OF CREDIT", "ATM WITHDRAWAL", "@" .. session.member.handle, "", "Amount: " .. ui.money(res.amount_cents), "From: " .. tostring(res.account and res.account.id or ""), "Balance after: " .. tostring(res.account and res.account.balance or ""), "Reference: " .. tostring(res.tx_id or "") }
   offerReceipt("ATM withdrawal receipt", lines)
@@ -344,13 +345,116 @@ local function depositCheque(cfg, token)
   ui.pause()
 end
 
+local function openChecking(accounts)
+  local list = {}
+  for _, a in ipairs(accounts) do
+    if a.status == "open" and a.kind == "checking" then
+      table.insert(list, a)
+    end
+  end
+  return list
+end
+
+local function writeCheque(cfg, token)
+  local ready, why = ui.printerReady()
+  if not ready then
+    ui.bad((why or "The printer is missing.") .. " A cheque needs the ATM printer.")
+    ui.pause()
+    return nil
+  end
+  local me, err = profileOf(cfg, token)
+  if not me then
+    return err
+  end
+  ui.title("Write a cheque")
+  print("A personal cheque can be deposited by anyone. A certified cheque can only be deposited by the member it is paid to.")
+  local kindPick = ui.menu({ "Personal cheque (anyone can deposit)", "Certified cheque (payee only)", { label = "Back", style = "ghost" } })
+  if kindPick ~= 1 and kindPick ~= 2 then
+    return nil
+  end
+  local kind = kindPick == 1 and "personal" or "certified"
+  local accounts = openChecking(me.accounts)
+  if #accounts == 0 then
+    ui.bad("You have no open checking account.")
+    ui.pause()
+    return nil
+  end
+  local account = ui.accountPick(accounts)
+  if not account then
+    return nil
+  end
+  local body = { kind = kind, account_id = account.id, channel = "game" }
+  if kind == "certified" then
+    local payee = (ui.ask("Pay to (handle)", { max = 32 }) or ""):gsub("^@", ""):lower()
+    if payee == "" then
+      ui.bad("Enter the payee handle.")
+      ui.pause()
+      return nil
+    end
+    body.payee_handle = payee
+  end
+  local amount = ui.dollars(ui.ask("Cheque amount ($)", { number = true, max = 12 }) or "")
+  if not amount then
+    ui.bad("Enter an amount like 40.00")
+    ui.pause()
+    return nil
+  end
+  body.amount_cents = amount
+  body.memo = ui.ask("Memo (optional)", { optional = true, max = 60 }) or ""
+  ui.title("Write a cheque")
+  print((kind == "personal" and "Personal cheque" or "Certified cheque") .. " for " .. ui.money(amount))
+  if kind == "certified" then
+    print("Pay to: @" .. body.payee_handle)
+    print("The money is held by the Union at once.")
+  else
+    print("Anyone who holds the paper can deposit it.")
+  end
+  print("From: " .. account.name .. " " .. account.id)
+  if not ui.confirm("Write and print this cheque?", "Write cheque", "Cancel") then
+    return nil
+  end
+  local res, err2 = httpc.request(cfg, "POST", "/v1/cheques", body, { key = token })
+  if not res then
+    ui.bad(tostring(err2 and err2.error or "Cheque failed."))
+    ui.pause()
+    return err2
+  end
+  local c = res.cheque
+  local personal = kind == "personal"
+  local lines = {
+    "EMERALD UNION OF CREDIT",
+    personal and "PERSONAL CHEQUE" or "CERTIFIED CHEQUE",
+    "No: " .. tostring(c.id),
+    personal and "Pay to: bearer (anyone can deposit)" or ("Pay to: @" .. tostring(c.payee_handle)),
+    "Amount: " .. tostring(c.amount),
+    "Drawer: @" .. tostring(c.issuer_handle),
+    "Account: " .. tostring(c.issuer_account_id),
+    "Series: " .. tostring(c.series),
+  }
+  if c.memo and c.memo ~= "" then
+    table.insert(lines, "Memo: " .. c.memo)
+  end
+  table.insert(lines, "")
+  table.insert(lines, personal and "Deposit with the cheque number in online banking or at an ATM." or ("Only @" .. tostring(c.payee_handle) .. " can deposit this cheque."))
+  table.insert(lines, "It expires 180 days after it was written.")
+  ui.title("Cheque written")
+  ui.good("Cheque " .. tostring(c.id) .. " for " .. tostring(c.amount) .. ".")
+  if ui.printPaper((personal and "EUC Personal Cheque " or "EUC Certified Cheque ") .. tostring(c.id), lines) then
+    print("The cheque was printed. Give it to the payee.")
+  else
+    ui.bad("The cheque was recorded, but the printer did not print it.")
+    print("Write down the cheque number " .. tostring(c.id) .. ".")
+  end
+  ui.pause()
+end
+
 local function redeemNote(cfg, token)
   local me, err = profileOf(cfg, token)
   if not me then
     return err
   end
-  ui.title("Redeem an Emerald Note")
-  local serial = (ui.ask("Serial (EN-...)", { max = 24 }) or ""):upper():gsub("%s", "")
+  ui.title("Deposit a bill")
+  local serial = (ui.ask("Bill serial (EN-...)", { max = 24 }) or ""):upper():gsub("%s", "")
   if serial == "" then
     return nil
   end
@@ -368,8 +472,8 @@ local function redeemNote(cfg, token)
     ui.pause()
     return err2
   end
-  ui.title("Emerald Note redeemed")
-  ui.good("Redeemed " .. ui.money(res.amount_cents) .. " from " .. res.serial .. ".")
+  ui.title("Bill deposited")
+  ui.good("Deposited " .. ui.money(res.amount_cents) .. " from " .. res.serial .. ".")
   print("New balance: " .. res.account.balance)
   ui.pause()
 end
@@ -415,7 +519,16 @@ local function publicBoard(cfg)
 end
 
 function M.run(cfg)
+  local state = { cursor = 0 }
   while true do
+    local sres = sync.sync(cfg, state)
+    if sres then
+      if sres.suspended then
+        sync.waitUnsuspended(cfg, state, "ATM")
+      elseif sync.show(sres) then
+        ui.pause()
+      end
+    end
     ui.title("ATM")
     ui.paint(colors.yellow, "Emerald Union of Credit")
     local board = publicBoard(cfg)
@@ -430,13 +543,13 @@ function M.run(cfg)
       local session = signIn(cfg)
       if session then
         local token = session.token
-        local handlers = { balances, withdraw, history, send, depositCheque, redeemNote, changePin }
+        local handlers = { balances, withdraw, history, send, depositCheque, writeCheque, redeemNote, changePin }
         while token do
           ui.title("ATM")
           print("Hello, " .. tostring(session.member.mc_name or ("@" .. session.member.handle)) .. " (@" .. session.member.handle .. ")")
           print("Signed in. Pick an action.")
-          local choice = ui.menu({ "Balances", "Withdraw cash", "Recent activity", "Send money", "Deposit a cheque", "Redeem an Emerald Note", "Change card PIN", "Sign out" })
-          if choice == 8 then
+          local choice = ui.menu({ "Balances", "Withdraw cash", "Recent activity", "Send money", "Deposit a cheque", "Write a cheque", "Deposit a bill (serial and code)", "Change card PIN", "Sign out" })
+          if choice == 9 then
             pcall(httpc.request, cfg, "POST", "/v1/auth/logout", {}, { key = token })
             token = nil
           elseif choice and handlers[choice] then

@@ -9,8 +9,8 @@ local COLORS = { debit = "GREEN", credit = "BLUE", credit_plus = "GOLD" }
 
 local function signIn(cfg)
   while true do
-    ui.title("Mint sign-in")
-    print("Staff sign-in for the mint and cheque desk.")
+    ui.title("Cheque desk sign-in")
+    print("Staff sign-in for the cheque desk.")
     local handle = ui.ask("Staff handle", { max = 32 }) or ""
     if handle == "" then
       return nil
@@ -90,80 +90,6 @@ local function chooseAccount(profile, title)
     return false, nil
   end
   return true, it.value
-end
-
-local function issueNote(cfg, token)
-  local data, err = httpc.request(cfg, "GET", "/v1/staff/notes?limit=1", nil, { key = token })
-  if not data then
-    ui.bad(tostring(err.error))
-    ui.pause()
-    return err
-  end
-  local denoms = data.denominations or {}
-  ui.title("Print an Emerald Note")
-  local items = {}
-  for i, cents in ipairs(denoms) do
-    items[i] = ui.money(cents)
-  end
-  items[#items + 1] = { label = "Back", style = "ghost" }
-  print("Pick the note value.")
-  local pick = ui.menu(items)
-  local cents = denoms[pick]
-  if not cents then
-    return nil
-  end
-  local handle = ui.ask("Member handle", { max = 32 })
-  if not handle or handle == "" then
-    return nil
-  end
-  local profile, perr = findMember(cfg, token, handle)
-  if not profile then
-    ui.bad(tostring(perr and perr.error or "No member with that handle."))
-    ui.pause()
-    return nil
-  end
-  ui.title("Print an Emerald Note")
-  print("Value: " .. ui.money(cents))
-  showProfile(profile)
-  if not ui.confirm("Print this note for this member?", "Print note", "Cancel") then
-    return nil
-  end
-  local okAcc, account = chooseAccount(profile, "Account to use:")
-  if not okAcc then
-    return nil
-  end
-  local body = { handle = profile.member.handle, denomination_cents = cents, channel = "game" }
-  if account then
-    body.account_id = account
-  end
-  local res, err2 = httpc.request(cfg, "POST", "/v1/staff/notes", body, { key = token })
-  if not res then
-    ui.bad(tostring(err2.error))
-    ui.pause()
-    return err2
-  end
-  local lines = {
-    "EMERALD UNION OF CREDIT",
-    "EMERALD NOTE",
-    "Value: " .. res.note.denomination,
-    "Serial: " .. res.note.serial,
-    "Series: " .. res.note.series,
-    "Redeem code: " .. res.note.code,
-    "Holder: @" .. tostring(res.holder),
-    "",
-    "Redeem with the serial and code in a member account or at an ATM.",
-  }
-  ui.title("Emerald Note")
-  for _, line in ipairs(lines) do
-    print(line)
-  end
-  if ui.printPaper("Emerald Note " .. res.note.serial, lines) then
-    ui.good("Sent to the printer.")
-  else
-    print("No printer found. Write the details down.")
-  end
-  print("New account balance: " .. res.account.balance)
-  ui.pause()
 end
 
 local function writeCheque(cfg, token)
@@ -300,7 +226,7 @@ local function writeCardDisk(cfg, token)
   if not ui.confirm("Write the disk now?", "Write disk", "Cancel") then
     return nil
   end
-  local res, err3 = httpc.request(cfg, "POST", "/v1/staff/cards/" .. card.id .. "/disk", { source = "game", label = os.getComputerLabel() or "Mint desk" }, { key = token })
+  local res, err3 = httpc.request(cfg, "POST", "/v1/staff/cards/" .. card.id .. "/disk", { source = "game", label = os.getComputerLabel() or "Cheque desk" }, { key = token })
   if not res then
     ui.bad(tostring(err3.error))
     ui.pause()
@@ -378,7 +304,7 @@ local function helpdeskTickets(cfg, token)
             ui.pause()
           end
         elseif choice == 3 then
-          local res, rerr = httpc.request(cfg, "POST", "/v1/device/tickets/" .. ticket.id .. "/messages", { message = "Ticket closed by staff at the mint desk.", close = true }, { key = token })
+          local res, rerr = httpc.request(cfg, "POST", "/v1/device/tickets/" .. ticket.id .. "/messages", { message = "Ticket closed by staff at the cheque desk.", close = true }, { key = token })
           if res then
             ui.good("Ticket closed.")
           else
@@ -402,9 +328,9 @@ local function recentNotes(cfg, token)
     ui.pause()
     return err
   end
-  ui.title("Recent Emerald Notes")
+  ui.title("Recent Emerald bills")
   if #data.notes == 0 then
-    print("No notes yet.")
+    print("No bills yet.")
   end
   for _, note in ipairs(data.notes) do
     print(note.serial .. " / " .. note.denomination .. " / " .. note.status .. " / @" .. tostring(note.holder or "?"))
@@ -431,35 +357,44 @@ end
 
 function M.run(cfg)
   if not cfg.deviceKey then
-    ui.title("Mint")
+    ui.title("Cheque desk")
     ui.bad("This computer is not paired. Run the EUC installer.")
     while true do ui.pause() end
   end
   local state = { cursor = 0 }
-  local handlers = { issueNote, writeCheque, writeCardDisk, helpdeskTickets, recentNotes, recentCheques }
+  local handlers = { writeCheque, writeCardDisk, helpdeskTickets, recentNotes, recentCheques }
   while true do
+    local sres = sync.sync(cfg, state)
+    if sres then
+      if sres.suspended then
+        sync.waitUnsuspended(cfg, state, "Cheque desk")
+      elseif sync.show(sres) then
+        ui.pause()
+      end
+    end
     local token = signIn(cfg)
     local keep = true
     while keep and token do
-      ui.title("Mint and cheque desk")
-      print("Signed in to the Core.")
-      local res = sync.sync(cfg, state)
-      if res and sync.show(res) then
-        ui.pause()
-      end
-      ui.title("Mint and cheque desk")
-      print("Signed in to the Core.")
-      local choice = ui.menu({ "Print an Emerald Note", "Write a cheque", "Write a card disk", "HelpDesk tickets", "Recent Emerald Notes", "Recent cheques", "Sign out" })
-      if choice == 7 then
-        pcall(httpc.request, cfg, "POST", "/v1/auth/logout", {}, { key = token })
+      local gate = sync.sync(cfg, state)
+      if gate and gate.suspended then
         token = nil
         keep = false
-      elseif choice and handlers[choice] then
-        local err = handlers[choice](cfg, token)
-        if err and (err.code == "unauthorized" or err.code == "forbidden") then
-          ui.bad("Session ended. Sign in again.")
-          ui.pause()
+      else
+        ui.title("Cheque desk")
+        print("Signed in to the Core.")
+        print("Cheques for members. Bills now come only from ATMs.")
+        local choice = ui.menu({ "Write a cheque", "Write a card disk", "HelpDesk tickets", "Recent Emerald bills", "Recent cheques", "Sign out" })
+        if choice == 6 then
+          pcall(httpc.request, cfg, "POST", "/v1/auth/logout", {}, { key = token })
           token = nil
+          keep = false
+        elseif choice and handlers[choice] then
+          local err = handlers[choice](cfg, token)
+          if err and (err.code == "unauthorized" or err.code == "forbidden") then
+            ui.bad("Session ended. Sign in again.")
+            ui.pause()
+            token = nil
+          end
         end
       end
     end

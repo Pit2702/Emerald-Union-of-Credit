@@ -5,6 +5,7 @@
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let staff = null;
+  let networkData = null;
   let tiers = [];
   let selectedMember = null;
   let memberDetailMsg = el("p", { class: "msg" });
@@ -447,6 +448,7 @@
     clear(alertsBox);
     try {
       const res = await api("/v1/staff/network");
+      networkData = res;
       const versionLine = document.getElementById("network-version");
       if (versionLine) versionLine.textContent = "Core version " + res.core_version + ". " + res.devices.length + " paired computers. " + res.alerts.length + " open alerts.";
       const noticeInput = document.getElementById("notice-text");
@@ -485,16 +487,50 @@
       if (!res.devices.length) listBox.append(el("p", { class: "muted small", text: "No bank computers yet." }));
       for (const device of res.devices) {
         const st = device.self_test;
+        const active = device.status === "active";
+        const outdated = active && (device.app_version || "") !== res.core_version;
+        const name = device.label || device.id;
+        const ownerText = device.owner_type === "corporation" ? "POS for " + (device.corporation_name || device.owner_id || "business") : device.owner_type === "member" ? "old member POS: link to a business account again" : "";
         const testText = st
           ? (st.ok ? "Self-test ok" : "SELF-TEST FAILED: " + (st.note || "a hardware check failed")) + " (printer " + (st.printer ? "yes" : "no") + ", disk drive " + (st.drive ? "yes" : "no") + ", monitor " + (st.monitor ? "yes" : "no") + ")"
           : "No self-test yet";
         const row = el("div", { class: "history-row" },
-          el("div", { class: "what" }, (device.label || device.id) + " ", statusPill(device.status), device.rekey_requested ? el("span", { class: "pill warn", text: "pair again pending", style: "margin-left: 6px;" }) : null, device.owner_type === "member" ? el("span", { class: "pill", text: "member POS", style: "margin-left: 6px;" }) : null),
-          el("div", { class: "meta", text: device.kind + " / " + device.id + " / location: " + (device.location || "none") + " / Core version: " + (device.app_version || "unknown") }),
+          el("div", { class: "what" }, name + " ", statusPill(device.status),
+            device.suspended ? el("span", { class: "pill warn", text: "suspended", style: "margin-left: 6px;" }) : null,
+            device.rekey_requested ? el("span", { class: "pill warn", text: "pair again pending", style: "margin-left: 6px;" }) : null,
+            outdated ? el("span", { class: "pill warn", text: "update available", style: "margin-left: 6px;" }) : null,
+            active && device.update_requested ? el("span", { class: "pill", text: "update queued", style: "margin-left: 6px;" }) : null,
+            ownerText ? el("span", { class: "pill", text: ownerText, style: "margin-left: 6px;" }) : null),
+          el("div", { class: "meta", text: device.kind + " / " + device.id + " / location: " + (device.location || "not set") + " / version: " + (device.app_version || "unknown") + " / Core: " + res.core_version }),
           el("div", { class: "meta", text: "Last seen: " + (device.last_seen_at ? formatDate(device.last_seen_at) : "never") + " / " + testText + (device.self_test_at ? " / tested " + formatDate(device.self_test_at) : "") }));
         const actions = el("div", { class: "row", style: "margin-top: 6px;" });
-        if (canManage() && device.status === "active") {
-          actions.append(el("button", { class: "btn small", type: "button", text: "Pair again", onclick: async () => { try { await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/rekey", { method: "POST", body: {} }); setMsg(msg, "The computer gets a new key at its next contact.", "ok"); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+        if (canManage() && active) {
+          if (!device.suspended && outdated) {
+            actions.append(el("button", {
+              class: "btn small", type: "button", text: "Update now",
+              onclick: async () => {
+                try {
+                  const r = await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/update", { method: "POST", body: { action: "install" } });
+                  setMsg(msg, r.queued ? "Update to " + r.core_version + " queued for " + name + ". It installs at the next contact." : name + " already runs the current version.", "ok");
+                  await loadNetwork();
+                } catch (e) { setMsg(msg, e.message, "error"); }
+              },
+            }));
+          }
+          actions.append(el("button", {
+            class: device.suspended ? "btn small" : "btn danger small", type: "button", text: device.suspended ? "Turn on again" : "Suspend",
+            onclick: async () => {
+              if (!device.suspended && !window.confirm("Suspend " + name + "? It stops working until you turn it on again.")) return;
+              try {
+                await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/suspend", { method: "POST", body: { suspended: !device.suspended } });
+                setMsg(msg, device.suspended ? name + " is on again at its next contact." : name + " is suspended. It stops working at its next contact.", "ok");
+                await loadNetwork();
+              } catch (e) { setMsg(msg, e.message, "error"); }
+            },
+          }));
+          if (!device.suspended) {
+            actions.append(el("button", { class: "btn small", type: "button", text: "Pair again", onclick: async () => { try { await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/rekey", { method: "POST", body: {} }); setMsg(msg, "The computer gets a new key at its next contact.", "ok"); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
+          }
         }
         if (canManage() && device.status !== "revoked") {
           actions.append(el("button", { class: "btn danger small", type: "button", text: "Revoke", onclick: async () => { if (!window.confirm("Revoke this computer? Its key stops working.")) return; try { await api("/v1/staff/devices/" + encodeURIComponent(device.id) + "/revoke", { method: "POST", body: {} }); await loadNetwork(); } catch (e) { setMsg(msg, e.message, "error"); } } }));
@@ -598,6 +634,30 @@
   document.getElementById("member-search-form").addEventListener("submit", searchMembers);
   document.getElementById("load-devices").addEventListener("click", loadDevices);
   document.getElementById("network-refresh").addEventListener("click", loadNetwork);
+  document.getElementById("network-check-updates").addEventListener("click", async () => {
+    const msg = document.getElementById("network-msg");
+    setMsg(msg, "");
+    await loadNetwork();
+    if (!networkData) return;
+    const behind = networkData.devices.filter((d) => d.status === "active" && (d.app_version || "") !== networkData.core_version);
+    if (!behind.length) {
+      setMsg(msg, "All active computers run Core version " + networkData.core_version + ".", "ok");
+    } else {
+      setMsg(msg, behind.length + " of " + networkData.devices.filter((d) => d.status === "active").length + " active computers need Core version " + networkData.core_version + ": " + behind.map((d) => d.label || d.id).join(", ") + ".", "ok");
+    }
+  });
+  document.getElementById("network-update-all").addEventListener("click", async () => {
+    const msg = document.getElementById("network-msg");
+    setMsg(msg, "");
+    if (!window.confirm("Queue an update for every active computer that runs an old version?")) return;
+    try {
+      const res = await api("/v1/staff/devices/update-all", { method: "POST", body: {} });
+      setMsg(msg, res.queued > 0 ? "Update to " + res.core_version + " queued for " + res.queued + " computers. Each one installs it at its next contact." : "Every active computer already runs Core version " + res.core_version + ".", "ok");
+      await loadNetwork();
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  });
   document.getElementById("audit-activity-refresh").addEventListener("click", loadAuditActivity);
   document.getElementById("audit-activity-source").addEventListener("change", loadAuditActivity);
   document.getElementById("notice-save").addEventListener("click", async (event) => {

@@ -28,16 +28,31 @@ function M.selfTest(role)
     note = "No monitor attached. Using the computer screen."
   end
   if role == "atm" and not printer then
-    note = "No printer attached. Receipts and cash notes cannot print."
+    note = "No printer attached. Receipts, bills and cheques cannot print."
   end
   return { ok = ok, printer = printer, drive = drive, monitor = monitor, note = note }
+end
+
+local function applyUpdate(cfg, version)
+  local okMod, updater = pcall(require, "lib.update")
+  if not okMod then
+    return nil, "The update tool is missing. Run the installer update."
+  end
+  local okRun, res, err = pcall(updater.run, cfg, version)
+  if not okRun then
+    return nil, tostring(res)
+  end
+  if not res then
+    return nil, tostring(err or "Update failed.")
+  end
+  return res
 end
 
 function M.sync(cfg, state)
   if not cfg.deviceKey then
     return nil
   end
-  local body = { since = state.cursor or 0, location = cfg.location or "", version = cfg.version or "" }
+  local body = { since = state.cursor or 0, location = cfg.location or "", name = cfg.name or "", version = cfg.version or "" }
   if not state.tested then
     body.self_test = M.selfTest(cfg.role)
     state.tested = true
@@ -55,6 +70,19 @@ function M.sync(cfg, state)
     print("Staff paired this computer again.")
   end
   state.cursor = res.cursor or state.cursor or 0
+  if res.update and res.update.version then
+    ui.title("Update")
+    print("Installing version " .. tostring(res.update.version) .. "...")
+    local newVersion, uerr = applyUpdate(cfg, res.update.version)
+    if newVersion then
+      ui.good("Updated to version " .. tostring(newVersion) .. ".")
+      print("Restarting...")
+      ui.sleep(2)
+      os.reboot()
+    else
+      res.update_error = uerr
+    end
+  end
   return res
 end
 
@@ -78,7 +106,25 @@ function M.show(res)
       shown = true
     end
   end
+  if res.update_error then
+    ui.bad("Update failed: " .. tostring(res.update_error))
+    shown = true
+  end
   return shown
+end
+
+function M.waitUnsuspended(cfg, state, title)
+  ui.title(title or "EUC")
+  ui.bad("This machine is suspended by bank staff.")
+  print("It cannot be used until staff turn it on again.")
+  ui.pause("Continue")
+  while true do
+    ui.sleep(3)
+    local res = M.sync(cfg, state)
+    if res and not res.suspended then
+      return true
+    end
+  end
 end
 
 return M

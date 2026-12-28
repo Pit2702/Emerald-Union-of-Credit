@@ -149,15 +149,21 @@ test("device pairing needs the right approver", async () => {
   const secondClaim = await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } });
   assert.equal(secondClaim.statusCode, 409);
 
+  const carolCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: { authorization: `Bearer ${carolToken}` }, payload: { name: "Carol Trade", industry: "Trade" } })).json().corporation;
   const pocket = (await app.inject({ method: "POST", url: "/v1/pair/start", payload: { kind: "pocket", label: "Carol's pocket computer" } })).json();
   const staffTriesPocket = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${staffToken}` }, payload: { code: pocket.code } });
   assert.equal(staffTriesPocket.statusCode, 403);
-  const memberApproves = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code.toLowerCase() } });
+  const noCorp = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code } });
+  assert.equal(noCorp.statusCode, 400);
+  const memberApproves = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code.toLowerCase(), corporation_id: carolCorp.id } });
   assert.equal(memberApproves.statusCode, 200);
+  assert.equal(memberApproves.json().corporation_id, carolCorp.id);
   const pocketClaim = (await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: pocket.device_id, claim_token: pocket.claim_token } })).json();
   assert.equal(pocketClaim.status, "active");
   const pocketMe = (await app.inject({ method: "GET", url: "/v1/device/me", headers: { authorization: `Bearer ${pocketClaim.device_key}` } })).json();
-  assert.equal(pocketMe.device.owner_type, "member");
+  assert.equal(pocketMe.device.owner_type, "corporation");
+  assert.equal(pocketMe.device.owner_id, carolCorp.id);
+  assert.equal(pocketMe.device.corporation_id, carolCorp.id);
 
   const devices = (await app.inject({ method: "GET", url: "/v1/staff/devices", headers: { authorization: `Bearer ${staffToken}` } })).json();
   assert.equal(devices.devices.length, 2);

@@ -21,6 +21,7 @@ test("account types and genesis ledger are seeded", async () => {
   assert.equal(tiers[2].checking_apr_bps, 91);
   assert.equal(tiers[2].savings_apr_bps, 1130);
   assert.equal(tiers[2].savings_monthly_fee_cents, 0);
+  assert.equal(tiers[3].monthly_fee_cents, 1099);
   assert.equal(Number(await getSetting(db, "credit_apr_bps", 0)), 1899);
   assert.equal(Number(await getSetting(db, "card_fee_cents", 0)), 1500);
   assert.equal((await verifyLedger(db)).ok, true);

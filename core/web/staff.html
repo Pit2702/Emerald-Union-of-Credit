@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Staff console | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.4.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.5.0">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Staff</span></a>
   <nav class="nav">
     <a class="active" href="/staff">Staff console</a>
-    <a href="/mint">Mint and cheques</a>
+    <a href="/mint">Cheque desk</a>
     <a href="/app">Member site</a>
     <a href="/">Public page</a>
   </nav>
@@ -148,10 +148,15 @@
     <section class="card wide" id="network-card">
       <div class="summary" style="margin-bottom: 0;">
         <h2>Bank computer network</h2>
-        <button id="network-refresh" class="btn ghost small" type="button">Refresh network</button>
+        <div class="row">
+          <button id="network-check-updates" class="btn small gold" type="button">Check for updates</button>
+          <button id="network-update-all" class="btn small" type="button">Update all computers</button>
+          <button id="network-refresh" class="btn ghost small" type="button">Refresh network</button>
+        </div>
       </div>
       <p class="msg" id="network-msg" role="status"></p>
       <p class="hint" id="network-version"></p>
+      <p class="hint">A computer updates at its next contact after you click Update now or Update all. Suspend stops a computer from working until you turn it on again.</p>
       <h3>Open alerts</h3>
       <div id="network-alerts"></div>
       <h3 style="margin-top: 14px;">Staff notice and messages</h3>
@@ -172,7 +177,7 @@
               <option value="bank">All bank computers</option>
               <option value="atm">All ATMs</option>
               <option value="carddesk">All Card Desks</option>
-              <option value="mint">All Mint desks</option>
+              <option value="mint">All cheque desks</option>
               <option value="viewer">All public dashboards</option>
               <option value="branch">All branch boards</option>
               <option value="pocket">All pocket POS computers</option>
@@ -194,7 +199,7 @@
           <div class="field"><label for="audit-activity-source">Source</label>
             <select id="audit-activity-source">
               <option value="">All activity</option>
-              <option value="game">In game (ATM, POS, Mint desk)</option>
+              <option value="game">In game (ATM, POS, Card Desk)</option>
               <option value="web">Web banking</option>
             </select>
           </div>
@@ -233,14 +238,14 @@
     <span>Emerald Union of Credit Online Banking.</span>
     <nav>
       <a href="/staff">Staff console</a>
-      <a href="/mint">Mint and cheques</a>
+      <a href="/mint">Cheque desk</a>
       <a href="/app">Member site</a>
       <a href="/">Public page</a>
     </nav>
   </div>
 </footer>
 
-<script src="/assets/common.js?v=12.4.0"></script>
-<script src="/assets/staff.js?v=12.4.0"></script>
+<script src="/assets/common.js?v=12.5.0"></script>
+<script src="/assets/staff.js?v=12.5.0"></script>
 </body>
 </html>

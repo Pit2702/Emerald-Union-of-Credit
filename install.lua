@@ -2,10 +2,10 @@ local BASE = "https://raw.githubusercontent.com/Pit2702/Emerald-Union-of-Credit/
 local args = { ... }
 
 local ROLES = {
-  { id = "atm", label = "ATM", note = "Member touchscreen. Debit disk sign-in, cash withdrawals, credit advances, transfers, cheques, PIN change and Emerald Notes. Needs a disk drive. Staff approve the pairing code." },
-  { id = "carddesk", label = "Card Desk", note = "Writes card keys on member floppy disks and replaces lost cards. Needs a disk drive. Staff approve the pairing code." },
-  { id = "mint", label = "Mint and cheque desk", note = "Prints Emerald Notes, writes cheques and card disks, and answers HelpDesk tickets. Needs a staff pairing code. Printer optional." },
-  { id = "pos", label = "Pocket POS", note = "Card payments for a shopkeeper on a pocket computer. Reads the card disk. Pairing code approved in your member account." },
+  { id = "atm", label = "ATM", note = "Member touchscreen. Debit disk sign-in, cash withdrawals in Emerald bills, credit advances, transfers, cheques, PIN change and bill redemption. Needs a disk drive and a printer for bills and cheques. Staff approve the pairing code." },
+  { id = "carddesk", label = "Card Desk", note = "Writes card keys on member floppy disks in one step and replaces lost cards. Needs a disk drive. Staff approve the pairing code." },
+  { id = "mint", label = "Cheque desk", note = "Writes cheques and card disks for members and answers HelpDesk tickets. Needs a staff pairing code. Printer optional." },
+  { id = "pos", label = "Pocket POS", note = "Card payments for a corporation business account on a pocket computer. Reads the card disk. Pairing code approved in your member account under Settings, where you pick the corporation." },
   { id = "viewer", label = "Public dashboard", note = "Read-only economy board with charts, leaders and the notice of the day. Works on a monitor. Staff approve the pairing code." },
   { id = "branch", label = "Branch board", note = "Big monitor board for a bank branch. Rotates rates, account types, news and leaders. Staff approve the pairing code." },
 }
@@ -178,8 +178,9 @@ if not health or health.ok ~= true then
 end
 ok("Core is up: " .. tostring(health.name or "EUC Core") .. ", version " .. tostring(health.version or "?"))
 
+local compName = ask("Computer name (shown in the staff page)", existing and existing.name or os.getComputerLabel() or roleInfo.label)
+if type(compName) == "table" or not compName or compName == "" then compName = os.getComputerLabel() or roleInfo.label end
 local location = ask("Location label (for example ATM at spawn)", existing and existing.location or roleInfo.label)
-or {}
 if type(location) == "table" then location = "" end
 
 head("Reading the file list (" .. ref .. ")")
@@ -231,6 +232,7 @@ local cfg = existing or {}
 cfg.role = roleId
 cfg.baseUrl = baseUrl
 cfg.version = manifest.version
+cfg.name = tostring(compName or ""):sub(1, 60)
 cfg.location = tostring(location or ""):sub(1, 60)
 
 local pairKind = PAIR_KIND[roleInfo.id]
@@ -239,7 +241,7 @@ if pairKind then
     ok("Kept the existing pairing for this computer.")
   else
     head("Pairing this computer")
-    local started, serr = postJson(baseUrl .. "/v1/pair/start", { kind = pairKind, label = os.getComputerLabel() or roleId })
+    local started, serr = postJson(baseUrl .. "/v1/pair/start", { kind = pairKind, label = cfg.name or os.getComputerLabel() or roleId })
     if not started or started.ok == false then
       bad("Could not start pairing: " .. tostring((started and started.error) or serr))
       return
@@ -248,7 +250,7 @@ if pairKind then
     paint(colors.yellow, "  Pairing code: " .. started.code)
     print("")
     if roleId == "pos" then
-      info("In your member account (/app), open Settings, find 'Pair a pocket POS' and enter this code.")
+      info("In your member account (/app), open Settings, find 'Pair a pocket POS', pick the corporation business account and enter this code.")
     else
       info("In the web staff console (/staff), find 'Approve a bank computer' and enter this code.")
     end
@@ -288,5 +290,5 @@ ok("Saved /.euc/config.json for role " .. roleId)
 
 head("Done")
 info("Reboot this computer, or run:  /.euc/boot.lua")
-info("To update the files later, run:  /.euc/install.lua update")
+info("To update later, run:  /.euc/install.lua update  or ask staff to click Update now in /staff.")
 paint(colors.lime, "Emerald Union of Credit is ready.")

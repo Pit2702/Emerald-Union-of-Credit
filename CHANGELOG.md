@@ -1,5 +1,22 @@
 # Changelog
 
+## 12.5.0
+
+Features
+- Pocket POS units link only to a corporation business account. When a member approves a POS pairing code in Settings, they must pick a corporation where they are a director or treasurer. Payments, the daily summary and the CSV log belong to the corporation Treasury Account. Old member-owned POS units stop with a "not linked to a business account" message.
+- Business account type costs $10.99 a month (was $15.00). The Core migration applies the new fee once to existing databases.
+- Cheques written by members: `POST /v1/cheques` writes a cheque from the member's account. A personal cheque has no payee and anyone who holds it may deposit it. A certified cheque names the payee; only that payee may deposit it, and the amount moves to the cheques clearing account at issue and is refunded if the cheque is cancelled or expires. ATMs offer "Write a cheque" when a printer is attached and print the cheque with the ATM printer. Staff can write both kinds at the cheque desk.
+- Minting is removed. The Mint desk is now the cheque desk: it writes cheques and card disks and answers HelpDesk tickets. `POST /v1/staff/notes` returns 403 `minting_disabled`; paper bills come only from ATM cash withdrawals and cash advances, and are redeemed on the web as before.
+- Card Desk disk writing is simpler: sign in, pick a card, and the disk is written in one step when a disk is in the drive. Replacing a lost card and writing the new disk stays one flow. The web Cards page "Write disk" now shows instructions for the Card Desk.
+- ATM names and locations now show on the staff page. ATMs and Card Desks now send `POST /v1/device/sync` with name, location, version and self-test; the installer asks for a computer name and a location label.
+- Staff can check for updates and update machines from the staff page. "Check for updates" marks computers whose version is behind the Core; "Update now" and "Update all" queue an update. At its next sync the computer downloads `manifest.lua` and its role files from the GitHub raw copy of `main`, checks the version matches the target, writes the files and restarts (`euc/lib/update.lua`). Sync now sends the computer name and returns `suspended` and `update`.
+- Staff can suspend a single ATM or other computer and turn it back on. A suspended device gets 403 `device_suspended` on every route except `/v1/device/sync` (the client sends `X-EUC-Device`), and its screen shows that bank staff suspended it.
+- New endpoints: `POST /v1/cheques` (member), `POST /v1/staff/devices/:id/suspend`, `POST /v1/staff/devices/:id/update` (`action: check|install`), `POST /v1/staff/devices/update-all`. Schema adds device columns `corporation_id`, `suspended`, `suspended_at`, `suspended_by`, `update_requested`, `update_version`, and cheque column `kind` (`personal` or `certified`; `payee_handle` may be empty for personal cheques).
+
+Fixes
+- Web Cheques: Deposit and Cancel buttons now work for outstanding cheques (they checked a status that was never set), and certified cheque refunds show the right text.
+- Staff network suite shows each computer's name, location, version, Core status, corporation for POS units, suspended state and update state, with Update now, Suspend, Turn on again, Pair again and Revoke buttons.
+
 ## 12.4.0
 
 Fixes

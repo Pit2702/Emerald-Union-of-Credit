@@ -24,6 +24,11 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const bob = regB.json();
   const bobAuth = { authorization: `Bearer ${bob.session}` };
   const bobChecking = bob.accounts.find((a: { kind: string }) => a.kind === "checking");
+  const shopCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: bobAuth, payload: { name: "Bob Shop", industry: "Trade" } })).json().corporation;
+  const shopTreasuryBalance = async () => {
+    const row = await db.query<{ balance_cents: string }>("SELECT balance_cents FROM accounts WHERE id = $1", [shopCorp.treasury.id]);
+    return Number(row.rows[0].balance_cents);
+  };
 
   const savings = await app.inject({ method: "POST", url: "/v1/accounts/savings", headers: aliceAuth });
   assert.equal(savings.statusCode, 201);
@@ -69,7 +74,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   assert.equal(badSignin.statusCode, 401);
 
   const pocket = await pairStart(db, { kind: "pocket", label: "Bob Stall" }, 600);
-  await pairApprove(db, pocket.code, { type: "member", id: bob.member.id });
+  await pairApprove(db, pocket.code, { type: "member", id: bob.member.id }, shopCorp.id);
   const claimed = await pairClaim(db, { device_id: pocket.device_id, claim_token: pocket.claim_token });
   const posAuth = { authorization: `Bearer ${claimed.device_key}` };
   const posPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: { ...posAuth, "idempotency-key": "pos-api-0001" }, payload: { card_key: cardKey, pin: "1234", amount_cents: 3_000, memo: "Apples" } });
@@ -77,7 +82,8 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   assert.equal(posPay.json().amount_cents, 3_000);
   const posReplay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: { ...posAuth, "idempotency-key": "pos-api-0001" }, payload: { card_key: cardKey, pin: "1234", amount_cents: 3_000, memo: "Apples" } });
   assert.equal(posReplay.json().replayed, true);
-  assert.equal((await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobChecking.id).balance_cents, 3_000);
+  assert.equal(await shopTreasuryBalance(), 3_000);
+  assert.equal((await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobChecking.id).balance_cents, 0);
 
   const freeze = await app.inject({ method: "POST", url: `/v1/cards/${debitCard.id}/freeze`, headers: aliceAuth, payload: { frozen: true } });
   assert.equal(freeze.json().card.status, "frozen");
@@ -105,6 +111,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const creditPay = await app.inject({ method: "POST", url: "/v1/pos/pay", headers: posAuth, payload: { card_number: creditCard.number, pin: "4321", amount_cents: 5_000, memo: "Gloves" } });
   assert.equal(creditPay.statusCode, 200);
   assert.equal(creditPay.json().credit_balance_cents, 5_000);
+  assert.equal(await shopTreasuryBalance(), 8_000);
   let creditList = await app.inject({ method: "GET", url: "/v1/credit", headers: aliceAuth });
   assert.equal(creditList.json().accounts.length, 1);
   assert.equal(creditList.json().accounts[0].balance_cents, 5_000);
@@ -149,27 +156,43 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const cheque = await app.inject({ method: "POST", url: "/v1/staff/cheques", headers: tellerAuth, payload: { handle: "alice", payee_handle: "bob", amount_cents: 4_000, memo: "Wood" } });
   assert.equal(cheque.statusCode, 201);
   const chequeId = cheque.json().cheque.id;
-  const memberCheque = await app.inject({ method: "POST", url: "/v1/cheques", headers: aliceAuth, payload: { payee_handle: "bob", amount_cents: 1_000 } });
-  assert.equal(memberCheque.statusCode, 404);
+  assert.equal(cheque.json().cheque.kind, "certified");
+  const personalChequeRes = await app.inject({ method: "POST", url: "/v1/cheques", headers: aliceAuth, payload: { account_id: aliceChecking.id, kind: "personal", amount_cents: 500, memo: "Gift" } });
+  assert.equal(personalChequeRes.statusCode, 201);
+  const personalCheque = personalChequeRes.json().cheque;
+  assert.equal(personalCheque.kind, "personal");
+  assert.equal(personalCheque.payee_handle, null);
+  const memberChequeRes = await app.inject({ method: "POST", url: "/v1/cheques", headers: aliceAuth, payload: { account_id: aliceChecking.id, kind: "certified", payee_handle: "bob", amount_cents: 1_000, channel: "game" } });
+  assert.equal(memberChequeRes.statusCode, 201);
+  const memberCheque = memberChequeRes.json().cheque;
+  assert.equal(memberCheque.kind, "certified");
+  assert.equal(memberCheque.payee_handle, "bob");
   const aliceCheques = await app.inject({ method: "GET", url: "/v1/cheques", headers: aliceAuth });
-  assert.equal(aliceCheques.json().issued.length, 1);
+  assert.equal(aliceCheques.json().issued.length, 3);
   const bobCheques = await app.inject({ method: "GET", url: "/v1/cheques", headers: bobAuth });
-  assert.equal(bobCheques.json().received.length, 1);
+  assert.equal(bobCheques.json().received.length, 3);
+  const wrongDeposit = await app.inject({ method: "POST", url: `/v1/cheques/${memberCheque.id}/deposit`, headers: aliceAuth, payload: {} });
+  assert.equal(wrongDeposit.statusCode, 403);
   const deposit = await app.inject({ method: "POST", url: `/v1/cheques/${chequeId}/deposit`, headers: bobAuth, payload: {} });
   assert.equal(deposit.statusCode, 200);
+  const personalDeposit = await app.inject({ method: "POST", url: `/v1/cheques/${personalCheque.id}/deposit`, headers: bobAuth, payload: {} });
+  assert.equal(personalDeposit.statusCode, 200);
+  const memberDeposit = await app.inject({ method: "POST", url: `/v1/cheques/${memberCheque.id}/deposit`, headers: bobAuth, payload: {} });
+  assert.equal(memberDeposit.statusCode, 200);
   const bobAfterCheque = (await app.inject({ method: "GET", url: "/v1/me", headers: bobAuth })).json().accounts.find((a: { id: string }) => a.id === bobChecking.id).balance_cents;
-  assert.equal(bobAfterCheque, 3_000 + 5_000 + 4_000);
+  assert.equal(bobAfterCheque, 4_000 + 500 + 1_000);
 
   const note = await app.inject({ method: "POST", url: "/v1/staff/notes", headers: tellerAuth, payload: { handle: "alice", denomination_cents: 1_000 } });
-  assert.equal(note.statusCode, 201);
-  const noteData = note.json().note;
+  assert.equal(note.statusCode, 403);
+  assert.equal(note.json().code, "minting_disabled");
+  const noteData = advance.json().notes[0];
   const redeem = await app.inject({ method: "POST", url: "/v1/notes/redeem", headers: bobAuth, payload: { serial: noteData.serial, code: noteData.code } });
   assert.equal(redeem.statusCode, 200);
-  assert.equal(redeem.json().account.balance_cents, 13_000);
+  assert.equal(redeem.json().account.balance_cents, 15_500);
   const staffNotes = await app.inject({ method: "GET", url: "/v1/staff/notes?status=redeemed", headers: tellerAuth });
   assert.equal(staffNotes.json().notes.length, 1);
   const staffCheques = await app.inject({ method: "GET", url: "/v1/staff/cheques", headers: tellerAuth });
-  assert.equal(staffCheques.json().cheques.length, 1);
+  assert.equal(staffCheques.json().cheques.length, 3);
 
   const recurring = await app.inject({ method: "POST", url: "/v1/recurring", headers: aliceAuth, payload: { from_account: aliceChecking.id, to_handle: "bob", amount_cents: 500, interval_sec: 3600, remaining: 2, memo: "Stipend" } });
   assert.equal(recurring.statusCode, 201);
@@ -255,7 +278,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const voided = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/invoices/${secondInvoice.json().invoice.id}/void`, headers: aliceAuth });
   assert.equal(voided.json().invoice.status, "void");
   const corpList = await app.inject({ method: "GET", url: "/v1/corporations", headers: bobAuth });
-  assert.equal(corpList.json().corporations.length, 1);
+  assert.equal(corpList.json().corporations.length, 2);
 
   const stats = await app.inject({ method: "GET", url: "/v1/public/stats" });
   assert.equal(stats.statusCode, 200);
@@ -264,6 +287,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   assert.equal(stats.json().stats.account_types.length, 4);
   assert.equal(stats.json().stats.rates.credit_apr_bps, 1899);
   assert.equal(stats.json().stats.rates.card_fee_cents, 1500);
+  assert.equal(stats.json().stats.account_types.find((t: { id: string }) => t.id === "business").monthly_fee_cents, 1099);
   assert.equal(stats.json().stats.rates.cash_advance_fee_bps, 500);
   assert.ok(stats.json().stats.deposits_cents > 0);
   const accountTypes = await app.inject({ method: "GET", url: "/v1/account-types" });
@@ -325,15 +349,19 @@ test("device pairing needs the right approver", async () => {
   const secondClaim = await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } });
   assert.equal(secondClaim.statusCode, 409);
 
+  const carolCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: { authorization: `Bearer ${carolToken}` }, payload: { name: "Carol Shop", industry: "Trade" } })).json().corporation;
   const pocket = (await app.inject({ method: "POST", url: "/v1/pair/start", payload: { kind: "pocket", label: "Carol's pocket computer" } })).json();
   const staffTriesPocket = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${staffToken}` }, payload: { code: pocket.code } });
   assert.equal(staffTriesPocket.statusCode, 403);
-  const memberApproves = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code.toLowerCase() } });
+  const noCorp = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code } });
+  assert.equal(noCorp.statusCode, 400);
+  const memberApproves = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${carolToken}` }, payload: { code: pocket.code.toLowerCase(), corporation_id: carolCorp.id } });
   assert.equal(memberApproves.statusCode, 200);
   const pocketClaim = (await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: pocket.device_id, claim_token: pocket.claim_token } })).json();
   assert.equal(pocketClaim.status, "active");
   const pocketMe = (await app.inject({ method: "GET", url: "/v1/device/me", headers: { authorization: `Bearer ${pocketClaim.device_key}` } })).json();
-  assert.equal(pocketMe.device.owner_type, "member");
+  assert.equal(pocketMe.device.owner_type, "corporation");
+  assert.equal(pocketMe.device.corporation_id, carolCorp.id);
 
   const devices = (await app.inject({ method: "GET", url: "/v1/staff/devices", headers: { authorization: `Bearer ${staffToken}` } })).json();
   assert.equal(devices.devices.length, 2);

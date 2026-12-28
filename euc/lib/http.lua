@@ -39,6 +39,9 @@ function M.request(cfg, method, path, body, opts)
   if key then
     headers["Authorization"] = "Bearer " .. key
   end
+  if cfg.deviceKey and opts.device ~= false then
+    headers["X-EUC-Device"] = cfg.deviceKey
+  end
   local payload = nil
   if body ~= nil then
     payload = textutils.serializeJSON(body)

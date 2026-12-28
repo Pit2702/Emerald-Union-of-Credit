@@ -22,7 +22,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <li>Open Credit in online banking and choose the card and the limit you want.</li>
       <li>Staff check your request. They approve it at the limit you asked for, or offer you a lower limit.</li>
       <li>If staff offer a lower limit, accept or decline the offer on the Credit page.</li>
-      <li>Once approved, make a card for the credit account. A card fee of <strong data-rate="card-fee">...</strong> comes from your checking account. Then write a disk at the Card Desk or the Mint desk.</li>
+      <li>Once approved, make a card for the credit account. A card fee of <strong data-rate="card-fee">...</strong> comes from your checking account. Then write a disk at the Card Desk.</li>
     </ol>
 
     <h2>Statements and payments</h2>
@@ -37,7 +37,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Cash advances</h2>
     <ul>
       <li>Put a blue or gold disk in the ATM, enter the PIN and pick Cash advance. Credit disks at the ATM only offer a cash advance.</li>
-      <li>The ATM pays out Emerald Notes, and the amount must fit the note values. The printer must hold notes.</li>
+      <li>The ATM pays out Emerald bills, and the amount must fit the bill values. The printer must be attached and hold paper.</li>
       <li>A cash advance fee of <strong data-rate="cash-advance-fee">...</strong> applies, minimum <strong data-rate="cash-advance-min">...</strong>. It is added to your credit balance.</li>
       <li>Interest on a cash advance starts that day, not at the statement.</li>
     </ul>
@@ -98,7 +98,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Cards, disks and accounts</h2>
     <ul>
       <li>Cards live on floppy disks. Each disk holds a random card key, and the card PIN is needed for every use.</li>
-      <li>A disk can be written again at the Card Desk or the Mint desk. Writing a new disk for a card stops the old disk working.</li>
+      <li>A disk can be written again at the Card Desk. Writing a new disk for a card stops the old disk working.</li>
       <li>Freeze or cancel a card at any time from the Cards page. A frozen card cannot spend; the account behind it is not touched.</li>
       <li>A staff member can freeze or close an account. A frozen account can still receive money but cannot send it.</li>
       <li>Member accounts cannot go below zero.</li>
@@ -106,9 +106,9 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
     <h2>Game computers</h2>
     <ul>
-      <li>ATMs, POS units, Card Desks, Mint desks and dashboards never hold your password. Each one is paired with the Core and gets its own device key.</li>
-      <li>A bank computer is approved in the staff console with a one-time code; a Pocket POS is approved by a signed-in member.</li>
-      <li>Staff can see every paired device and revoke one at once if it is lost or misused.</li>
+      <li>ATMs, Pocket POS units, Card Desks, cheque desks and dashboards never hold your password. Each one is paired with the Core and gets its own device key.</li>
+      <li>A bank computer is approved in the staff console with a one-time code. A Pocket POS is approved by a signed-in corporation officer, who picks the corporation business account it will pay into.</li>
+      <li>Staff can see every paired device, suspend one to stop it at once, send it a software update, or revoke it if it is lost or misused.</li>
     </ul>
 
     <h2>The books</h2>
@@ -128,7 +128,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
   </div>
   <aside class="sidebar">
     ${linkBox("Help and policies", [["/helpdesk", "HelpDesk"], ["/contact", "Contact"], ["/legal", "Legal"], ["/about", "About the Union"]])}
-    <div class="box"><h2 class="box-head">Lost card disk?</h2><div class="box-body"><p>Sign in and freeze the card on the Cards page. Then ask for a replacement card and write a new disk at the Card Desk or the Mint desk.</p></div></div>
+    <div class="box"><h2 class="box-head">Lost card disk?</h2><div class="box-body"><p>Sign in and freeze the card on the Cards page. Then ask for a replacement card and write a new disk at the Card Desk.</p></div></div>
     ${SIDEBAR_HELP}
   </aside>
 </section>`,
@@ -160,21 +160,21 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
         <thead><tr><th>Part</th><th>Where it runs</th><th>What it does</th></tr></thead>
         <tbody>
           <tr><td>EUC Core</td><td>Hosted server</td><td>Accounts, interest, statements, cards, credit, the ledger and this website.</td></tr>
-          <tr><td>Branch computer</td><td>Minecraft, CC:Tweaked</td><td>Links the ATMs, POS units, Card Desks, Mint desks and kiosks to the Core.</td></tr>
-          <tr><td>ATMs</td><td>Minecraft, CC:Tweaked</td><td>Debit sign-in with a green disk, cash withdrawal with printed Emerald Notes, and cash advances with a blue or gold credit disk.</td></tr>
-          <tr><td>Pocket POS</td><td>Minecraft, CC:Tweaked</td><td>Card payments in shops with any card disk and the card PIN.</td></tr>
-          <tr><td>Card Desk</td><td>Minecraft, CC:Tweaked</td><td>Writes a card key on a floppy disk for a member's card.</td></tr>
-          <tr><td>Mint desk</td><td>Minecraft, CC:Tweaked</td><td>Writes paper cheques, prints and redeems Emerald Notes, and makes card disks.</td></tr>
-          <tr><td>Public dashboard</td><td>In game or a monitor</td><td>Shows members, deposits, notes and credit outstanding, and the account type table.</td></tr>
+          <tr><td>Branch computer</td><td>Minecraft, CC:Tweaked</td><td>Links the ATMs, Pocket POS units, Card Desks, cheque desks and boards to the Core.</td></tr>
+          <tr><td>ATMs</td><td>Minecraft, CC:Tweaked</td><td>Debit sign-in with a green disk, cash withdrawal in printed Emerald bills, cash advances with a blue or gold credit disk, and cheque writing and deposit.</td></tr>
+          <tr><td>Pocket POS</td><td>Minecraft, CC:Tweaked</td><td>Card payments in shops into a corporation business account, with any card disk and the card PIN.</td></tr>
+          <tr><td>Card Desk</td><td>Minecraft, CC:Tweaked</td><td>Writes a card key on a floppy disk in one step, and replaces a lost card and writes the new disk.</td></tr>
+          <tr><td>Cheque desk</td><td>Minecraft, CC:Tweaked</td><td>Writes paper cheques and card disks for members, and answers HelpDesk tickets. It does not print bills.</td></tr>
+          <tr><td>Public dashboard</td><td>In game or a monitor</td><td>Shows members, deposits, bills and credit outstanding, and the account type table.</td></tr>
         </tbody>
       </table>
     </div>
 
     <h2>Members</h2>
-    <p>Members open accounts for themselves, choose an account type, hold cards on disks and credit lines, keep paper cheques and Emerald Notes, and can register a corporation for business banking. See <a href="/membership">Account types</a> and <a href="/rates">Rates &amp; Fees</a>.</p>
+    <p>Members open accounts for themselves, choose an account type, hold cards on disks and credit lines, keep paper cheques and Emerald bills, and can register a corporation for business banking. See <a href="/membership">Account types</a> and <a href="/rates">Rates &amp; Fees</a>.</p>
 
     <h2>Staff</h2>
-    <p>Staff work in the staff console and at the Branch. They approve bank computers, approve account type and credit requests, set account types, freeze or close accounts, issue and redeem notes and cheques, answer HelpDesk tickets, and check the ledger. See the <a href="/staff">staff console</a>.</p>
+    <p>Staff work in the staff console and at the Branch. They approve bank computers, approve account type and credit requests, set account types, freeze or close accounts, write cheques, suspend, update, pair again or revoke bank computers, answer HelpDesk tickets, and check the ledger. See the <a href="/staff">staff console</a>.</p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
@@ -232,11 +232,11 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Cards, disks and cash advances</h2>
     <dl class="faq">
       <dt>What are card disks?</dt>
-      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk or at the Mint desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
+      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
       <dt>How do I sign in at the ATM?</dt>
       <dd>Put your green debit disk in the ATM and enter your card PIN. Credit disks (blue or gold) only offer Cash advance at the ATM.</dd>
       <dt>How does a cash advance work?</dt>
-      <dd>Put a blue or gold disk in the ATM, enter the PIN and pick Cash advance. The printer pays out Emerald Notes, and the amount must fit the note values. A fee of 5% applies, minimum $10, and interest starts that day.</dd>
+      <dd>Put a blue or gold disk in the ATM, enter the PIN and pick Cash advance. The printer pays out Emerald bills, and the amount must fit the bill values. A fee of 5% applies, minimum $10, and interest starts that day.</dd>
       <dt>Why was my card payment refused?</dt>
       <dd>Check that the card is not frozen or cancelled, that the disk holds the current card key, that the account has enough money (or credit is available), and that the payment is within your account type's daily card limit. A Pocket POS also needs the right card PIN.</dd>
       <dt>How much does a card cost?</dt>
@@ -252,19 +252,21 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Cheques, notes and business</h2>
     <dl class="faq">
       <dt>How does a cheque work?</dt>
-      <dd>Cheques are paper items. Bank staff write and print them at the Mint desk. The money stays in the writer's account until the payee deposits the cheque. On the Cheques page you can deposit a cheque you received, or cancel one you wrote. A cheque expires 180 days after it is written.</dd>
-      <dt>How do Emerald Notes work?</dt>
-      <dd>Notes are printed in fixed values. The ATM pays them out, and the Mint desk prints and redeems them. Anyone can redeem a note at the web page or a Mint desk for its full value.</dd>
+      <dd>Cheques are paper items. Any member can write a cheque at the ATM (the ATM needs a printer); staff can also write one at the cheque desk. A personal cheque can be deposited by anyone who holds it. A certified cheque names the payee, and only that payee can deposit it; the money is set aside from the writer's account when the cheque is written, and returned if the cheque is cancelled or expires. On the Cheques page you can deposit a cheque you received, or cancel one you wrote. A cheque expires 180 days after it is written.</dd>
+      <dt>How do Emerald bills work?</dt>
+      <dd>Emerald bills are printed in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value. Bills are not printed at a desk.</dd>
       <dt>How do I register a corporation?</dt>
-      <dd>Sign in and open Business from the menu. Register the corporation, then add officers, company cards, invoices and payroll. See <a href="/business-banking">Business banking</a>.</dd>
+      <dd>Sign in and open Business from the menu. Register the corporation, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
+      <dt>How do I link a Pocket POS?</dt>
+      <dd>A Pocket POS pays only into a corporation business account. In Settings, under "Pair a pocket POS", pick the corporation where you are a director or treasurer and enter the code from the pocket computer. A POS cannot be linked to a personal account.</dd>
     </dl>
 
     <h2>Game computers</h2>
     <dl class="faq">
-      <dt>How do I connect an ATM, POS, Card Desk, Mint desk or dashboard?</dt>
-      <dd>Run the EUC installer on the computer. It gives a code. A member of staff approves a bank computer in the staff console; a Pocket POS is approved by a signed-in member. The computer then receives its own device key.</dd>
+      <dt>How do I connect an ATM, POS, Card Desk, cheque desk or dashboard?</dt>
+      <dd>Run the EUC installer on the computer. It gives a code. A member of staff approves a bank computer in the staff console. A Pocket POS is approved by a corporation officer in Settings, who picks the corporation. The computer then receives its own device key.</dd>
       <dt>A bank computer stopped working.</dt>
-      <dd>Ask staff to look at the paired devices in the staff console. If the device was lost or misused, staff can revoke it, and it must be paired again.</dd>
+      <dd>Ask staff to look at the paired devices in the staff console. Staff can suspend a device, send it a software update, pair it again or revoke it. A revoked device must be paired again.</dd>
     </dl>
     <p><a href="/contact">Still stuck? See Contact.</a></p>
   </div>
@@ -297,13 +299,13 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <li>Freeze or close an account that is at risk.</li>
       <li>Approve account type requests and credit requests, and set your account type.</li>
       <li>Approve a bank computer, and revoke one that was lost.</li>
-      <li>Write cheques and Emerald Notes, and write card disks at the Mint desk.</li>
+      <li>Write cheques and card disks at the cheque desk, and suspend, update, pair again or revoke bank computers.</li>
       <li>Answer HelpDesk tickets.</li>
       <li>Check the ledger and the audit record.</li>
     </ul>
 
     <h2>Union staff</h2>
-    <p>Staff sign in at the <a href="/staff">staff console</a> with their handle, password and 6-digit code. Approvals, member search, account type requests, credit applications, HelpDesk tickets, devices, notes, cheques and the ledger check are all there.</p>
+    <p>Staff sign in at the <a href="/staff">staff console</a> with their handle, password and 6-digit code. Approvals, member search, account type requests, credit applications, HelpDesk tickets, devices, cheques and the ledger check are all there.</p>
   </div>
   <aside class="sidebar">
     ${linkBox("Before you ask", [["/helpdesk", "HelpDesk"], ["/security", "Security"], ["/legal", "Legal"], ["/about", "About the Union"]])}
@@ -334,10 +336,10 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <li>The transfer fee, if any, is the one on the <a href="/rates">Rates &amp; Fees</a> page when you send the transfer.</li>
     </ul>
 
-    <h2>Cheques and Emerald Notes</h2>
+    <h2>Cheques and Emerald bills</h2>
     <ul>
-      <li>Cheques are paper items written and printed by staff at the Mint desk. A cheque is valid for 180 days from the day it is written. The money stays in the writer's account until the payee deposits it. A writer can cancel a cheque that has not been deposited.</li>
-      <li>Emerald Notes are payable to the holder. Lost notes cannot be replaced. A note that has already been redeemed has no value. The bank charges no fee on Emerald Notes.</li>
+      <li>Cheques are paper items written by members at an ATM or by staff at the cheque desk. A personal cheque may be deposited by anyone who holds it. A certified cheque may be deposited only by the payee named on it; its amount is set aside when it is written, and returned if the cheque is cancelled or expires. A cheque is valid for 180 days from the day it is written. A writer can cancel a cheque that has not been deposited.</li>
+      <li>Emerald bills are payable to the holder. ATMs issue bills; lost bills cannot be replaced. A bill that has already been redeemed has no value. The bank charges no fee on Emerald bills.</li>
     </ul>
 
     <h2>Interest, credit and fees</h2>

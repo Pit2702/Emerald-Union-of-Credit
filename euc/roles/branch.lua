@@ -33,7 +33,7 @@ local function pageRates(cfg, stats, board, health, page)
   print("Credit late fee:      " .. money(r.credit_late_fee_cents or 0))
   print("Credit Plus fee:      " .. money(r.credit_plus_fee_cents or 0) .. " a month")
   print("")
-  ui.paint(colors.yellow, "Emerald Notes")
+  ui.paint(colors.yellow, "Emerald bills")
   local parts = {}
   for _, cents in ipairs(r.note_denominations_cents or {}) do
     table.insert(parts, money(cents))
@@ -85,48 +85,63 @@ end
 local DRAW = { pageRates, pageTypes, pageNews }
 
 function M.run(cfg)
-  local state = { cursor = 0 }
+  local state = { cursor = 0, suspended = false }
   local page = 1
   while true do
-    local stats, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
-    local board = nil
-    local health = nil
-    if stats then
-      board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
-      health = httpc.request(cfg, "GET", "/health", nil, { anon = true })
-    end
-    for _ = 1, #DRAW do
+    if state.suspended then
       ui.onMonitor(function()
-        if not stats then
-          ui.title("Branch board")
-          ui.paint(colors.yellow, "Emerald Union of Credit")
-          ui.bad("Core is not reachable: " .. tostring(err and err.error))
-          print("Trying again...")
-        else
-          DRAW[page](cfg, stats, board, health, page)
-        end
-        ui.present(12)
+        ui.title("Branch board")
+        ui.paint(colors.yellow, "Emerald Union of Credit")
+        ui.bad("This board is suspended by bank staff.")
+        print("It shows data again when staff turn it back on.")
+        ui.present(8)
       end)
-      page = page % #DRAW + 1
-    end
-    local res = sync.sync(cfg, state)
-    if res then
-      local shown = false
-      if res.notice_of_day and res.notice_of_day ~= "" and res.notice_of_day ~= sync.lastNotice then
-        shown = true
+      local gate = sync.sync(cfg, state)
+      if gate and not gate.suspended then
+        state.suspended = false
       end
-      for _, ev in ipairs(res.events or {}) do
-        if ev.kind == "staff_message" or ev.kind == "notice" or ev.kind == "ticket_new" or ev.kind == "ticket_priority" or ev.kind == "ticket_reply" then
+    else
+      local stats, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
+      local board = nil
+      local health = nil
+      if stats then
+        board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
+        health = httpc.request(cfg, "GET", "/health", nil, { anon = true })
+      end
+      for _ = 1, #DRAW do
+        ui.onMonitor(function()
+          if not stats then
+            ui.title("Branch board")
+            ui.paint(colors.yellow, "Emerald Union of Credit")
+            ui.bad("Core is not reachable: " .. tostring(err and err.error))
+            print("Trying again...")
+          else
+            DRAW[page](cfg, stats, board, health, page)
+          end
+          ui.present(12)
+        end)
+        page = page % #DRAW + 1
+      end
+      local res = sync.sync(cfg, state)
+      if res then
+        state.suspended = Boolean(res.suspended)
+        local shown = false
+        if res.notice_of_day and res.notice_of_day ~= "" and res.notice_of_day ~= sync.lastNotice then
           shown = true
         end
-      end
-      if shown then
-        ui.onMonitor(function()
-          ui.title("Message from the bank")
-          sync.show(res)
-          print("Tap or press any key to continue.")
-          ui.present(8)
-        end)
+        for _, ev in ipairs(res.events or {}) do
+          if ev.kind == "staff_message" or ev.kind == "notice" or ev.kind == "ticket_new" or ev.kind == "ticket_priority" or ev.kind == "ticket_reply" then
+            shown = true
+          end
+        end
+        if shown then
+          ui.onMonitor(function()
+            ui.title("Message from the bank")
+            sync.show(res)
+            print("Tap or press any key to continue.")
+            ui.present(8)
+          end)
+        end
       end
     end
   end

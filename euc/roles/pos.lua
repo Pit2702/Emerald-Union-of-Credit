@@ -57,12 +57,16 @@ function M.run(cfg)
     while true do ui.pause() end
   end
   local state = { cursor = 0 }
-  local res = sync.sync(cfg, state)
-  if res then
-    ui.title("Pocket POS")
-    showMessages(res)
-  end
   while true do
+    local gate = sync.sync(cfg, state)
+    if gate then
+      if gate.suspended then
+        sync.waitUnsuspended(cfg, state, "Pocket POS")
+      else
+        ui.title("Pocket POS")
+        showMessages(gate)
+      end
+    end
     ui.title("Pocket POS")
     ui.paint(colors.yellow, "Emerald Union of Credit")
     local today = summary(cfg)
@@ -73,7 +77,7 @@ function M.run(cfg)
       ui.paint(colors.yellow, "Notice of the day")
       print(today.notice_of_day)
     end
-    print("Card payments go to your checking account.")
+    print("Card payments go to your corporation business account.")
     local amountText = ui.ask("Amount ($)", { number = true, max = 12 })
     if amountText == nil then
       ui.pause()

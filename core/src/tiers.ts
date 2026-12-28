@@ -60,7 +60,7 @@ export const DEFAULT_TIERS: TierRow[] = [
     id: "business",
     name: "Business",
     rank: 40,
-    monthly_fee_cents: 1500,
+    monthly_fee_cents: 1099,
     savings_monthly_fee_cents: 0,
     checking_apr_bps: 36,
     savings_apr_bps: 600,
@@ -171,6 +171,11 @@ export async function seedTiers(q: Queryable): Promise<void> {
     await q.query("INSERT INTO settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO NOTHING", [key, JSON.stringify(value)]);
   }
   await legacyAccountTypesMigration(q);
+  const feeDone = await getSetting<boolean>(q, "business_fee_v125", false);
+  if (!feeDone) {
+    await q.query("UPDATE tiers SET monthly_fee_cents = 1099, updated_at = now() WHERE id = 'business' AND monthly_fee_cents = 1500");
+    await setSetting(q, "business_fee_v125", true);
+  }
 }
 
 export async function listTiers(q: Queryable): Promise<TierView[]> {
