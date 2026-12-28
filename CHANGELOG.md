@@ -1,5 +1,13 @@
 # Changelog
 
+## 12.5.1
+
+Fixes
+- Public dashboard and Branch board no longer stop with `attempt to call field 'restore' (a nil value)`. The shared screen code now restores the normal terminal with `term.redirect` after the board is drawn or after an error. `boot.lua` also goes back to the terminal screen before it shows an error.
+- Monitors now use the largest text scale that still gives at least 30 by 12 characters. Text is no longer forced to the smallest 0.5 scale. A large monitor gets larger text and uses the full screen.
+- The public dashboard and Branch board now fill the screen width and rotate through short pages: the public dashboard has 7 pages (overview, two chart pages, leaders, rates and fees, account types, notice of the day) and the Branch board has 5 pages (rates and fees, Emerald bills and totals, account types, news, leaders). Pages advance every 8 seconds (dashboard) or 10 seconds (Branch board), or at once on tap or key press. No page needs the "Tap for more" scroll hint on a 30 by 12 screen.
+- Fixed a crash on the board screens: `Boolean` is not a Lua function in CC:Tweaked.
+
 ## 12.5.0
 
 Features

@@ -3,6 +3,13 @@ local ui = require("lib.ui")
 local sync = require("lib.sync")
 local M = {}
 
+local ROTATE = 8
+local PAGES = {}
+
+local function pct(bps)
+  return string.format("%.2f%%", (tonumber(bps) or 0) / 100)
+end
+
 local function bar(value, maxValue, width)
   if maxValue <= 0 then
     return ""
@@ -11,6 +18,21 @@ local function bar(value, maxValue, width)
   if n < 0 then n = 0 end
   if n > width then n = width end
   return string.rep("#", n)
+end
+
+local function pairLine(left, right, width)
+  left = tostring(left or "")
+  right = tostring(right or "")
+  local gap = width - #left - #right
+  if gap < 1 then
+    return left .. " " .. right
+  end
+  return left .. string.rep(" ", gap) .. right
+end
+
+local function footer(stats, pageNo)
+  local stamp = stats and tostring(stats.stats.updated_at or "") or ""
+  print(stamp:sub(1, 16):gsub("T", " ") .. " UTC | " .. tostring(pageNo) .. "/" .. tostring(#PAGES))
 end
 
 local function healthLine(cfg, health)
@@ -23,100 +45,154 @@ local function healthLine(cfg, health)
   return nil
 end
 
-local function pageOverview(cfg, stats, board, health)
+local function pageOverview(cfg, stats, board, health, pageNo)
   ui.title("Public dashboard")
   ui.paint(colors.yellow, "Emerald Union of Credit")
-  local warn = healthLine(cfg, health)
-  if warn then ui.bad(warn) end
+  local w = ui.size()
   local s = stats.stats
-  print("Members: " .. tostring(s.members))
-  print("Accounts: " .. tostring(s.accounts))
-  print("Deposits: " .. tostring(s.deposits))
-  print("Emerald bills out: " .. tostring(s.notes_outstanding))
-  print("Credit out: " .. tostring(s.credit_outstanding))
-  if board and board.notice_of_day and board.notice_of_day ~= "" then
-    print("")
-    ui.paint(colors.yellow, "Notice of the day")
-    print(board.notice_of_day)
-  end
-  print("")
-  print("Updated " .. tostring(s.updated_at or ""):sub(1, 19):gsub("T", " ") .. " UTC")
-  print("Tap or press any key for the next page.")
-end
-
-local function pageCharts(cfg, stats, board, health)
-  ui.title("Deposits and credit")
-  ui.paint(colors.yellow, "Emerald Union of Credit")
   local warn = healthLine(cfg, health)
   if warn then ui.bad(warn) end
-  local charts = (board and board.charts) or {}
-  if #charts == 0 then
-    print("No chart data yet.")
-  end
-  local maxValue = 0
-  for _, m in ipairs(charts) do
-    if m.deposits_cents > maxValue then maxValue = m.deposits_cents end
-    if m.credit_cents > maxValue then maxValue = m.credit_cents end
-  end
-  for _, m in ipairs(charts) do
-    ui.paint(colors.yellow, tostring(m.label))
-    print("D " .. bar(m.deposits_cents, maxValue, 12) .. " " .. ui.money(m.deposits_cents))
-    print("C " .. bar(m.credit_cents, maxValue, 12) .. " " .. ui.money(m.credit_cents))
-  end
-  print("Tap or press any key for the next page.")
+  print(pairLine("Members", tostring(s.members), w))
+  print(pairLine("Accounts", tostring(s.accounts), w))
+  print(pairLine("Deposits", tostring(s.deposits), w))
+  print(pairLine("Emerald bills out", tostring(s.notes_outstanding), w))
+  print(pairLine("Credit out", tostring(s.credit_outstanding), w))
+  footer(stats, pageNo)
 end
 
-local function pageLeaders(cfg, stats, board, health)
+local function chartPage(part)
+  return function(cfg, stats, board, health, pageNo)
+    ui.title("Deposits and credit")
+    ui.paint(colors.yellow, "Emerald Union of Credit")
+    local warn = healthLine(cfg, health)
+    if warn then ui.bad(warn) end
+    local w = ui.size()
+    local charts = (board and board.charts) or {}
+    if #charts == 0 then
+      print("No chart data yet.")
+    else
+      local half = math.ceil(#charts / 2)
+      local from, to
+      if part == 1 then
+        from, to = 1, half
+      else
+        from, to = half + 1, #charts
+      end
+      if from > #charts then
+        print("No more chart data.")
+      else
+        local maxValue = 0
+        for _, m in ipairs(charts) do
+          local d = tonumber(m.deposits_cents) or 0
+          local c = tonumber(m.credit_cents) or 0
+          if d > maxValue then maxValue = d end
+          if c > maxValue then maxValue = c end
+        end
+        local bw = math.max(6, math.min(18, w - 20))
+        for i = from, to do
+          local m = charts[i]
+          local d = tonumber(m.deposits_cents) or 0
+          local c = tonumber(m.credit_cents) or 0
+          print(tostring(m.label) .. " deposits " .. bar(d, maxValue, bw) .. " " .. ui.money(d))
+          print("  credit   " .. bar(c, maxValue, bw) .. " " .. ui.money(c))
+        end
+      end
+    end
+    footer(stats, pageNo)
+  end
+end
+
+local function pageLeaders(cfg, stats, board, health, pageNo)
   ui.title("Leaders")
   ui.paint(colors.yellow, "Emerald Union of Credit")
   local warn = healthLine(cfg, health)
   if warn then ui.bad(warn) end
+  local w, h = ui.size()
   local leaders = (board and board.leaderboard) or {}
   if #leaders == 0 then
     print("No corporations on the public board yet.")
   end
+  local maxRows = math.max(1, h - 5)
   for i, row in ipairs(leaders) do
-    print(i .. ". " .. row.name .. " - " .. row.balance)
+    if i > maxRows then break end
+    print(pairLine(tostring(i) .. ". " .. tostring(row.name), tostring(row.balance), w))
   end
-  print("")
-  print("Tap or press any key for the next page.")
+  footer(stats, pageNo)
 end
 
-local function pageRates(cfg, stats, board, health)
-  ui.title("Rates and account types")
+local function pageRates(cfg, stats, board, health, pageNo)
+  ui.title("Rates and fees")
   ui.paint(colors.yellow, "Emerald Union of Credit")
   local warn = healthLine(cfg, health)
   if warn then ui.bad(warn) end
-  local b = board or {}
-  print("Savings rate: " .. string.format("%.2f", (b.savings_apr_bps or 0) / 100) .. "% a year")
-  print("Next interest payout: " .. tostring(b.next_interest_at or ""):sub(1, 16):gsub("T", " ") .. " UTC")
-  print("")
-  ui.paint(colors.yellow, "Account types")
+  local r = (stats.stats and stats.stats.rates) or {}
+  print("Checking rate: " .. pct(r.checking_apr_bps) .. " a year")
+  print("Savings rate: " .. pct(r.savings_apr_bps) .. " a year")
+  print("Credit APR: " .. pct(r.credit_apr_bps) .. " a year")
+  print("Card fee: " .. ui.money(r.card_fee_cents or 0))
+  print("Cash advance " .. pct(r.cash_advance_fee_bps) .. " min " .. ui.money(r.cash_advance_min_fee_cents or 0))
+  print("Late fee: " .. ui.money(r.credit_late_fee_cents or 0))
+  print("Credit Plus: " .. ui.money(r.credit_plus_fee_cents or 0) .. " a month")
+  print("Transfer fee: " .. pct(r.transfer_fee_bps))
+  footer(stats, pageNo)
+end
+
+local function pageAccounts(cfg, stats, board, health, pageNo)
+  ui.title("Account types")
+  ui.paint(colors.yellow, "Emerald Union of Credit")
+  local warn = healthLine(cfg, health)
+  if warn then ui.bad(warn) end
   local types = stats.stats.account_types or stats.stats.tiers or {}
+  local business = nil
+  print("checking / savings a year")
   for _, t in ipairs(types) do
-    if t.id ~= "business" then
-      print(t.name .. ": check " .. string.format("%.2f", t.checking_apr_bps / 100) .. "% / save " .. string.format("%.2f", t.savings_apr_bps / 100) .. "% a year")
-      print("  fee " .. ui.money(t.monthly_fee_cents) .. " / savings fee " .. ui.money(t.savings_monthly_fee_cents))
+    if t.id == "business" then
+      business = t
+    else
+      print(tostring(t.name) .. " " .. pct(t.checking_apr_bps) .. "/" .. pct(t.savings_apr_bps))
+      print("  fees " .. ui.money(t.monthly_fee_cents or 0) .. " / savings " .. ui.money(t.savings_monthly_fee_cents or 0))
     end
   end
-  if stats.stats.rates then
-    print("Credit APR: " .. string.format("%.2f", (stats.stats.rates.credit_apr_bps or 0) / 100) .. "% / card fee " .. ui.money(stats.stats.rates.card_fee_cents or 0))
+  if business then
+    print("Business: " .. ui.money(business.monthly_fee_cents or 0) .. " a month")
   end
-  print("Tap or press any key for the next page.")
+  footer(stats, pageNo)
 end
 
-local function pageError(text)
-  ui.title("Public dashboard")
+local function pageNotice(cfg, stats, board, health, pageNo)
+  ui.title("Notice of the day")
   ui.paint(colors.yellow, "Emerald Union of Credit")
-  ui.bad("Core is not reachable: " .. tostring(text))
-  print("Trying again...")
+  local warn = healthLine(cfg, health)
+  if warn then ui.bad(warn) end
+  local w, h = ui.size()
+  local text = tostring((board and board.notice_of_day) or "")
+  local lines = {}
+  if text ~= "" then
+    lines = ui.wrap(text, w)
+  end
+  if #lines == 0 then
+    lines = { "No notice today." }
+  end
+  local maxRows = math.max(1, h - 4)
+  for i = 1, math.min(#lines, maxRows) do
+    print(lines[i])
+  end
+  footer(stats, pageNo)
 end
 
-local DRAW = { pageOverview, pageCharts, pageLeaders, pageRates }
+PAGES = {
+  pageOverview,
+  chartPage(1),
+  chartPage(2),
+  pageLeaders,
+  pageRates,
+  pageAccounts,
+  pageNotice,
+}
 
 function M.run(cfg)
   local state = { cursor = 0, suspended = false }
-  local page = 1
+  local active = 1
   while true do
     if state.suspended then
       ui.onMonitor(function()
@@ -134,29 +210,27 @@ function M.run(cfg)
       local stats, err = httpc.request(cfg, "GET", "/v1/public/stats", nil, { anon = true })
       if not stats then
         ui.onMonitor(function()
-          pageError(err and err.error)
+          ui.title("Public dashboard")
+          ui.paint(colors.yellow, "Emerald Union of Credit")
+          ui.bad("Core is not reachable: " .. tostring(err and err.error))
+          print("Trying again...")
           ui.present(6)
         end)
       else
         local board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
         local health = httpc.request(cfg, "GET", "/health", nil, { anon = true })
-        for i = 0, #DRAW - 1 do
-          local n = ((page - 1 + i) % #DRAW) + 1
-          local touched = false
+        for _ = 1, #PAGES do
+          local n = active
           ui.onMonitor(function()
-            DRAW[n](cfg, stats, board, health)
-            touched = ui.present(10)
+            PAGES[n](cfg, stats, board, health, n)
+            ui.present(ROTATE)
           end)
-          if touched then
-            page = n % #DRAW + 1
-            break
-          end
-          page = n % #DRAW + 1
+          active = active % #PAGES + 1
         end
       end
       local res = sync.sync(cfg, state)
       if res then
-        state.suspended = Boolean(res.suspended)
+        state.suspended = res.suspended == true
         local shown = false
         if res.notice_of_day and res.notice_of_day ~= "" and res.notice_of_day ~= sync.lastNotice then
           shown = true

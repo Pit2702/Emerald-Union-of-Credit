@@ -818,21 +818,87 @@ function M.printerReady()
   return true
 end
 
+local fittedMonitor = nil
+local fittedScale = nil
+
+local function fitMonitor(monitor)
+  if fittedMonitor == monitor and fittedScale then
+    pcall(monitor.setTextScale, fittedScale)
+    return fittedScale
+  end
+  local chosen = 0.5
+  for scale = 0.5, 5, 0.5 do
+    local ok = pcall(monitor.setTextScale, scale)
+    if ok then
+      local okSize, w, h = pcall(monitor.getSize)
+      if okSize and type(w) == "number" and type(h) == "number" and w >= 30 and h >= 12 then
+        chosen = scale
+      end
+    end
+  end
+  pcall(monitor.setTextScale, chosen)
+  fittedMonitor = monitor
+  fittedScale = chosen
+  return chosen
+end
+
 function M.onMonitor(fn)
   local monitor = peripheral.find("monitor")
+  local previous = nil
+  if term.current then
+    local okCur, cur = pcall(term.current)
+    if okCur then previous = cur end
+  end
   if monitor then
+    fitMonitor(monitor)
     pcall(function()
-      monitor.setTextScale(0.5)
+      if monitor.setBackgroundColor then monitor.setBackgroundColor(colors.black) end
+      if monitor.setTextColor then monitor.setTextColor(colors.white) end
     end)
-    term.redirect(monitor)
+    local okRedirect = pcall(term.redirect, monitor)
+    if not okRedirect then monitor = nil end
   end
   local ok, err = pcall(fn)
   if monitor then
-    term.restore()
+    if previous then
+      pcall(term.redirect, previous)
+    else
+      local okNative, native = pcall(term.native)
+      if okNative and native then pcall(term.redirect, native) end
+    end
   end
   if not ok then
     error(err, 0)
   end
+end
+
+function M.size()
+  return getSize()
+end
+
+function M.wrap(text, width)
+  width = math.max(8, math.floor(tonumber(width) or 40))
+  local out = {}
+  local raw = tostring(text or "")
+  for para in (raw .. "\n"):gmatch("([^\n]*)\n") do
+    if para == "" then
+      out[#out + 1] = ""
+    else
+      local line = ""
+      for word in para:gmatch("%S+") do
+        if line == "" then
+          line = word
+        elseif #line + 1 + #word <= width then
+          line = line .. " " .. word
+        else
+          out[#out + 1] = line
+          line = word
+        end
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
 end
 
 return M
