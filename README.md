@@ -1,15 +1,15 @@
 # Emerald Union of Credit (EUC)
 
-A bank for a Minecraft server, built on CC:Tweaked computers. Members open checking and savings accounts under an account type, hold cards on floppy disks (debit, Credit Card and Credit Plus), take credit and cash advances, keep paper cheques and printed Emerald bills, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
+A bank for a Minecraft server, built on CC:Tweaked computers. Members open checking and savings accounts under an account type, hold cards on floppy disks (debit, Credit Card and Credit Plus), take credit, personal loans and cash advances, open term deposits, keep paper cheques and printed Emerald bills, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 12.5.3.
+Version 12.7.0.
 
 ## Two parts
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| EUC Core | `core/` (Node.js, TypeScript, PostgreSQL) | Holds members, accounts, ledger, cards, credit, corporations, notes, cheques, statements. Serves the web app and the HTTP API. |
-| In-game client | `euc/`, `install.lua`, `manifest.lua` | CC:Tweaked Lua programs for ATM, Card Desk, cheque desk, Pocket POS, public dashboard and Branch board computers. |
+| EUC Core | `core/` (Node.js, TypeScript, PostgreSQL) | Holds members, accounts, ledger, cards, credit, term deposits, personal loans, corporations, notes, cheques, statements. Serves the web app and the HTTP API. |
+| In-game client | `euc/`, `install.lua`, `manifest.lua` | CC:Tweaked Lua programs for ATM, Card Desk, cheque desk, Pocket POS, vending machine, public dashboard and Branch board computers. |
 
 See [docs/PLAN.md](docs/PLAN.md) for the agreed plan and tier numbers, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the parts fit, [docs/PROTOCOL.md](docs/PROTOCOL.md) for the HTTP API and [docs/UI.md](docs/UI.md) for the screens.
 
@@ -60,10 +60,11 @@ Pick a role:
 | Card Desk | Disk drive, staff pairing code | Members sign in with handle and password, pick a card and write its key on a floppy disk in one step, or replace a lost card and write the new disk. |
 | Cheque desk (`mint`) | Printer (optional), disk drive for card disks, staff pairing code | Writes personal and certified paper cheques and card disks for members, and shows and replies to HelpDesk tickets. It does not print bills. |
 | Pocket POS | Pocket computer, member pairing code | Corporation officer pairs it to one corporation. Reads the card disk, confirms the holder name and takes card payments into the corporation Treasury Account. Shows today's sales and keeps a local CSV log. |
+| Vending machine | Monitor (a 2 by 3 monitor is best), disk drive (optional), member pairing code | Corporation officer pairs it to one corporation and picks its sector on the Business page. The touch screen shows the items on sale. Buyers tap an item and pay with any Emerald card; the price goes to the Treasury Account and stock drops by one. A printer prints a sales slip if attached, and the computer pulses redstone on its back side to trigger a dispenser. |
 | Public dashboard | Monitor (optional), staff pairing code | Shows members, deposits, notes and credit outstanding, charts, the leaders board, the notice of the day and the rates. Warns when the Core is offline or old. |
 | Branch board | Monitor (optional), staff pairing code | Rotates 3 pages: charts and totals, leaders board, rates and the notice of the day. |
 
-For `mint` and `pos`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer"; a Pocket POS at `/app` under Settings, "Pair a pocket POS", where the approver must be a director or treasurer of a corporation and picks that corporation. A Pocket POS pays only into a corporation business account; old member-owned POS units stop with "not linked to a business account". A Pocket POS needs a pocket computer. The installer asks for a computer name and a location label so staff can find each computer in the network suite at `/staff`.
+For `mint`, `pos` and `vending`, the installer shows a pairing code. Approve it in the web app: staff at `/staff` under "Approve a bank computer"; a Pocket POS or vending machine at `/app` under Settings, "Pair a pocket POS or vending machine", where the approver must be a director or treasurer of a corporation and picks that corporation. A Pocket POS and a vending machine pay only into a corporation business account; old member-owned POS units stop with "not linked to a business account". A Pocket POS needs a pocket computer. The installer asks for a computer name and a location label so staff can find each computer in the network suite at `/staff`.
 
 In-game screens work by touch (or mouse): tap buttons, type with the on-screen keyboard or keypad, and tap text to scroll. Keyboard input and number hotkeys still work. The screens adapt to small terminals, down to 1x1, where a tap selects the highlighted option and the keys type input. The programs cannot be ended with Ctrl+T; they keep running and restart on error.
 
@@ -76,14 +77,14 @@ The installer checks the Core version from `/health`, downloads only the files o
 - Accounts: checking per member, with an optional savings account, double-entry ledger with a hash chain and an audit, daily interest, monthly fees on day 1.
 - Account types: Freedom Checking, Freedom Plus, Century Checking and Business ($10.99 a month for corporations). Each sets checking and savings APR, monthly fees, limits and access to Credit Plus. Members request a change in online banking; staff approve or decline it.
 - Cards on floppy disks: green disk for the Emerald Card (debit), blue for the Credit Card, gold for Credit Plus. A disk holds a random card key; the card PIN is needed for every use. A $15 card fee comes from checking each time a card is made or replaced (Credit Plus replacement is free).
-- ATM and POS: debit disk sign-in at the ATM, cash withdrawal up to the card's daily ATM limit, credit disk cash advances with a printer paying out Emerald bills (5% fee, minimum $10, interest from that day), PIN change at the ATM, member transfers with a $1 fee, and Pocket POS payments with any card disk into a corporation business account.
+- ATM and POS: debit disk sign-in at the ATM, cash withdrawal up to the card's daily ATM limit, credit disk cash advances with a printer paying out Emerald bills (5% fee, minimum $10, interest from that day), PIN change at the ATM, member transfers with a $1 fee, Pocket POS payments with any card disk into a corporation business account, and linked vending machines that sell items by card on a touch screen.
 - Card safety and controls: 3 wrong PINs lock the card; unlock in online banking with the card PIN and account password. Daily spending and ATM withdrawal sliders per debit card up to $5,000 in steps of $100. Card details replace the dots with the full number, expiry and CVV, then hide again after 2 minutes. Locked, frozen and cancelled cards cannot get a disk. Card disks show where and when they were written.
 - Network suite for staff: every bank computer with name, location, version, corporation and self-test, "Check for updates" and "Update now" or "Update all", suspend and turn on again, "Pair again", revoke, open alerts with one-click freeze of an account or card, notice of the day, staff messages to a computer or a group, and an activity log filtered by game or web.
 - Live activity feed in online banking, an in-game activity chart per account, a leaders board that corporations can opt in to, and HelpDesk tickets at the cheque desk.
 - Credit: credit requests to staff (approve at the requested limit or offer a lower limit the member accepts or declines), monthly statements, $15 late fee, interest on unpaid balances after the due date, cash advances, a credit score from 300 to 850. Credit Plus: gold card, up to $50,000, Freedom Plus and Century Checking only, $29.99 a month from checking, priority HelpDesk, no daily cash advance limit, free card replacement.
 - Cheques and bills: members write personal cheques (anyone may deposit) or certified cheques (only the named payee may deposit) at an ATM when it has a printer; staff write cheques at the cheque desk. Cheques are deposited or cancelled on the website; certified cheque funds are set aside at issue and refunded on cancel or expiry. Emerald bills come only from ATM cash withdrawals and cash advances and are redeemed on the website. The mint desk no longer prints bills.
 - Payments: multi-step transfer wizard (own account, member handle, account number) with a review step, standing payments, invoices.
-- Corporations: treasury account, officers, company cards, invoices, payroll.
+- Corporations: a required business sector from 10 general sectors, treasury account, officers, company cards, invoices, payroll, and vending machines with items, stock, sales and pickup codes.
 - Statements, receipts and invoices: branded colour PDF files (statements, a receipt for every entry, invoices), CSV statement and activity exports, and charts in online banking for balances, money in and out and spending.
 - HelpDesk: FAQ and support tickets sent to staff; Credit Plus tickets get priority.
 - Notifications: in-app list plus an email copy when `RESEND_API_KEY` and `EMAIL_FROM` are set.
@@ -92,7 +93,7 @@ The installer checks the Core version from `/health`, downloads only the files o
 ## Limits in this release
 
 - Loans and certificates of deposit are not built yet (the `GL-LOANS` account is ready).
-- No import tool for version 10 data. Old shops, jobs, earnings and scoreboard roles are not in version 12.
+- No import tool for version 10 data. Old shops, jobs, earnings and scoreboard roles are not in version 12. Vending machines in version 12 are new paired machines; old shop data is not imported.
 - Phone push notices are not built; email uses Resend.
 - The in-game roles have no automated tests in this repo. Test them on a CC:Tweaked computer before go-live.
 

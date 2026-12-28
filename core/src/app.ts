@@ -20,8 +20,12 @@ import * as statements from "./statements.js";
 import * as recurring from "./recurring.js";
 import * as notifications from "./notifications.js";
 import * as support from "./support.js";
+import * as vending from "./vending.js";
+import * as deposits from "./deposits.js";
+import * as loans from "./loans.js";
+import { BUSINESS_SECTORS } from "./sectors.js";
 
-const CORE_VERSION = "12.5.3";
+const CORE_VERSION = "12.7.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -202,6 +206,7 @@ export function buildApp(options: { db: Db; config: Config }) {
 
   app.get("/v1/tiers", async () => ({ ok: true, tiers: await listTiers(db) }));
   app.get("/v1/account-types", async () => ({ ok: true, account_types: await listTiers(db) }));
+  app.get("/v1/business-sectors", async () => ({ ok: true, sectors: BUSINESS_SECTORS }));
 
   app.post("/v1/members/register", async (request, reply) => {
     limit(`register:${request.ip}`, 20, 600000);
@@ -904,6 +909,26 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...res };
   });
 
+  app.get("/v1/device/vending/catalog", async (request) => {
+    const actor = await actorOf(request);
+    const device = asDevice(actor);
+    return { ok: true, ...(await vending.vendingCatalog(db, device)), notice_of_day: await events.getNotice(db) };
+  });
+
+  app.post("/v1/vending/buy", async (request) => {
+    const actor = await actorOf(request);
+    const device = asDevice(actor);
+    const body = bodyOf(request);
+    const res = await vending.buyAtVending(db, config, device, {
+      productId: body.product_id,
+      card_key: body.card_key,
+      card_number: body.card_number,
+      pin: body.pin,
+      idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
+    });
+    return { ok: true, ...res };
+  });
+
   const csvCell = (value: unknown) => {
     const text = String(value ?? "");
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -925,6 +950,100 @@ export function buildApp(options: { db: Db; config: Config }) {
     const member = asMember(actor);
     const q = queryOf(request);
     return { ok: true, ...(await events.memberEvents(db, member.id, q.since)) };
+  });
+
+  app.get("/v1/deposits", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await deposits.listTermDeposits(db, member.id)) };
+  });
+
+  app.post("/v1/deposits", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    limit(`deposit:${member.id}`, 30, 600000);
+    const body = bodyOf(request);
+    const res = await deposits.openTermDeposit(db, { memberId: member.id, fromAccount: body.from_account, termDays: body.term_days, amountCents: body.amount_cents });
+    return reply.code(201).send({ ok: true, ...res });
+  });
+
+  app.post("/v1/deposits/:id/withdraw", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await deposits.withdrawTermDeposit(db, { memberId: member.id, id: (request.params as { id: string }).id })) };
+  });
+
+  app.post("/v1/deposits/:id/certificate", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await deposits.requestCertificate(db, { memberId: member.id, id: (request.params as { id: string }).id })) };
+  });
+
+  app.get("/v1/deposits/:id/certificate.pdf", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const res = await deposits.certificatePdf(db, (request.params as { id: string }).id.replace(/\.pdf$/, ""), member.id);
+    return reply.type("application/pdf").header("content-disposition", `attachment; filename="${res.filename}"`).send(res.pdf);
+  });
+
+  app.get("/v1/loans", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await loans.listLoans(db, member.id)) };
+  });
+
+  app.post("/v1/loans/quote", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.quoteLoan(db, { memberId: member.id, amountCents: body.amount_cents, termMonths: body.term_months })) };
+  });
+
+  app.post("/v1/loans/apply", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    limit(`loanapply:${member.id}`, 12, 600000);
+    const body = bodyOf(request);
+    const res = await loans.applyLoan(db, { memberId: member.id, amountCents: body.amount_cents, purpose: body.purpose, termMonths: body.term_months, payoutMethod: body.payout_method });
+    return reply.code(201).send({ ok: true, ...res });
+  });
+
+  app.get("/v1/loans/cheque-pending", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, pending_cheques: await loans.listPendingLoanCheques(db, member.id) };
+  });
+
+  app.get("/v1/loans/:id", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await loans.getLoan(db, member.id, (request.params as { id: string }).id)) };
+  });
+
+  app.post("/v1/loans/:id/withdraw", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await loans.withdrawLoanApplication(db, { memberId: member.id, id: (request.params as { id: string }).id })) };
+  });
+
+  app.post("/v1/loans/:id/payments", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const res = await loans.payLoan(db, {
+      memberId: member.id,
+      loanId: (request.params as { id: string }).id,
+      fromAccount: body.from_account,
+      amountCents: body.amount_cents,
+      idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
+    });
+    return { ok: true, ...res };
+  });
+
+  app.post("/v1/loans/:id/print-cheque", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await loans.printLoanCheque(db, config, { memberId: member.id, loanId: (request.params as { id: string }).id })) };
   });
 
   app.get("/v1/credit", async (request) => {
@@ -1129,7 +1248,7 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const member = asMember(actor);
     const body = bodyOf(request);
-    const res = await corps.createCorporation(db, { memberId: member.id, name: body.name, industry: body.industry });
+    const res = await corps.createCorporation(db, { memberId: member.id, name: body.name, sector: body.sector });
     return reply.code(201).send({ ok: true, corporation: res });
   });
 
@@ -1226,6 +1345,37 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...res };
   });
 
+  app.get("/v1/corporations/:id/vending", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await vending.listCorpVending(db, (request.params as { id: string }).id, member.id)) };
+  });
+
+  app.post("/v1/corporations/:id/vending/:deviceId/products", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; deviceId: string };
+    const body = bodyOf(request);
+    const res = await vending.addVendingProduct(db, { actorMemberId: member.id, corpId: params.id, deviceId: params.deviceId, name: body.name, priceCents: body.price_cents, stock: body.stock });
+    return reply.code(201).send({ ok: true, ...res });
+  });
+
+  app.post("/v1/corporations/:id/vending/products/:productId", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; productId: string };
+    const body = bodyOf(request);
+    const res = await vending.updateVendingProduct(db, { actorMemberId: member.id, corpId: params.id, productId: params.productId, name: body.name, priceCents: body.price_cents, stock: body.stock, active: body.active });
+    return { ok: true, ...res };
+  });
+
+  app.delete("/v1/corporations/:id/vending/products/:productId", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; productId: string };
+    return { ok: true, ...(await vending.removeVendingProduct(db, { actorMemberId: member.id, corpId: params.id, productId: params.productId })) };
+  });
+
   app.get("/v1/invoices", async (request) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
@@ -1250,6 +1400,70 @@ export function buildApp(options: { db: Db; config: Config }) {
       idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
     });
     return { ok: true, ...res };
+  });
+
+  app.get("/v1/staff/deposits", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    const q = queryOf(request);
+    const status = q.status === "active" || q.status === "closed" ? q.status : null;
+    return { ok: true, deposits: await deposits.staffListDeposits(db, status) };
+  });
+
+  app.get("/v1/staff/deposits/:id/certificate.pdf", async (request, reply) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    const res = await deposits.certificatePdf(db, (request.params as { id: string }).id.replace(/\.pdf$/, ""), null);
+    return reply.type("application/pdf").header("content-disposition", `attachment; filename="${res.filename}"`).send(res.pdf);
+  });
+
+  app.get("/v1/staff/loans", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    const q = queryOf(request);
+    const status = typeof q.status === "string" && q.status ? q.status : null;
+    return { ok: true, loans: await loans.listStaffLoans(db, status) };
+  });
+
+  app.get("/v1/staff/loans/:id", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    return { ok: true, ...(await loans.getStaffLoan(db, (request.params as { id: string }).id)) };
+  });
+
+  app.post("/v1/staff/loans/:id/decide", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffDecideLoan(db, { id: (request.params as { id: string }).id, action: body.action, amountCents: body.amount_cents, note: body.note, staffId: staff.id })) };
+  });
+
+  app.post("/v1/staff/loans/:id/note", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffLoanNote(db, { id: (request.params as { id: string }).id, note: body.note })) };
+  });
+
+  app.post("/v1/staff/loans/:id/payments", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffTakeLoanPayment(db, { id: (request.params as { id: string }).id, fromAccount: body.from_account, amountCents: body.amount_cents, staffId: staff.id })) };
+  });
+
+  app.post("/v1/staff/loans/:id/payment-plan", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffSetPaymentPlan(db, { id: (request.params as { id: string }).id, paymentCents: body.payment_cents, note: body.note, staffId: staff.id })) };
+  });
+
+  app.post("/v1/staff/loans/:id/clear-default", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffClearLoanDefault(db, { id: (request.params as { id: string }).id, note: body.note, staffId: staff.id })) };
   });
 
   app.post("/v1/staff/notes", async (request) => {

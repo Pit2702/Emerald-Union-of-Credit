@@ -885,3 +885,99 @@ a:hover { color: #067447; }
 .card-item .actions .btn.danger { color: #7f1c1c; background: linear-gradient(180deg, #ffffff 0%, #fbe6e6 100%); border-color: #d9a5a5; text-shadow: none; }
 .card-item.gold .actions .btn.danger { color: #6d1d1d; background: linear-gradient(180deg, #fff8dd 0%, #f4e2c4 100%); border-color: #a87070; }
 .card-details { color: #f8fbf9; }
+
+/* v12.7.0 mobile layout */
+.nav-toggle { display: none; }
+
+@media (max-width: 900px) {
+  .masthead .wrap { align-items: center; }
+  .masthead .mast-actions { order: 1; margin-left: auto; }
+  .masthead .nav-toggle {
+    display: inline-flex; align-items: center; justify-content: center; order: 2;
+    min-height: 38px; padding: 5px 14px; border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.5); cursor: pointer;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 100%);
+    color: #fff; font: inherit; font-size: 0.82rem; font-weight: 700;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  }
+  .masthead .mainnav {
+    display: none; order: 3; width: 100%; flex-direction: column; align-items: stretch;
+    gap: 0; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.24);
+  }
+  .masthead .mainnav.open { display: flex; }
+  .masthead .mainnav a {
+    padding: 11px 10px; font-size: 0.92rem; border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    border-left: 3px solid transparent; border-radius: 0; white-space: normal;
+  }
+  .masthead .mainnav a.active { border-left-color: var(--gold); border-bottom-color: rgba(255, 255, 255, 0.16); }
+}
+
+@media (max-width: 860px) {
+  .shell { min-width: 0; }
+  .side { min-width: 0; }
+  .sidenav {
+    flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin; gap: 0;
+  }
+  .sidenav a { flex: 0 0 auto; white-space: nowrap; padding: 10px 12px; }
+  .topbar { padding: 9px 14px; }
+  .topbar .nav {
+    width: 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .topbar .nav a { flex: 0 0 auto; white-space: nowrap; }
+}
+
+@media (max-width: 700px) {
+  .wrap { padding: 0 14px; }
+  .utilbar .wrap { padding: 6px 14px; }
+  .utilbar nav { gap: 8px 12px; }
+  .masthead { padding: 10px 0 8px; }
+  .masthead .brand-name { font-size: 1rem; }
+  .masthead .mast-actions { gap: 6px; }
+  .split, .grid-2-forms { grid-template-columns: 1fr; }
+  .hero { padding: 38px 16px 56px; }
+  .pagehead { padding: 20px 0 18px; }
+  .layout { padding-top: 16px; padding-bottom: 24px; gap: 16px; }
+  .card { padding: 16px 14px; max-width: 100%; }
+  .card > h2 { margin: -16px -14px 12px; padding: 9px 14px; }
+  .box-body { overflow-wrap: anywhere; }
+  .quickfacts { gap: 8px 18px; padding: 10px 12px; }
+  .quickfacts strong { font-size: 1.08rem; }
+  .footer .footcols { grid-template-columns: 1fr; gap: 14px; }
+  .footer .footbase { align-items: flex-start; flex-direction: column; }
+  input, select, textarea { font-size: 16px; min-height: 44px; }
+  .btn { min-height: 44px; font-size: 0.86rem; }
+  .btn.small { min-height: 38px; padding: 6px 12px; font-size: 0.8rem; }
+  .row { align-items: stretch; gap: 8px; }
+  .row > .field, .row > input, .row > select { flex: 1 1 100%; min-width: 0; }
+  .row .field[style*="max-width"], .row input[style*="max-width"], .row select[style*="max-width"], .row textarea[style*="max-width"] { max-width: none !important; }
+  .row > .btn { flex: 1 1 auto; }
+  .table-wrap { -webkit-overflow-scrolling: touch; max-width: 100%; }
+  .prose table { display: block; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+  .prose table[data-tier-table] { white-space: normal; }
+  .ticket-msg, .notice { overflow-wrap: anywhere; }
+  .accounts { grid-template-columns: 1fr; }
+  .live-feed, .activity-list { max-width: 100%; overflow-x: auto; }
+}
+
+@media (max-width: 420px) {
+  .masthead .mast-actions .btn { padding-left: 9px; padding-right: 9px; }
+  .masthead .nav-toggle { padding-left: 10px; padding-right: 10px; }
+  .quickfacts span { min-width: calc(50% - 10px); }
+  .brand-name { font-size: 0.98rem; }
+}
+
+@media (max-width: 700px) {
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
+  .chart-grid > * { min-width: 0; max-width: 100%; }
+  .chart-card { max-width: 100%; overflow: hidden; padding: 12px; }
+  .chart-svg, .chart-wrap, .chart-wrap canvas { max-width: 100%; }
+}
+
+@media (max-width: 700px) {
+  html, body { overflow-x: hidden; max-width: 100%; }
+  .signin-box .card-h { margin: -16px -14px 14px; padding: 9px 14px; }
+  .masthead > .wrap, .utilbar > .wrap { max-width: 100%; }
+  .features, .split, .tilegrid, .rateboard, .hero-grid, .layout, .prose { min-width: 0; max-width: 100%; }
+}

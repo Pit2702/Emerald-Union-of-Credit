@@ -118,6 +118,15 @@ const EUC = (() => {
     atm_withdraw: "ATM withdrawal",
     pin_change_fee: "PIN change fee",
     card_payment: "Card payment",
+    term_deposit_open: "Term deposit opened",
+    term_deposit_maturity: "Term deposit maturity",
+    term_deposit_withdraw: "Term deposit early withdrawal",
+    certificate_fee: "Certificate fee",
+    loan_disbursement: "Loan payout",
+    loan_payment: "Loan payment",
+    loan_payoff: "Loan payoff",
+    loan_interest: "Loan interest",
+    loan_late_fee: "Loan late fee",
   };
 
   function formatPercent(bps) {
@@ -126,7 +135,7 @@ const EUC = (() => {
 
   function statusPill(status) {
     const text = String(status || "").replace(/_/g, " ");
-    const warn = ["frozen", "cancelled", "locked", "revoked", "overdue", "declined", "pending", "offered", "closed", "carried"].includes(status);
+    const warn = ["frozen", "cancelled", "locked", "revoked", "overdue", "declined", "pending", "pending_review", "offered", "closed", "carried", "defaulted", "cheque_pending", "withdrawn_early", "missed"].includes(status);
     return el("span", { class: "pill" + (warn ? " warn" : ""), text });
   }
 
@@ -165,8 +174,25 @@ const EUC = (() => {
     });
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initReveal);
-  else initReveal();
+  function initNavToggle() {
+    const button = document.querySelector("[data-nav-toggle]");
+    const nav = document.getElementById("mainnav");
+    if (!button || !nav) return;
+    const setOpen = (open) => {
+      nav.classList.toggle("open", open);
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    button.addEventListener("click", () => setOpen(!nav.classList.contains("open")));
+    for (const link of nav.querySelectorAll("a")) link.addEventListener("click", () => setOpen(false));
+  }
+
+  function initPage() {
+    initReveal();
+    initNavToggle();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPage);
+  else initPage();
 
   return { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, staffRole, formatPercent, statusPill };
 })();

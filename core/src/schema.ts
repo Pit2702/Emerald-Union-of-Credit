@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 7;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS corporations (
   name text NOT NULL,
   registration text NOT NULL UNIQUE,
   industry text NOT NULL DEFAULT '',
+  sector text NOT NULL DEFAULT 'retail',
   tier_id text NOT NULL REFERENCES tiers(id),
   treasury_account_id text NOT NULL,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','frozen','closed')),
@@ -462,6 +463,37 @@ ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_kind_check;
 ALTER TABLE cheques ADD CONSTRAINT cheques_kind_check CHECK (kind IN ('personal','certified'));
 
 ALTER TABLE corporations ADD COLUMN IF NOT EXISTS public_leaderboard boolean NOT NULL DEFAULT false;
+ALTER TABLE corporations ADD COLUMN IF NOT EXISTS sector text NOT NULL DEFAULT 'retail';
+
+CREATE TABLE IF NOT EXISTS vending_products (
+  id text PRIMARY KEY,
+  device_id text NOT NULL REFERENCES devices(id),
+  corporation_id text NOT NULL REFERENCES corporations(id),
+  name text NOT NULL,
+  price_cents bigint NOT NULL CHECK (price_cents > 0),
+  stock int NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS vending_products_device_idx ON vending_products(device_id);
+CREATE INDEX IF NOT EXISTS vending_products_corp_idx ON vending_products(corporation_id);
+
+CREATE TABLE IF NOT EXISTS vending_sales (
+  id text PRIMARY KEY,
+  product_id text NOT NULL REFERENCES vending_products(id),
+  device_id text NOT NULL REFERENCES devices(id),
+  corporation_id text NOT NULL REFERENCES corporations(id),
+  card_id text NOT NULL REFERENCES cards(id),
+  member_id text REFERENCES members(id),
+  item_name text NOT NULL,
+  amount_cents bigint NOT NULL,
+  tx_id text NOT NULL,
+  pickup_code text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS vending_sales_corp_idx ON vending_sales(corporation_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS vending_sales_device_idx ON vending_sales(device_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS events (
   id bigserial PRIMARY KEY,
@@ -495,4 +527,65 @@ CREATE TABLE IF NOT EXISTS alerts (
   resolved_by text
 );
 CREATE INDEX IF NOT EXISTS alerts_status_idx ON alerts(status, id DESC);
+
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS paid_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS early_withdrawn_at timestamptz;
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS penalty_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS payout_account_id text REFERENCES accounts(id);
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS certificate_requested_at timestamptz;
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS certificate_fee_cents bigint NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS certificates_member_idx ON certificates(member_id, opened_at DESC);
+
+ALTER TABLE loans ALTER COLUMN member_id DROP NOT NULL;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS corporation_id text REFERENCES corporations(id);
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS applying_member_id text REFERENCES members(id);
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS product text NOT NULL DEFAULT 'personal';
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending_review';
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS term_months int NOT NULL DEFAULT 12;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT '';
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS payout_method text NOT NULL DEFAULT 'checking';
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS payment_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS accrued_interest_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS fees_cents bigint NOT NULL DEFAULT 0;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS missed_payments int NOT NULL DEFAULT 0;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS on_time_payments int NOT NULL DEFAULT 0;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS next_due_at timestamptz;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS approved_at timestamptz;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS disbursed_at timestamptz;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS last_accrual_date date;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS defaulted_at timestamptz;
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS plan_note text NOT NULL DEFAULT '';
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS staff_note text NOT NULL DEFAULT '';
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS cheque_id text;
+CREATE INDEX IF NOT EXISTS loans_member_idx ON loans(member_id, opened_at DESC);
+CREATE INDEX IF NOT EXISTS loans_corp_idx ON loans(corporation_id, opened_at DESC);
+CREATE INDEX IF NOT EXISTS loans_status_idx ON loans(status, next_due_at);
+
+CREATE TABLE IF NOT EXISTS loan_schedule (
+  id bigserial PRIMARY KEY,
+  loan_id text NOT NULL REFERENCES loans(id),
+  due_date date NOT NULL,
+  payment_cents bigint NOT NULL,
+  principal_paid_cents bigint NOT NULL DEFAULT 0,
+  interest_paid_cents bigint NOT NULL DEFAULT 0,
+  fee_paid_cents bigint NOT NULL DEFAULT 0,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','missed','cancelled')),
+  paid_at timestamptz,
+  UNIQUE (loan_id, due_date)
+);
+CREATE INDEX IF NOT EXISTS loan_schedule_loan_idx ON loan_schedule(loan_id, due_date);
+
+CREATE TABLE IF NOT EXISTS loan_payments (
+  id text PRIMARY KEY,
+  loan_id text NOT NULL REFERENCES loans(id),
+  account_id text NOT NULL REFERENCES accounts(id),
+  kind text NOT NULL,
+  amount_cents bigint NOT NULL,
+  principal_cents bigint NOT NULL DEFAULT 0,
+  interest_cents bigint NOT NULL DEFAULT 0,
+  fee_cents bigint NOT NULL DEFAULT 0,
+  tx_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS loan_payments_loan_idx ON loan_payments(loan_id, created_at DESC);
 `;

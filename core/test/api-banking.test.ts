@@ -24,7 +24,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const bob = regB.json();
   const bobAuth = { authorization: `Bearer ${bob.session}` };
   const bobChecking = bob.accounts.find((a: { kind: string }) => a.kind === "checking");
-  const shopCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: bobAuth, payload: { name: "Bob Shop", industry: "Trade" } })).json().corporation;
+  const shopCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: bobAuth, payload: { name: "Bob Shop", sector: "retail" } })).json().corporation;
   const shopTreasuryBalance = async () => {
     const row = await db.query<{ balance_cents: string }>("SELECT balance_cents FROM accounts WHERE id = $1", [shopCorp.treasury.id]);
     return Number(row.rows[0].balance_cents);
@@ -248,7 +248,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const forbiddenReceipt = await app.inject({ method: "GET", url: `/v1/entries/${entryId}/receipt.pdf`, headers: aliceAuth });
   assert.equal(forbiddenReceipt.statusCode, 403);
 
-  const corpRes = await app.inject({ method: "POST", url: "/v1/corporations", headers: aliceAuth, payload: { name: "Emerald Mining Guild", industry: "Mining" } });
+  const corpRes = await app.inject({ method: "POST", url: "/v1/corporations", headers: aliceAuth, payload: { name: "Emerald Mining Guild", sector: "mining" } });
   assert.equal(corpRes.statusCode, 201);
   const corp = corpRes.json().corporation;
   await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/officers`, headers: aliceAuth, payload: { handle: "bob", role: "treasurer" } });
@@ -349,7 +349,7 @@ test("device pairing needs the right approver", async () => {
   const secondClaim = await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } });
   assert.equal(secondClaim.statusCode, 409);
 
-  const carolCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: { authorization: `Bearer ${carolToken}` }, payload: { name: "Carol Shop", industry: "Trade" } })).json().corporation;
+  const carolCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: { authorization: `Bearer ${carolToken}` }, payload: { name: "Carol Shop", sector: "retail" } })).json().corporation;
   const pocket = (await app.inject({ method: "POST", url: "/v1/pair/start", payload: { kind: "pocket", label: "Carol's pocket computer" } })).json();
   const staffTriesPocket = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${staffToken}` }, payload: { code: pocket.code } });
   assert.equal(staffTriesPocket.statusCode, 403);

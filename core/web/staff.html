@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Staff console | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.5.3">
+<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
 </head>
 <body>
 <header class="topbar">
@@ -126,6 +126,48 @@
 
     <section class="card wide">
       <div class="summary" style="margin-bottom: 0;">
+        <h2>Term deposits</h2>
+        <div class="row">
+          <div class="field">
+            <label for="deposits-status">Status</label>
+            <select id="deposits-status">
+              <option value="active">Active</option>
+              <option value="closed">Closed</option>
+              <option value="">All</option>
+            </select>
+          </div>
+          <button id="deposits-refresh" class="btn ghost small" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="msg" id="deposits-msg"></p>
+      <div id="deposits-list"></div>
+    </section>
+
+    <section class="card wide">
+      <div class="summary" style="margin-bottom: 0;">
+        <h2>Personal loans</h2>
+        <div class="row">
+          <div class="field">
+            <label for="loans-status">Status</label>
+            <select id="loans-status">
+              <option value="pending_review">Pending review</option>
+              <option value="active">Active</option>
+              <option value="defaulted">Defaulted</option>
+              <option value="paid">Paid</option>
+              <option value="declined">Declined</option>
+              <option value="">All</option>
+            </select>
+          </div>
+          <button id="loans-refresh" class="btn ghost small" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="msg" id="loans-msg"></p>
+      <div id="loans-list"></div>
+      <div id="loan-detail" style="margin-top: 14px;"></div>
+    </section>
+
+    <section class="card wide">
+      <div class="summary" style="margin-bottom: 0;">
         <h2>HelpDesk tickets</h2>
         <div class="row">
           <div class="field">
@@ -181,6 +223,7 @@
               <option value="viewer">All public dashboards</option>
               <option value="branch">All branch boards</option>
               <option value="pocket">All pocket POS computers</option>
+              <option value="vending">All vending machines</option>
             </select>
           </div>
           <div class="field"><label for="message-text">Message</label><input id="message-text" maxlength="200" placeholder="Short message"></div>
@@ -245,7 +288,7 @@
   </div>
 </footer>
 
-<script src="/assets/common.js?v=12.5.3"></script>
-<script src="/assets/staff.js?v=12.5.3"></script>
+<script src="/assets/common.js?v=12.7.0"></script>
+<script src="/assets/staff.js?v=12.7.0"></script>
 </body>
 </html>

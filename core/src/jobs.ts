@@ -9,6 +9,8 @@ import { runCreditStatements } from "./credit.js";
 import { runMonthlyStatements } from "./statements.js";
 import { runRecurring } from "./recurring.js";
 import { flushEmails } from "./notifications.js";
+import { runTermDeposits } from "./deposits.js";
+import { runLoanDaily } from "./loans.js";
 
 export async function runInterest(db: Db, now = new Date()) {
   const date = utcDate(now);
@@ -187,6 +189,22 @@ export function startScheduler(db: Db, options: { intervalMs?: number; log?: (me
         const res = await runInterest(db, now);
         await markRun(db, "interest", now);
         return `interest ${res.date}: ${res.accounts} accounts, ${res.total_cents} cents`;
+      });
+
+      await safely("deposits", async () => {
+        const last = await lastRun(db, "deposits");
+        if (last && utcDate(last) === today) return null;
+        const res = await runTermDeposits(db, now);
+        await markRun(db, "deposits", now);
+        return `term deposits: ${res.processed} matured`;
+      });
+
+      await safely("loans", async () => {
+        const last = await lastRun(db, "loans");
+        if (last && utcDate(last) === today) return null;
+        const res = await runLoanDaily(db, now);
+        await markRun(db, "loans", now);
+        return res.attempted > 0 || res.missed > 0 ? `loans: ${res.paid} paid, ${res.missed} missed, ${res.defaulted} defaulted` : null;
       });
 
       await safely("monthly_fees", async () => {

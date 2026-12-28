@@ -607,6 +607,7 @@ export interface CardPaymentInput {
   now?: Date;
   source?: string;
   expressAllowed?: boolean;
+  vending?: { deviceId: string; productId: string; corporationId: string };
 }
 
 export interface CardPaymentResult {
@@ -668,6 +669,20 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
       if (previous.rows[0]) {
         const txRow = await q.query<{ amount_cents: string }>("SELECT amount_cents FROM card_tx WHERE tx_id = $1", [previous.rows[0].id]);
         const state = await currentCardState(q, card);
+        let vendingExtra: Record<string, unknown> = {};
+        if (input.vending) {
+          const saleRows = await q.query<{ id: string; product_id: string; item_name: string; amount_cents: string; pickup_code: string; device_id: string; corporation_id: string; tx_id: string; created_at: string }>("SELECT * FROM vending_sales WHERE tx_id = $1", [previous.rows[0].id]);
+          const sale = saleRows.rows[0];
+          if (sale) {
+            const prodRows = await q.query<{ id: string; name: string; price_cents: string; stock: number }>("SELECT id, name, price_cents, stock FROM vending_products WHERE id = $1", [sale.product_id]);
+            const prod = prodRows.rows[0];
+            const saleCents = Number(sale.amount_cents);
+            vendingExtra = {
+              product: prod ? { id: prod.id, name: prod.name, price_cents: Number(prod.price_cents), price: formatMoney(Number(prod.price_cents)), stock: Number(prod.stock) } : null,
+              sale: { id: sale.id, pickup_code: sale.pickup_code, item_name: sale.item_name, amount_cents: saleCents, amount: formatMoney(saleCents), device_id: sale.device_id, corporation_id: sale.corporation_id, tx_id: sale.tx_id, created_at: sale.created_at },
+            };
+          }
+        }
         return {
           tx_id: previous.rows[0].id,
           seq: Number(previous.rows[0].seq),
@@ -677,6 +692,7 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
           memo,
           card: cardView(card),
           ...state,
+          ...vendingExtra,
         };
       }
     }
@@ -685,6 +701,18 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
     const payee = payeeRows.rows[0];
     if (!payee || payee.kind === "gl") fail("payee_not_found", "The merchant account does not exist", 404);
     if (payee.status === "closed") fail("payee_not_found", "The merchant account is closed", 404);
+
+    let vendingProduct: { id: string; name: string; price_cents: string; stock: number; active: boolean } | undefined;
+    if (input.vending) {
+      const productRows = await q.query<{ id: string; name: string; price_cents: string; stock: number; active: boolean }>(
+        "SELECT id, name, price_cents, stock, active FROM vending_products WHERE id = $1 AND device_id = $2 AND corporation_id = $3 FOR UPDATE",
+        [input.vending.productId, input.vending.deviceId, input.vending.corporationId],
+      );
+      vendingProduct = productRows.rows[0];
+      if (!vendingProduct || !vendingProduct.active) fail("product_not_found", "That item is not for sale in this machine", 404);
+      if (Number(vendingProduct.stock) <= 0) fail("sold_out", "That item is sold out", 409);
+      if (Number(vendingProduct.price_cents) !== amount) fail("price_changed", "The price changed. Pick the item again.", 409);
+    }
 
     let legs: { account: string; amount: number }[];
     if (card.kind === "debit") {
@@ -731,6 +759,22 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
       if (payee.member_id) await notify(q, payee.member_id, "card_received", "Card payment received", `You received ${formatMoney(amount)} by card${memo ? ` (${memo})` : ""}.`);
     }
 
+    let vendingExtra: Record<string, unknown> = {};
+    if (!res.replayed && input.vending && vendingProduct) {
+      const updated = await q.query<{ stock: number }>("UPDATE vending_products SET stock = stock - 1, updated_at = now() WHERE id = $1 RETURNING stock", [vendingProduct.id]);
+      const saleId = newId("VS", 6);
+      const pickup = `V${res.txId.replace(/[^A-Z0-9]/gi, "").slice(-6).toUpperCase()}`;
+      await q.query(
+        "INSERT INTO vending_sales (id, product_id, device_id, corporation_id, card_id, member_id, item_name, amount_cents, tx_id, pickup_code, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        [saleId, vendingProduct.id, input.vending.deviceId, input.vending.corporationId, card.id, card.member_id, vendingProduct.name, amount, res.txId, pickup, now],
+      );
+      vendingExtra = {
+        product: { id: vendingProduct.id, name: vendingProduct.name, price_cents: amount, price: formatMoney(amount), stock: Number(updated.rows[0]?.stock ?? 0) },
+        sale: { id: saleId, pickup_code: pickup, item_name: vendingProduct.name, amount_cents: amount, amount: formatMoney(amount), device_id: input.vending.deviceId, corporation_id: input.vending.corporationId, tx_id: res.txId, created_at: now },
+      };
+      await addEvent(q, { kind: "vending_sale", title: "Vending sale", body: `${vendingProduct.name} sold for ${formatMoney(amount)} from a vending machine.`, source: "game" });
+    }
+
     const state = await currentCardState(q, card);
     if (!res.replayed) {
       await addEvent(q, {
@@ -741,7 +785,7 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
         source: input.source ?? "web",
       });
     }
-    return { tx_id: res.txId, seq: res.seq, replayed: res.replayed, amount_cents: amount, amount: formatMoney(amount), memo, card: cardView(card), ...state };
+    return { tx_id: res.txId, seq: res.seq, replayed: res.replayed, amount_cents: amount, amount: formatMoney(amount), memo, card: cardView(card), ...state, ...vendingExtra };
   });
   if ("pinFailed" in result) {
     if (result.pinFailed) fail("card_locked", LOCKED_MESSAGE, 403);
@@ -786,7 +830,7 @@ export async function cardPayByMember(db: Db, config: Config, input: { memberId:
   });
 }
 
-async function cardHolderMemberId(db: Db, config: Config, input: { card_key?: unknown; card_number?: unknown }): Promise<string | null> {
+export async function cardHolderMemberId(db: Db, config: Config, input: { card_key?: unknown; card_number?: unknown }): Promise<string | null> {
   try {
     const cardKey = typeof input.card_key === "string" && input.card_key.trim() ? input.card_key.trim() : "";
     if (cardKey) {

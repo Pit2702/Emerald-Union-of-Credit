@@ -154,7 +154,7 @@ export async function sendStaffMessage(db: Db, input: { deviceId?: unknown; kind
   if (message.length < 1 || message.length > 200) fail("invalid", "Message must be 1 to 200 characters");
   const deviceId = input.deviceId ? String(input.deviceId) : null;
   const kindInput = input.kind ? String(input.kind) : null;
-  const allowed = ["atm", "carddesk", "mint", "pocket", "viewer", "branch", "bank"];
+  const allowed = ["atm", "carddesk", "mint", "pocket", "vending", "viewer", "branch", "bank"];
   if (!deviceId && !kindInput) fail("invalid", "Pick a computer or a computer type");
   if (kindInput && !allowed.includes(kindInput)) fail("invalid", "Unknown computer type");
   await db.tx(async (q) => {

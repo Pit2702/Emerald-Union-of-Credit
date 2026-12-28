@@ -8,6 +8,7 @@ window.EUCBusiness = (function () {
     ["invoices", "Invoices"],
     ["payroll", "Payroll"],
     ["cards", "Cards"],
+    ["vending", "Vending"],
     ["officers", "Officers"],
   ];
 
@@ -20,6 +21,8 @@ window.EUCBusiness = (function () {
   let overview = null;
   let treasuryStatements = [];
   let treasuryHistory = [];
+  let sectors = [];
+  let vendingData = null;
   let tab = "overview";
   let flash = "";
   let flashKind = "ok";
@@ -59,10 +62,11 @@ window.EUCBusiness = (function () {
   }
 
   async function loadBase() {
-    const [me, corpRes, invoiceRes] = await Promise.all([api("/v1/me"), api("/v1/corporations"), api("/v1/invoices")]);
+    const [me, corpRes, invoiceRes, sectorRes] = await Promise.all([api("/v1/me"), api("/v1/corporations"), api("/v1/invoices"), api("/v1/business-sectors")]);
     profile = me;
     corpList = corpRes.corporations;
     myInvoices = invoiceRes.invoices;
+    sectors = sectorRes.sectors || [];
     if (!currentCorpId || !corpList.some((c) => c.id === currentCorpId)) {
       currentCorpId = corpList.length ? corpList[0].id : null;
     }
@@ -75,20 +79,23 @@ window.EUCBusiness = (function () {
       overview = null;
       treasuryStatements = [];
       treasuryHistory = [];
+      vendingData = null;
       return;
     }
     const ov = await api("/v1/corporations/" + encodeURIComponent(currentCorpId) + "/overview");
     corp = ov.corporation;
     overview = ov;
     const treasuryId = corp.treasury.id;
-    const [invRes, stRes, histRes] = await Promise.all([
+    const [invRes, stRes, histRes, vendRes] = await Promise.all([
       api("/v1/corporations/" + encodeURIComponent(currentCorpId) + "/invoices"),
       api("/v1/accounts/" + encodeURIComponent(treasuryId) + "/statements"),
       api("/v1/accounts/" + encodeURIComponent(treasuryId) + "/history?limit=25"),
+      api("/v1/corporations/" + encodeURIComponent(currentCorpId) + "/vending"),
     ]);
     invoices = invRes.invoices;
     treasuryStatements = stRes.statements;
     treasuryHistory = histRes.entries;
+    vendingData = vendRes;
   }
 
   async function refresh() {
@@ -135,7 +142,7 @@ window.EUCBusiness = (function () {
         },
       },
       el("span", { class: "biz-corp-name", text: c.name }),
-      el("span", { class: "biz-corp-role", text: c.role + " / " + c.registration + " / " + (c.industry || "General") }),
+      el("span", { class: "biz-corp-role", text: c.role + " / " + c.registration + " / " + (c.sector_name || "General") }),
       el("span", { class: "biz-corp-bal", text: c.treasury_balance })));
     }
     box.append(grid);
@@ -500,6 +507,112 @@ window.EUCBusiness = (function () {
     }
   }
 
+  function paintVending(panel) {
+    const canBank = corp.your_role === "director" || corp.your_role === "treasurer";
+    const machines = (vendingData && vendingData.machines) || [];
+    const sales = (vendingData && vendingData.sales) || [];
+    if (!machines.length) {
+      panel.append(el("p", { class: "muted", text: "No vending machines linked to this corporation yet. Pair a vending machine in Settings as a director or treasurer." }));
+      return;
+    }
+    for (const machine of machines) {
+      const block = el("div", { class: "biz-panel-block" });
+      block.append(
+        el("h3", { text: machine.label || machine.id }),
+        el("p", { class: "hint", text: "Machine " + machine.id + " / location " + (machine.location || "not set") + (machine.suspended ? " / SUSPENDED by staff" : "") + " / last seen " + (machine.last_seen_at ? formatDate(machine.last_seen_at) : "never") }));
+      const active = machine.products.filter((p) => p.active);
+      if (!active.length) block.append(el("p", { class: "muted", text: "No items for sale in this machine." }));
+      else {
+        const rows = el("tbody");
+        for (const product of active) {
+          const stockInput = el("input", { type: "number", min: "0", max: "100000", value: String(product.stock), style: "width: 80px;" });
+          const actions = el("td", { class: "biz-actions" });
+          if (canBank) {
+            actions.append(stockInput, el("button", {
+              class: "btn ghost small", type: "button", text: "Set stock",
+              onclick: work(
+                () => api("/v1/corporations/" + encodeURIComponent(corp.id) + "/vending/products/" + encodeURIComponent(product.id), { method: "POST", body: { stock: Number(stockInput.value) } }),
+                () => "Stock for " + product.name + " updated."),
+            }));
+            actions.append(el("button", {
+              class: "btn danger small", type: "button", text: "Remove",
+              onclick: async () => {
+                if (!window.confirm("Remove " + product.name + " from " + (machine.label || "the machine") + "?")) return;
+                await work(
+                  () => api("/v1/corporations/" + encodeURIComponent(corp.id) + "/vending/products/" + encodeURIComponent(product.id), { method: "DELETE", body: {} }),
+                  () => product.name + " removed from sale.")();
+              },
+            }));
+          }
+          rows.append(el("tr", {},
+            el("td", { text: product.name }),
+            el("td", { class: "num", text: product.price }),
+            el("td", { class: "num", text: String(product.stock) }),
+            actions));
+        }
+        block.append(el("div", { class: "table-wrap" }, el("table", {},
+          el("thead", {}, el("tr", {}, el("th", { text: "Item" }), el("th", { class: "num", text: "Price" }), el("th", { class: "num", text: "Stock" }), el("th", { text: "" }))),
+          rows)));
+        block.append(el("p", { class: "hint", text: "Update the stock here after you restock the machine, or set it to 0 to show the item as sold out." }));
+      }
+      if (canBank) {
+        const itemName = el("input", { placeholder: "Item name", maxlength: "40" });
+        const itemPrice = el("input", { inputmode: "decimal", placeholder: "2.50" });
+        const itemStock = el("input", { inputmode: "numeric", placeholder: "10", value: "10" });
+        const msg = el("p", { class: "msg" });
+        block.append(el("div", { class: "biz-panel-block" },
+          el("h3", { text: "Add an item" }),
+          el("div", { class: "row" },
+            el("div", { class: "field grow" }, el("label", { text: "Item name" }), itemName),
+            el("div", { class: "field" }, el("label", { text: "Price (dollars)" }), itemPrice),
+            el("div", { class: "field biz-narrow" }, el("label", { text: "Stock" }), itemStock),
+            el("button", {
+              class: "btn gold", type: "button", text: "Add item",
+              onclick: async (event) => {
+                const button = event.currentTarget;
+                setMsg(msg, "");
+                const name = itemName.value.trim();
+                if (!name) { setMsg(msg, "Enter the item name.", "error"); return; }
+                const cents = parseDollars(itemPrice.value);
+                if (cents === null || cents <= 0) { setMsg(msg, "Enter a price like 2.50.", "error"); return; }
+                const stock = Number(itemStock.value);
+                if (!Number.isInteger(stock) || stock < 0) { setMsg(msg, "Stock must be a whole number from 0 up.", "error"); return; }
+                button.disabled = true;
+                try {
+                  const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/vending/" + encodeURIComponent(machine.id) + "/products", { method: "POST", body: { name, price_cents: cents, stock } });
+                  flash = res.product.name + " added at " + res.product.price + " with " + res.product.stock + " in stock.";
+                  flashKind = "ok";
+                  await refresh();
+                } catch (e) {
+                  setMsg(msg, e.message, "error");
+                  button.disabled = false;
+                }
+              },
+            })),
+          msg));
+      }
+      panel.append(block);
+    }
+    const salesBlock = el("div", { class: "biz-panel-block" }, el("h3", { text: "Recent vending sales" }));
+    if (!sales.length) salesBlock.append(el("p", { class: "muted", text: "No vending sales yet." }));
+    else {
+      const rows = el("tbody");
+      for (const sale of sales) {
+        rows.append(el("tr", {},
+          el("td", { text: formatDate(sale.created_at) }),
+          el("td", { text: sale.item_name }),
+          el("td", { class: "num", text: sale.amount }),
+          el("td", { text: sale.device_label || sale.device_id || "" }),
+          el("td", { text: sale.handle ? "@" + sale.handle : "" }),
+          el("td", { class: "biz-mono", text: sale.pickup_code })));
+      }
+      salesBlock.append(el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { text: "Item" }), el("th", { class: "num", text: "Amount" }), el("th", { text: "Machine" }), el("th", { text: "Member" }), el("th", { text: "Pickup code" }))),
+        rows)));
+    }
+    panel.append(salesBlock);
+  }
+
   function paintOfficers(panel) {
     const isDirector = corp.your_role === "director";
     const rows = el("tbody");
@@ -558,7 +671,7 @@ window.EUCBusiness = (function () {
     const head = el("section", { class: "card biz-workspace" },
       el("div", { class: "biz-head" },
         el("div", {},
-          el("p", { class: "eyebrow dark", text: corp.registration + " / " + (corp.industry || "General") }),
+          el("p", { class: "eyebrow dark", text: corp.registration + " / " + (corp.sector_name || "General") }),
           el("h2", { class: "biz-title", text: corp.name }),
           el("p", { class: "muted small", text: "Your role: " + corp.your_role })),
         el("div", { class: "biz-treasury" },
@@ -578,6 +691,7 @@ window.EUCBusiness = (function () {
     else if (tab === "invoices") paintInvoices(panel);
     else if (tab === "payroll") paintPayroll(panel);
     else if (tab === "cards") paintCards(panel);
+    else if (tab === "vending") paintVending(panel);
     else paintOfficers(panel);
     head.append(tabs, panel);
     box.append(head);
@@ -601,11 +715,14 @@ window.EUCBusiness = (function () {
 
     const top = el("div", { class: "biz-top" });
     top.append(el("section", { class: "card" }, el("h2", { text: "Companies" }), el("div", { id: "corp-list" })));
+    const sectorSelect = el("select", { id: "corp-sector", required: true });
+    sectorSelect.append(el("option", { value: "", text: "Pick a business sector" }));
+    for (const sector of sectors) sectorSelect.append(el("option", { value: sector.id, text: sector.name }));
     const form = el("form", { id: "corp-form", class: "stack" },
       el("div", { class: "field" }, el("label", { for: "corp-name", text: "Corporation name" }), el("input", { id: "corp-name", minlength: "2", maxlength: "60", placeholder: "Emerald Mining Guild", required: true })),
-      el("div", { class: "field" }, el("label", { for: "corp-industry", text: "Industry (optional)" }), el("input", { id: "corp-industry", maxlength: "60", placeholder: "Mining" })),
+      el("div", { class: "field" }, el("label", { for: "corp-sector", text: "Business sector" }), sectorSelect),
       el("button", { class: "btn gold", type: "submit", text: "Register corporation" }),
-      el("p", { class: "hint", text: "A corporation gets its own treasury account on the Business account type. You become its first director." }),
+      el("p", { class: "hint", text: "Pick the sector that fits the business. A corporation gets its own treasury account on the Business account type. You become its first director." }),
       el("p", { class: "msg", id: "corp-msg", role: "status" }));
     top.append(el("section", { class: "card" }, el("h2", { text: "Start a corporation" }), form));
     root.append(top);
@@ -632,10 +749,12 @@ window.EUCBusiness = (function () {
       setMsg(document.getElementById("corp-msg"), "");
       const name = document.getElementById("corp-name").value.trim();
       if (name.length < 2) { setMsg(document.getElementById("corp-msg"), "Enter a name of at least 2 characters.", "error"); return; }
+      const sector = document.getElementById("corp-sector").value;
+      if (!sector) { setMsg(document.getElementById("corp-msg"), "Pick a business sector.", "error"); return; }
       const button = event.currentTarget.querySelector("button[type=submit]");
       button.disabled = true;
       try {
-        const res = await api("/v1/corporations", { method: "POST", body: { name, industry: document.getElementById("corp-industry").value.trim() } });
+        const res = await api("/v1/corporations", { method: "POST", body: { name, sector } });
         currentCorpId = res.corporation.id;
         tab = "overview";
         flash = res.corporation.name + " is registered. Registration " + res.corporation.registration + ". Treasury " + res.corporation.treasury.id + ".";

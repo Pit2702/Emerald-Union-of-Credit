@@ -25,11 +25,11 @@ All three share one database. Game computers and browsers call the Core API; no 
 - A member's own transfers count toward the tier limit per UTC day (`transfer_limit_day_cents`). Transfers from a corporation treasury do not count toward a member's limit.
 - Closed members cannot use an existing session.
 - Writes accept an idempotency key (body `idempotency_key` or `Idempotency-Key` header); a repeat returns the first result.
-- General ledger accounts (`GL-...`): opening, treasury, interest expense, interest income, fees, notes outstanding, cheques clearing, loans (unused), credit receivable.
+- General ledger accounts (`GL-...`): opening, treasury, interest expense, interest income, fees, notes outstanding, cheques clearing, term deposits (`GL-TERM-DEPOSITS`, a liability), loans (a negative balance is money lent to members), credit receivable.
 
 ## Main tables
 
-`members`, `staff`, `sessions`, `tiers`, `settings`, `accounts`, `ledger_tx`, `ledger_entries`, `ledger_state`, `devices`, `cards`, `card_tx`, `credit_accounts`, `credit_statements`, `notes`, `cheques`, `corporations`, `corporation_officers`, `invoices`, `payroll_runs`, `statements`, `recurring`, `notifications`, `email_outbox`. Schema is in `core/src/schema.ts`; `migrate()` applies it on each start and seeds tiers and GL accounts.
+`members`, `staff`, `sessions`, `tiers`, `settings`, `accounts`, `ledger_tx`, `ledger_entries`, `ledger_state`, `devices`, `cards`, `card_tx`, `credit_accounts`, `credit_statements`, `certificates` (term deposits), `loans` (personal loans), `loan_schedule`, `loan_payments`, `notes`, `cheques`, `corporations` (with a required `sector`), `corporation_officers`, `invoices`, `payroll_runs`, `vending_products`, `vending_sales`, `statements`, `recurring`, `notifications`, `email_outbox`. Schema is in `core/src/schema.ts`; `migrate()` applies it on each start and seeds tiers and GL accounts. The 10 business sectors are in `core/src/sectors.ts`. Term deposits are in `core/src/deposits.ts`; personal loans are in `core/src/loans.ts`. The daily scheduler runs `runTermDeposits` and `runLoanDaily` once per UTC day. Loan cheques are certified cheques drawn on `GL.chequesClearing` and deposit through the normal cheque flow.
 
 ## Background jobs (`core/src/jobs.ts`)
 

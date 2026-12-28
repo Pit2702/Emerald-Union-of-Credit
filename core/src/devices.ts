@@ -32,7 +32,7 @@ export interface DeviceRow {
 }
 
 const PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const MEMBER_DEVICE_KINDS = new Set(["pocket"]);
+export const MEMBER_DEVICE_KINDS = new Set(["pocket", "vending"]);
 export const BANK_DEVICE_KINDS = new Set(["branch", "atm", "carddesk", "kiosk", "mint", "viewer", "scoreboard"]);
 
 function newPairCode(): string {
@@ -105,19 +105,19 @@ export async function pairApprove(db: Db, codeInput: unknown, approver: { type: 
   if (approver.type === "member") {
     if (!isMemberDevice) fail("forbidden", "Staff must approve this kind of computer", 403);
     const corporationId = String(corporationIdInput ?? "").trim();
-    if (!corporationId) fail("invalid", "Pick the corporation business account for this Point of Sale");
+    if (!corporationId) fail("invalid", "Pick the corporation business account for this machine");
     const corp = await db.query<{ id: string; name: string; status: string; role: string }>(
       "SELECT c.id, c.name, c.status, o.role FROM corporations c JOIN corporation_officers o ON o.corporation_id = c.id WHERE c.id = $1 AND o.member_id = $2",
       [corporationId, approver.id],
     );
     const found = corp.rows[0];
     if (!found) fail("forbidden", "You are not an officer of that corporation", 403);
-    if (found.role !== "director" && found.role !== "treasurer") fail("forbidden", "Only a director or treasurer can link a Point of Sale", 403);
+    if (found.role !== "director" && found.role !== "treasurer") fail("forbidden", "Only a director or treasurer can link a machine", 403);
     if (found.status !== "active") fail("forbidden", "That corporation is not active", 403);
     corporationName = found.name;
     await db.query("UPDATE devices SET status = 'approved', owner_type = 'corporation', owner_id = $2, corporation_id = $2, approved_by_type = 'member', approved_by_id = $3, approved_at = $4 WHERE id = $1", [device.id, found.id, approver.id, now]);
   } else {
-    if (isMemberDevice) fail("forbidden", "The member must approve a pocket computer in their own account", 403);
+    if (isMemberDevice) fail("forbidden", "The member must approve this machine in their own account", 403);
     await db.query("UPDATE devices SET status = 'approved', owner_type = 'bank', owner_id = $2, approved_by_type = 'staff', approved_by_id = $2, approved_at = $3 WHERE id = $1", [device.id, approver.id, now]);
   }
   return { device_id: device.id, kind: device.kind, label: device.label, status: "approved", corporation_id: approver.type === "member" ? String(corporationIdInput ?? "").trim() : null, corporation_name: corporationName };

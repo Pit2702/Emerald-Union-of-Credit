@@ -513,6 +513,58 @@ local function changePin(cfg, token, session)
   ui.pause()
 end
 
+local function printPendingLoanCheques(cfg, token)
+  local res = httpc.request(cfg, "GET", "/v1/loans/cheque-pending", nil, { key = token })
+  local list = (res and res.pending_cheques) or {}
+  if #list == 0 then
+    return
+  end
+  local ready, why = ui.printerReady()
+  if not ready then
+    ui.title("Loan cheque waiting")
+    ui.bad(why or "The printer is missing.")
+    print("A loan cheque is waiting. Use an ATM with a printer to print it.")
+    ui.pause()
+    return
+  end
+  for _, item in ipairs(list) do
+    ui.title("Loan cheque")
+    print("Loan " .. tostring(item.id) .. " for " .. tostring(item.amount) .. " is approved.")
+    print("APR " .. string.format("%.2f", (tonumber(item.apr_bps) or 0) / 100) .. "% over " .. tostring(item.term_months) .. " months.")
+    if ui.confirm("Print the certified loan cheque now?", "Print cheque", "Not now") then
+      local out, err = httpc.request(cfg, "POST", "/v1/loans/" .. item.id .. "/print-cheque", {}, { key = token })
+      if out and out.cheque then
+        local c = out.cheque
+        local lines = {
+          "EMERALD UNION OF CREDIT",
+          "CERTIFIED LOAN CHEQUE",
+          "Cheque: " .. tostring(c.id),
+          "Pay to: @" .. tostring(c.payee_handle),
+          "Amount: " .. tostring(c.amount),
+          "Memo: " .. tostring(c.memo),
+          "Drawer: Emerald Union of Credit",
+          "Account: " .. tostring(c.issuer_account_id),
+          "Series: " .. tostring(c.series),
+          "",
+          "Deposit this cheque to your checking account in online banking or at an ATM.",
+          "It expires 180 days after it was written.",
+        }
+        ui.title("Loan cheque printed")
+        ui.good("Cheque " .. tostring(c.id) .. " for " .. tostring(c.amount) .. " printed.")
+        if ui.printPaper("EUC Loan Cheque " .. tostring(c.id), lines) then
+          print("Interest on loan " .. tostring(item.id) .. " starts today.")
+        else
+          ui.bad("The cheque was recorded, but the printer did not print it.")
+          print("Write down cheque number " .. tostring(c.id) .. " and ask staff for help.")
+        end
+      else
+        ui.bad(tostring(err and err.error or "Could not record the loan cheque."))
+      end
+      ui.pause()
+    end
+  end
+end
+
 local function publicBoard(cfg)
   local board = httpc.request(cfg, "GET", "/v1/public/board", nil, { anon = true })
   return board
@@ -542,6 +594,7 @@ function M.run(cfg)
     else
       local session = signIn(cfg)
       if session then
+        printPendingLoanCheques(cfg, session.token)
         local token = session.token
         local handlers = { balances, withdraw, history, send, depositCheque, writeCheque, redeemNote, changePin }
         while token do

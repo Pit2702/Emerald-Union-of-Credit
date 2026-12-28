@@ -67,6 +67,8 @@ files["index.html"] = page({
       <div class="service"><h3>Credit and Credit Plus</h3><p>Send a credit request from online banking. Staff approve it or offer a lower limit. Credit Plus is a gold-disk credit line for Freedom Plus and Century Checking members.</p></div>
       <div class="service"><h3>Cheques and Emerald bills</h3><p>Cheques are paper items: members write personal or certified cheques at an ATM, and staff write them at the cheque desk. Emerald bills are printed cash, paid out by ATMs only and redeemed on the web for their full value.</p></div>
       <div class="service"><h3>Transfers and PDFs</h3><p>Move money with a step-by-step wizard: your own accounts, a member handle or an account number. Download statements and single receipts as PDF files.</p></div>
+      <div class="service"><h3>Term deposits</h3><p>Fix $50 or more for 30 days to 3 years at a set rate up to 14.00%. Interest is paid at maturity with the principal. Early closure takes a penalty from the interest. Printed certificates cost $5.</p></div>
+      <div class="service"><h3>Personal loans</h3><p>Borrow $100 to $25,000 for 3 to 60 months. Apply in online banking for a checking payout or a certified loan cheque. Monthly payments come from checking.</p></div>
       <div class="service"><h3>HelpDesk</h3><p>Answers to common questions, and a ticket you can send straight to staff from online banking. Credit Plus members get priority.</p></div>
     </div>
 
@@ -143,6 +145,12 @@ files["personal.html"] = page({
     <h2>Credit and Credit Plus</h2>
     <p>Send a credit request from online banking. Staff approve it at the limit you asked for, or offer a lower limit that you can accept or decline. Your blue Credit Card spends up to $5,000. A gold Credit Plus card goes up to $50,000 for Freedom Plus and Century Checking members. See <a href="/borrowing">Borrowing</a>.</p>
 
+    <h2>Term deposits</h2>
+    <p>Put $50 or more into a term deposit for 30, 90, 180, 365, 730 or 1,095 days. Each term has a fixed simple interest rate. Interest is paid with the principal at maturity to your savings account, or to checking when you have no savings account. Term deposits do not renew by themselves. If you close early, half of the interest earned so far is kept as a penalty (a quarter for Century members). A printed certificate costs $5. See <a href="/rates">Rates &amp; Fees</a>.</p>
+
+    <h2>Personal loans</h2>
+    <p>Borrow $100 to $25,000 for 3 to 60 months from the Loans page in online banking. The APR depends on your credit score, the amount and the term. Money goes to checking, or you can print a certified loan cheque at an ATM. Monthly payments come from checking. See <a href="/borrowing">Borrowing</a>.</p>
+
     <h2>Cheques and Emerald bills</h2>
     <ul>
       <li><strong>Cheques.</strong> Paper cheques written by members at an ATM (when the ATM has a printer) or by staff at the cheque desk. A personal cheque can be deposited by anyone who holds it. A certified cheque names the payee and only that payee can deposit it; the money is set aside when the cheque is written. On the Cheques page you can deposit a cheque you received, or cancel one you wrote.</li>
@@ -178,7 +186,7 @@ files["personal.html"] = page({
 
 files["business-banking.html"] = page({
   title: "Business banking | Emerald Union of Credit",
-  desc: "Register a corporation with the Emerald Union of Credit for a Treasury Account, officers, company cards, invoices and payroll.",
+  desc: "Register a corporation with the Emerald Union of Credit for a Treasury Account, officers, company cards, invoices and payroll. Choose a business sector and sell items with linked vending machines.",
   active: "business",
   body: `${head("Business banking", "Register a corporation and run its money from one Treasury Account, with officers, company cards, invoices and payroll under it.", "Business")}
 <section class="wrap layout">
@@ -190,6 +198,7 @@ files["business-banking.html"] = page({
       <li>The Business account type sets the treasury's daily card limit and transfer limit. See the <a href="/rates">Rates &amp; Fees</a> page.</li>
       <li>Business is a staff-set account type for registered corporations. It costs $10.99 a month from the Treasury Account on day 1.</li>
       <li>A Pocket POS pays only into a corporation business account (Treasury Account). It cannot be linked to a personal account.</li>
+      <li>Every corporation picks one business sector when it registers: Agriculture and Food, Mining and Resources, Construction and Property, Manufacturing and Crafts, Retail and Trade, Transport and Logistics, Technology and Media, Finance and Professional Services, Health and Education, or Leisure and Entertainment.</li>
     </ul>
 
     <h2>Officers</h2>
@@ -204,12 +213,15 @@ files["business-banking.html"] = page({
     <h2>Payroll</h2>
     <p>One payroll run pays a list of members from the Treasury in a single step. Enter one line for each payment, check the total, and run it. Each payment is a normal transfer and appears on the member's history.</p>
 
+    <h2>Vending machines</h2>
+    <p>A vending machine is a paired CC:Tweaked computer with a touch screen, best on a 2 by 3 monitor. It shows the items the corporation puts on sale and takes card payments from any Emerald card into the Treasury Account. Each sale lowers the stock and gives the buyer a pickup code, and prints a sales slip when a printer is attached. A short redstone pulse on the back of the computer can drop an item from a dispenser. A vending machine must be linked to a corporation to work. Pair it in Settings as a director or treasurer of the corporation. Manage items, prices and stock in the Business page under the Vending tab.</p>
+
     <h2>Who can use it</h2>
     <ul>
-      <li>Any signed-in member can register a corporation from the business page.</li>
+      <li>Any signed-in member can register a corporation from the business page and pick its business sector.</li>
       <li>The Treasury Account uses the Business account type, at $10.99 a month.</li>
-      <li>Invoices, payroll, officers and company cards are on the same page.</li>
-      <li>Pocket POS units link only to a Treasury Account. When you pair a POS, pick the corporation where you are a director or treasurer.</li>
+      <li>Invoices, payroll, officers, company cards and vending machines are on the same page.</li>
+      <li>Pocket POS units and vending machines link only to a Treasury Account. When you pair one, pick the corporation where you are a director or treasurer.</li>
     </ul>
     <p><a class="btn" href="/app#accounts">Sign in to business banking</a></p>
     <p class="fineprint">The business page is inside online banking. Sign in first, then open Business from the menu.</p>

@@ -24,8 +24,11 @@ function M.selfTest(role)
     ok = false
     note = (note ~= "" and (note .. " ") or "") .. "No printer attached."
   end
-  if (role == "viewer" or role == "branch") and not monitor then
-    note = "No monitor attached. Using the computer screen."
+  if role == "vending" and not drive then
+    note = "No disk drive attached. Card number entry only."
+  end
+  if (role == "viewer" or role == "branch" or role == "vending") and not monitor then
+    note = (note ~= "" and (note .. " ") or "") .. "No monitor attached. Using the computer screen."
   end
   if role == "atm" and not printer then
     note = "No printer attached. Receipts, bills and cheques cannot print."

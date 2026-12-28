@@ -1,5 +1,23 @@
 # Changelog
 
+## 12.7.0
+
+Features
+- Term deposits: six terms (30, 90, 180, 365, 730 and 1,095 days) from $50 at fixed simple daily interest rates of 7.50% to 14.00% a year. Interest and principal are paid at maturity to savings, or to checking when there is no savings account. No automatic renewal. Early closure keeps 25% of accrued interest for Century members and 50% for other members. A printed certificate costs $5 from an open account. Members open, close and download certificates on the Term deposits page. Staff see all term deposits and print ordered certificates as PDF. Settlement runs once a day in the scheduler.
+- Personal loans: $100 to $25,000 over 3 to 60 months, up to 3 active loans. APR comes from the credit score, amount and term. Credify auto-approves requests within the credit score auto limit and the total debt limit; other requests go to staff review, and scores below 520 are declined at once. Money goes to checking or a certified loan cheque printed at an ATM with a printer (interest starts at print). Monthly payments come from checking, with a 7-day grace period, a late fee of the larger of $15 or 2%, and default after 2 missed payments. Default freezes checking and savings for staff review. Early payoff costs $50, free for Century members. Credit score changes: +2 for each 6 on-time payments, +5 early payoff, -25 late, -50 default. Staff can approve the requested or a lower amount, decline, add notes, take payments, set a payment plan and clear a default.
+- New endpoints: `GET|POST /v1/deposits`, `POST /v1/deposits/:id/withdraw|certificate`, `GET /v1/deposits/:id/certificate.pdf`, `GET /v1/loans`, `POST /v1/loans/quote|apply`, `GET /v1/loans/cheque-pending`, `GET /v1/loans/:id`, `POST /v1/loans/:id/withdraw|payments|print-cheque`, `GET /v1/staff/deposits`, `GET /v1/staff/deposits/:id/certificate.pdf`, `GET /v1/staff/loans`, `GET /v1/staff/loans/:id`, `POST /v1/staff/loans/:id/decide|note|payments|payment-plan|clear-default`. Schema version 7 adds certificate columns, loan columns, `loan_schedule` and `loan_payments`.
+- Member site adds Term deposits and Loans pages. Staff console adds Term deposits and Personal loans lists with a loan detail view. ATMs offer to print a waiting certified loan cheque after debit card sign-in when a printer is attached.
+- Mobile layout: the public site main menu folds into a Menu button, member and staff navigation scrolls sideways on small screens, forms stack, tables scroll, tap targets are larger and inputs use 16px text to stop browser zoom.
+- Public pages, HelpDesk and README now cover term deposits and personal loans. Core and client version 12.7.0.
+
+## 12.6.0
+
+Features
+- Vending machines are back as the `vending` role. A vending machine is a paired CC:Tweaked computer with a touch screen, best on a 2 by 3 monitor. It must be linked to a corporation to work. A director or treasurer pairs it in Settings and picks the corporation, like a Pocket POS. The machine shows the items the corporation puts on sale. A buyer taps an item, pays with any Emerald card disk or card number (PIN, or ExpressPay for disk payments up to $50), and the price goes to the corporation Treasury Account. Stock drops by one, the sale is saved, and the screen shows a pickup code. A printer prints a sales slip if attached, and the computer sends a short redstone pulse on its back side to trigger a dispenser. A sold-out item cannot be bought. Business officers manage items, prices and stock in the Business page, Vending tab, and see recent sales.
+- Business accounts now pick one business sector when they register. There are 10 general sectors: Agriculture and Food, Mining and Resources, Construction and Property, Manufacturing and Crafts, Retail and Trade, Transport and Logistics, Technology and Media, Finance and Professional Services, Health and Education, and Leisure and Entertainment. `POST /v1/corporations` requires `sector`; the old free-text industry field is gone. Existing corporations keep a mapped sector after the migration. `GET /v1/business-sectors` lists the sectors.
+- New endpoints: `GET /v1/business-sectors`, `GET /v1/device/vending/catalog`, `POST /v1/vending/buy`, `GET /v1/corporations/:id/vending`, `POST /v1/corporations/:id/vending/:deviceId/products`, `POST /v1/corporations/:id/vending/products/:productId`, `DELETE /v1/corporations/:id/vending/products/:productId`. Schema version 6 adds `corporations.sector`, `vending_products` and `vending_sales`.
+- Staff network lists vending machines with the corporation name, and staff can send a message to all vending machines.
+
 ## 12.5.3
 
 Fixes

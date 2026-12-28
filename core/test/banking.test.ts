@@ -56,7 +56,7 @@ test("debit card: issue, sign in, pay at POS, limits, freeze and idempotency", a
     () => cards.payWithCardAtPos(db, testConfig, { kind: "pocket", owner_type: "member", owner_id: bob.member.id }, { card_key: disk.card_key, pin: "1234", amountCents: 100 }),
     (e: { code?: string }) => e.code === "pos_not_business",
   );
-  const shop = await corps.createCorporation(db, { memberId: bob.member.id, name: "Bob Shop", industry: "Trade" });
+  const shop = await corps.createCorporation(db, { memberId: bob.member.id, name: "Bob Shop", sector: "retail" });
   const merchantDevice = { kind: "pocket", owner_type: "corporation", owner_id: shop.id };
   const treasuryAfterPos = async () => (await bank.memberProfile(db, bob.member.id), Number((await db.query<{ balance_cents: string }>("SELECT balance_cents FROM accounts WHERE id = $1", [shop.treasury.id])).rows[0].balance_cents));
   const paid = await cards.payWithCardAtPos(db, testConfig, merchantDevice, { card_key: disk.card_key, pin: "1234", amountCents: 2_500, memo: "Bread", idempotencyKey: "pos-key-0001" });
@@ -123,7 +123,7 @@ test("credit card: limit, statements, late fee, interest, score and payments", a
   assert.equal(card.kind, "credit");
   assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 198_500);
 
-  const shop = await corps.createCorporation(db, { memberId: bob.member.id, name: "Bob Tools", industry: "Trade" });
+  const shop = await corps.createCorporation(db, { memberId: bob.member.id, name: "Bob Tools", sector: "retail" });
   const merchantDevice = { kind: "pocket", owner_type: "corporation", owner_id: shop.id };
   const purchase = await cards.payWithCardAtPos(db, testConfig, merchantDevice, { card_number: card.number, pin: "4321", amountCents: 20_000, memo: "Tools" });
   assert.equal(purchase.credit_balance_cents, 20_000);
@@ -362,7 +362,7 @@ test("corporations: officers, treasury, company cards, invoices and payroll", as
   await bank.staffIssue(db, { staffId: staff.id, accountId: aliceChecking, amountCents: 50_000, reason: "Seed funds" });
   await bank.staffIssue(db, { staffId: staff.id, accountId: bobChecking, amountCents: 50_000, reason: "Seed funds" });
 
-  const corp = await corps.createCorporation(db, { memberId: alice.member.id, name: "Emerald Mining Guild", industry: "Mining" });
+  const corp = await corps.createCorporation(db, { memberId: alice.member.id, name: "Emerald Mining Guild", sector: "mining" });
   assert.match(corp.registration, /^REG-[0-9A-F]{8}$/);
   assert.equal(corp.tier_id, "business");
   assert.equal(corp.officers.length, 1);

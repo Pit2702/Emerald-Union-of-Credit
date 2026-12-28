@@ -3,8 +3,8 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
   const LIMIT_HEAD = '<thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>';
 
   files["borrowing.html"] = page({
-    title: "Borrowing, Credit Card and Credit Plus | Emerald Union of Credit",
-    desc: "How credit works at the Emerald Union of Credit: credit requests, the Emerald Credit Card, Credit Plus, monthly statements, late fees, cash advances and the credit score.",
+    title: "Borrowing, Personal Loans, Credit Card and Credit Plus | Emerald Union of Credit",
+    desc: "How borrowing works at the Emerald Union of Credit: personal loans, credit requests, the Emerald Credit Card, Credit Plus, monthly statements, late fees, cash advances and the credit score.",
     active: "borrowing",
     body: `${head("Borrowing", "Send a credit request from online banking. Staff approve it or offer a lower limit. Spend with a blue Credit Card or a gold Credit Plus card, then pay it back on a monthly schedule.", "Borrowing")}
 <section class="wrap layout">
@@ -32,6 +32,18 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <li><strong>Late fee.</strong> If the full statement balance is not paid by the due date, <strong data-rate="credit-late-fee">...</strong> is added to your balance.</li>
       <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
       <li><strong>Payments.</strong> Pay from your checking or savings account on the Credit page. Every payment gives you a PDF receipt.</li>
+    </ul>
+
+    <h2>Personal loans</h2>
+    <ul>
+      <li>Borrow <strong>$100 to $25,000</strong> for 3, 6, 12, 18, 24, 36, 48 or 60 months. You can hold up to 3 active personal loans.</li>
+      <li>The APR depends on your credit score, the amount and the term. A member with a higher score pays a lower rate.</li>
+      <li>Apply on the Loans page in online banking. Credify decides at once when the amount is within the automatic limit and your total debt limit. Other requests go to staff review. Staff can approve the amount requested or a lower amount, or decline the request.</li>
+      <li>Members with a credit score below 520 are declined at once. The total debt limit grows with your credit score.</li>
+      <li>The money goes to your checking account, or you can print a certified loan cheque at an ATM with a printer. Interest starts when the cheque is printed. Deposit the cheque to checking in online banking or at an ATM.</li>
+      <li>Monthly payments come from checking on the same day each month. A payment up to 7 days after the due date is not late. A late payment adds the larger of $15 or 2% of the payment, and lowers your credit score by 25 points.</li>
+      <li>Two missed payments put the loan in default. Checking and savings accounts are frozen for staff review. Staff can clear the default after review. A default lowers your credit score by 50 points.</li>
+      <li>You can pay extra or pay off the loan early from the Loans page. An early payoff costs $50, or is free for Century members. Six on-time payments raise your credit score by 2 points; an early payoff raises it by 5 points.</li>
     </ul>
 
     <h2>Cash advances</h2>
@@ -246,7 +258,11 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>What is Credit Plus?</dt>
       <dd>A gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit page.</dd>
       <dt>What does my credit score do?</dt>
-      <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. It is shown on the Credit page.</dd>
+      <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. On-time loan payments raise it, and missed or defaulted loans lower it. It is shown on the Credit and Loans pages.</dd>
+      <dt>How do term deposits work?</dt>
+      <dd>Open a term deposit on the Term deposits page from $50 for 30 days to 3 years. The rate is fixed for the term. Interest and principal are paid to your savings account at maturity, or to checking if you have no savings account. Term deposits do not renew by themselves. Closing early keeps 50% of the interest earned as a penalty (25% for Century members). A printed certificate costs $5.</dd>
+      <dt>How do personal loans work?</dt>
+      <dd>Apply on the Loans page for $100 to $25,000 over 3 to 60 months. Monthly payments come from checking, with a 7-day grace period. A late payment adds the larger of $15 or 2% of the payment. Two missed payments put the loan in default and freeze checking and savings for staff review. You can pay extra or pay off early; an early payoff fee is $50, free for Century members. See <a href="/borrowing">Borrowing</a>.</dd>
     </dl>
 
     <h2>Cheques, notes and business</h2>
@@ -256,9 +272,11 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>How do Emerald bills work?</dt>
       <dd>Emerald bills are printed in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value. Bills are not printed at a desk.</dd>
       <dt>How do I register a corporation?</dt>
-      <dd>Sign in and open Business from the menu. Register the corporation, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
-      <dt>How do I link a Pocket POS?</dt>
-      <dd>A Pocket POS pays only into a corporation business account. In Settings, under "Pair a pocket POS", pick the corporation where you are a director or treasurer and enter the code from the pocket computer. A POS cannot be linked to a personal account.</dd>
+      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
+      <dt>How do I link a Pocket POS or vending machine?</dt>
+      <dd>A Pocket POS and a vending machine both pay only into a corporation business account. In Settings, under "Pair a pocket POS or vending machine", pick the corporation where you are a director or treasurer and enter the code from the machine. They cannot be linked to a personal account.</dd>
+      <dt>How does a vending machine work?</dt>
+      <dd>A vending machine shows the items of its corporation on a touch screen, best on a 2 by 3 monitor. Tap an item, then pay with any Emerald card disk and PIN (or card number and PIN, or ExpressPay). The price goes to the corporation Treasury Account, the stock goes down by one, and the screen shows a pickup code. The corporation manages items, prices and stock under Business, Vending.</dd>
     </dl>
 
     <h2>Game computers</h2>

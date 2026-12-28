@@ -6,7 +6,7 @@
 <title>HelpDesk | Emerald Union of Credit</title>
 <meta name="description" content="HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and Credit Plus, cash advances, paper cheques, statements and game computers.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.5.3">
+<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
 </head>
 <body>
 <div class="utilbar"><div class="wrap">
@@ -15,7 +15,9 @@
 </div></div>
 <header class="masthead"><div class="wrap">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
-  <nav class="mainnav" aria-label="Main">
+  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
+  <button class="nav-toggle" type="button" data-nav-toggle aria-controls="mainnav" aria-expanded="false">Menu</button>
+  <nav class="mainnav" id="mainnav" aria-label="Main">
     <a href="/personal">Personal</a>
     <a href="/business-banking">Business</a>
     <a href="/rates">Rates & Fees</a>
@@ -25,7 +27,6 @@
     <a class="active" href="/helpdesk">HelpDesk</a>
     <a href="/about">About</a>
   </nav>
-  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
 </div></header>
 
 <section class="pagehead"><div class="wrap">
@@ -90,7 +91,11 @@
       <dt>What is Credit Plus?</dt>
       <dd>A gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit page.</dd>
       <dt>What does my credit score do?</dt>
-      <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. It is shown on the Credit page.</dd>
+      <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. On-time loan payments raise it, and missed or defaulted loans lower it. It is shown on the Credit and Loans pages.</dd>
+      <dt>How do term deposits work?</dt>
+      <dd>Open a term deposit on the Term deposits page from $50 for 30 days to 3 years. The rate is fixed for the term. Interest and principal are paid to your savings account at maturity, or to checking if you have no savings account. Term deposits do not renew by themselves. Closing early keeps 50% of the interest earned as a penalty (25% for Century members). A printed certificate costs $5.</dd>
+      <dt>How do personal loans work?</dt>
+      <dd>Apply on the Loans page for $100 to $25,000 over 3 to 60 months. Monthly payments come from checking, with a 7-day grace period. A late payment adds the larger of $15 or 2% of the payment. Two missed payments put the loan in default and freeze checking and savings for staff review. You can pay extra or pay off early; an early payoff fee is $50, free for Century members. See <a href="/borrowing">Borrowing</a>.</dd>
     </dl>
 
     <h2>Cheques, notes and business</h2>
@@ -100,9 +105,11 @@
       <dt>How do Emerald bills work?</dt>
       <dd>Emerald bills are printed in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value. Bills are not printed at a desk.</dd>
       <dt>How do I register a corporation?</dt>
-      <dd>Sign in and open Business from the menu. Register the corporation, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
-      <dt>How do I link a Pocket POS?</dt>
-      <dd>A Pocket POS pays only into a corporation business account. In Settings, under "Pair a pocket POS", pick the corporation where you are a director or treasurer and enter the code from the pocket computer. A POS cannot be linked to a personal account.</dd>
+      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
+      <dt>How do I link a Pocket POS or vending machine?</dt>
+      <dd>A Pocket POS and a vending machine both pay only into a corporation business account. In Settings, under "Pair a pocket POS or vending machine", pick the corporation where you are a director or treasurer and enter the code from the machine. They cannot be linked to a personal account.</dd>
+      <dt>How does a vending machine work?</dt>
+      <dd>A vending machine shows the items of its corporation on a touch screen, best on a 2 by 3 monitor. Tap an item, then pay with any Emerald card disk and PIN (or card number and PIN, or ExpressPay). The price goes to the corporation Treasury Account, the stock goes down by one, and the screen shows a pickup code. The corporation manages items, prices and stock under Business, Vending.</dd>
     </dl>
 
     <h2>Game computers</h2>
@@ -145,7 +152,7 @@
   </div>
 </div></footer>
 
-<script src="/assets/common.js?v=12.5.3"></script>
-<script src="/assets/public.js?v=12.5.3"></script>
+<script src="/assets/common.js?v=12.7.0"></script>
+<script src="/assets/public.js?v=12.7.0"></script>
 </body>
 </html>

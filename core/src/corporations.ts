@@ -7,12 +7,14 @@ import { notify } from "./notifications.js";
 import { accountView, accountInsights, accountHistory, newAccountId, transfer, type AccountRow } from "./bank.js";
 import { createCard, cardDetail, cardView, type CardRow } from "./cards.js";
 import { addEvent } from "./events.js";
+import { requireSector, sectorName } from "./sectors.js";
 
 interface CorpRow {
   id: string;
   name: string;
   registration: string;
   industry: string;
+  sector: string;
   tier_id: string;
   treasury_account_id: string;
   status: string;
@@ -93,7 +95,8 @@ export async function corpDetail(q: Queryable, corpId: string) {
     id: corp.id,
     name: corp.name,
     registration: corp.registration,
-    industry: corp.industry,
+    sector: corp.sector,
+    sector_name: sectorName(corp.sector),
     tier_id: corp.tier_id,
     status: corp.status,
     public_leaderboard: Boolean(corp.public_leaderboard),
@@ -104,10 +107,10 @@ export async function corpDetail(q: Queryable, corpId: string) {
   };
 }
 
-export async function createCorporation(db: Db, input: { memberId: string; name?: unknown; industry?: unknown }) {
+export async function createCorporation(db: Db, input: { memberId: string; name?: unknown; sector?: unknown }) {
   const name = String(input.name ?? "").trim();
   if (name.length < 2 || name.length > 60) fail("invalid", "Corporation name must be 2 to 60 characters");
-  const industry = String(input.industry ?? "").trim().slice(0, 60);
+  const sector = requireSector(input.sector);
   return db.tx(async (q) => {
     const member = await q.query<{ handle: string }>("SELECT handle FROM members WHERE id = $1 AND status = 'active'", [input.memberId]);
     if (!member.rows[0]) fail("member_not_found", "Member not found", 404);
@@ -116,7 +119,7 @@ export async function createCorporation(db: Db, input: { memberId: string; name?
     const id = newId("CORP", 4);
     const registration = newId("REG", 4);
     const treasuryId = await newAccountId(q);
-    await q.query("INSERT INTO corporations (id, name, registration, industry, tier_id, treasury_account_id) VALUES ($1,$2,$3,$4,'business',$5)", [id, name, registration, industry, treasuryId]);
+    await q.query("INSERT INTO corporations (id, name, registration, sector, tier_id, treasury_account_id) VALUES ($1,$2,$3,$4,'business',$5)", [id, name, registration, sector, treasuryId]);
     await q.query("INSERT INTO accounts (id, kind, corporation_id, tier_id, name) VALUES ($1, 'checking', $2, 'business', $3)", [treasuryId, id, `${name} Treasury`]);
     await q.query("INSERT INTO corporation_officers (corporation_id, member_id, role, title) VALUES ($1,$2,'director','Founder')", [id, input.memberId]);
     await notify(q, input.memberId, "corp_created", "Corporation chartered", `${name} is now registered with the Emerald Union of Credit. Treasury account ${treasuryId}.`);
@@ -133,7 +136,8 @@ export async function listMyCorporations(q: Queryable, memberId: string) {
     id: c.id,
     name: c.name,
     registration: c.registration,
-    industry: c.industry,
+    sector: c.sector,
+    sector_name: sectorName(c.sector),
     status: c.status,
     role: c.role,
     treasury_account_id: c.treasury_account_id,

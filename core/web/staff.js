@@ -53,6 +53,8 @@
     renderAuditBox();
     loadTypeRequests();
     loadCreditApplications();
+    loadDeposits();
+    loadLoans();
     loadTickets();
     loadNetwork();
     loadAuditActivity();
@@ -371,6 +373,196 @@
     }
   }
 
+  async function loadDeposits() {
+    const box = document.getElementById("deposits-list");
+    const msg = document.getElementById("deposits-msg");
+    clear(box);
+    try {
+      const status = document.getElementById("deposits-status").value;
+      const res = await api("/v1/staff/deposits" + (status ? "?status=" + encodeURIComponent(status) : ""));
+      if (!res.deposits.length) {
+        box.append(el("p", { class: "muted small", text: "No term deposits." }));
+        return;
+      }
+      const rows = el("tbody");
+      for (const d of res.deposits) {
+        const cert = d.certificate_requested_at
+          ? el("a", { class: "btn ghost small", href: "/v1/staff/deposits/" + encodeURIComponent(d.id) + "/certificate.pdf", text: "Print certificate (PDF)" })
+          : el("span", { class: "muted small", text: "No certificate ordered" });
+        rows.append(el("tr", {},
+          el("td", {}, "@" + (d.handle || d.member_id), el("div", { class: "muted small", text: d.id })),
+          el("td", {}, d.term_label, el("div", { class: "muted small", text: d.apr_percent + " APR" })),
+          el("td", { class: "num", text: d.principal }),
+          el("td", { text: d.maturity_date }),
+          el("td", {}, statusPill(d.status)),
+          el("td", { class: "num", text: d.status === "active" ? d.early_return : d.paid }),
+          el("td", { text: d.status === "active" ? "Days left " + d.days_left : (d.penalty_cents > 0 ? "Penalty " + formatMoney(d.penalty_cents) : "No penalty") }),
+          el("td", {}, cert)));
+      }
+      box.append(el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", { text: "Member" }), el("th", { text: "Term" }), el("th", { class: "num", text: "Principal" }), el("th", { text: "Matures" }), el("th", { text: "Status" }), el("th", { class: "num", text: "Paid or early payout" }), el("th", { text: "Early penalty" }), el("th", { text: "Certificate" }))), rows)));
+      setMsg(msg, "");
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function loadLoans() {
+    const box = document.getElementById("loans-list");
+    const msg = document.getElementById("loans-msg");
+    clear(box);
+    try {
+      const status = document.getElementById("loans-status").value;
+      const res = await api("/v1/staff/loans" + (status ? "?status=" + encodeURIComponent(status) : ""));
+      if (!res.loans.length) {
+        box.append(el("p", { class: "muted small", text: "No personal loans." }));
+        return;
+      }
+      const rows = el("tbody");
+      for (const l of res.loans) {
+        rows.append(el("tr", {},
+          el("td", {}, "@" + (l.handle || l.member_id), el("div", { class: "muted small", text: l.id })),
+          el("td", { class: "num", text: l.principal }),
+          el("td", { class: "num", text: l.balance_left }),
+          el("td", {}, l.apr_percent, el("div", { class: "muted small", text: l.term_months + " months" })),
+          el("td", { class: "num", text: l.monthly_payment }),
+          el("td", { text: l.next_due_date || "None" }),
+          el("td", {}, statusPill(l.status), l.missed_payments > 0 ? el("div", { class: "muted small", text: l.missed_payments + " missed" }) : null),
+          el("td", {}, el("button", { class: "btn small", type: "button", text: "Open", onclick: () => openLoanDetail(l.id) }))));
+      }
+      box.append(el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", { text: "Member" }), el("th", { class: "num", text: "Approved" }), el("th", { class: "num", text: "Balance" }), el("th", { text: "APR / Term" }), el("th", { class: "num", text: "Monthly" }), el("th", { text: "Next due" }), el("th", { text: "Status" }), el("th", { text: "" }))), rows)));
+      setMsg(msg, "");
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function openLoanDetail(id) {
+    const box = document.getElementById("loan-detail");
+    const msg = document.getElementById("loans-msg");
+    clear(box);
+    try {
+      const res = await api("/v1/staff/loans/" + encodeURIComponent(id));
+      const l = res.loan;
+      const panel = el("section", { class: "notice" },
+        el("div", { class: "summary", style: "margin-bottom: 8px;" },
+          el("h3", {}, "@" + (l.handle || l.member_id) + " / " + l.id + " ", statusPill(l.status)),
+          el("button", { class: "btn ghost small", type: "button", text: "Close detail", onclick: () => clear(box) })),
+        el("div", { class: "quickfacts" },
+          el("span", {}, el("strong", { text: String(res.credit_score) }), "Credit score"),
+          el("span", {}, el("strong", { text: l.principal }), "Approved amount"),
+          el("span", {}, el("strong", { text: l.balance_left }), "Balance left"),
+          el("span", {}, el("strong", { text: l.apr_percent }), "APR / " + l.term_months + " months"),
+          el("span", {}, el("strong", { text: l.monthly_payment }), "Monthly payment"),
+          el("span", {}, el("strong", { text: l.payoff }), "Full payoff today"),
+          el("span", {}, el("strong", { text: l.accrued_interest }), "Accrued interest"),
+          el("span", {}, el("strong", { text: l.fees }), "Fees owed"),
+          el("span", {}, el("strong", { text: String(l.on_time_payments) }), "On-time"),
+          el("span", {}, el("strong", { text: String(l.missed_payments) }), "Missed")),
+        el("p", { class: "small", text: "Purpose: " + l.purpose + " / Payout: " + l.payout_method + " / Opened " + formatDate(l.opened_at) + (l.next_due_date ? " / Next due " + l.next_due_date : "") + (l.staff_note ? " / Staff note: " + l.staff_note : "") + (l.plan_note ? " / Payment plan: " + l.plan_note : "") + " / Member status: " + (res.member_status || "unknown") + "." }));
+      const detailMsg = el("p", { class: "msg", role: "status" });
+      const refreshAll = async (text) => { await loadLoans(); await openLoanDetail(id); setMsg(msg, text, "ok"); };
+      if (canTell()) {
+        if (l.status === "pending_review") {
+          const amountInput = el("input", { inputmode: "decimal", value: (l.principal_cents / 100).toFixed(2), style: "max-width: 160px;" });
+          const noteInput = el("input", { placeholder: "Decision note (optional)", maxlength: "300" });
+          panel.append(el("h3", { style: "margin-top: 10px;", text: "Decide this request" }),
+            el("p", { class: "hint", text: "Approve the requested amount or a lower amount within the member debt limit. A lower amount must be at least $100. Decline with an optional note for the member." }),
+            el("div", { class: "row" },
+              el("div", { class: "field" }, el("label", { text: "Approve amount (dollars)" }), amountInput),
+              el("div", { class: "field grow" }, el("label", { text: "Note" }), noteInput),
+              el("button", { class: "btn small", type: "button", text: "Approve", onclick: async () => {
+                setMsg(detailMsg, "");
+                const cents = parseDollars(amountInput.value);
+                if (cents === null || cents <= 0) { setMsg(detailMsg, "Enter an amount like 500.00.", "error"); return; }
+                try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/decide", { method: "POST", body: { action: "approve", amount_cents: cents, note: noteInput.value.trim() } }); await refreshAll("Loan " + id + " approved."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+              } }),
+              el("button", { class: "btn danger small", type: "button", text: "Decline", onclick: async () => {
+                if (!window.confirm("Decline loan request " + id + "?")) return;
+                setMsg(detailMsg, "");
+                try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/decide", { method: "POST", body: { action: "decline", note: noteInput.value.trim() } }); await refreshAll("Loan " + id + " declined."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+              } })));
+        }
+        if (l.status === "active") {
+          const openAccounts = res.accounts.filter((a) => ["checking", "savings"].includes(a.kind) && a.status === "open");
+          const fromSelect = el("select", {});
+          for (const a of openAccounts) fromSelect.append(el("option", { value: a.id, text: (a.kind === "savings" ? "Savings" : "Checking") + " / " + a.id + " (" + a.balance + ")" }));
+          const payInput = el("input", { inputmode: "decimal", value: (l.payment_cents / 100).toFixed(2), style: "max-width: 150px;" });
+          const planInput = el("input", { inputmode: "decimal", value: (l.payment_cents / 100).toFixed(2), style: "max-width: 150px;" });
+          panel.append(el("h3", { style: "margin-top: 10px;", text: "Take a payment" }),
+            openAccounts.length ? el("div", { class: "row" },
+              el("div", { class: "field" }, el("label", { text: "From account" }), fromSelect),
+              el("div", { class: "field" }, el("label", { text: "Amount (dollars)" }), payInput),
+              el("button", { class: "btn small", type: "button", text: "Take payment", onclick: async () => {
+                setMsg(detailMsg, "");
+                const cents = parseDollars(payInput.value);
+                if (cents === null || cents <= 0) { setMsg(detailMsg, "Enter an amount like 50.00.", "error"); return; }
+                try { const out = await api("/v1/staff/loans/" + encodeURIComponent(id) + "/payments", { method: "POST", body: { from_account: fromSelect.value, amount_cents: cents } }); await refreshAll("Payment received. Balance left " + out.loan.balance_left + "."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+              } })) : el("p", { class: "hint", text: "No open checking or savings account for this member." }),
+            el("h3", { style: "margin-top: 10px;", text: "Set a payment plan" }),
+            el("div", { class: "row" },
+              el("div", { class: "field" }, el("label", { text: "Monthly payment (dollars)" }), planInput),
+              el("button", { class: "btn ghost small", type: "button", text: "Save payment plan", onclick: async () => {
+                setMsg(detailMsg, "");
+                const cents = parseDollars(planInput.value);
+                if (cents === null || cents <= 0) { setMsg(detailMsg, "Enter an amount like 25.00.", "error"); return; }
+                try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/payment-plan", { method: "POST", body: { payment_cents: cents, note: "Changed by staff" } }); await refreshAll("Payment plan saved."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+              } })));
+        }
+        if (l.status === "defaulted") {
+          panel.append(el("h3", { style: "margin-top: 10px;", text: "Default review" }),
+            el("p", { class: "hint", text: "Clear the default after staff review. This returns the loan to active and opens the member checking and savings accounts. The next missed payment can put the loan in default again." }),
+            el("button", { class: "btn danger small", type: "button", text: "Clear default and reopen accounts", onclick: async () => {
+              if (!window.confirm("Clear the default on loan " + id + " and reopen the member accounts?")) return;
+              setMsg(detailMsg, "");
+              try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/clear-default", { method: "POST", body: { note: "Reviewed by staff" } }); await refreshAll("Default cleared. Loan " + id + " is active again."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+            } }));
+        }
+        const noteInput = el("input", { placeholder: "Internal staff note", maxlength: "500" });
+        panel.append(el("h3", { style: "margin-top: 10px;", text: "Staff note" }),
+          el("div", { class: "row" },
+            el("div", { class: "field grow" }, noteInput),
+            el("button", { class: "btn ghost small", type: "button", text: "Save note", onclick: async () => {
+              setMsg(detailMsg, "");
+              try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/note", { method: "POST", body: { note: noteInput.value.trim() } }); await refreshAll("Staff note saved."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+            } })));
+      }
+      if (l.schedule.length) {
+        const rows = el("tbody");
+        for (const s of l.schedule) {
+          rows.append(el("tr", {},
+            el("td", { text: s.due_date }),
+            el("td", { class: "num", text: s.payment }),
+            el("td", { class: "num", text: formatMoney(s.principal_paid_cents) }),
+            el("td", { class: "num", text: formatMoney(s.interest_paid_cents) }),
+            el("td", { class: "num", text: formatMoney(s.fee_paid_cents) }),
+            el("td", {}, statusPill(s.status))));
+        }
+        panel.append(el("h3", { style: "margin-top: 10px;", text: "Payment schedule" }),
+          el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Due date" }), el("th", { class: "num", text: "Payment" }), el("th", { class: "num", text: "Principal" }), el("th", { class: "num", text: "Interest" }), el("th", { class: "num", text: "Fees" }), el("th", { text: "Status" }))), rows)));
+      }
+      if (l.payments.length) {
+        const rows = el("tbody");
+        for (const p of l.payments) {
+          rows.append(el("tr", {},
+            el("td", { text: formatDate(p.created_at) }),
+            el("td", {}, p.kind.replace(/_/g, " ")),
+            el("td", { class: "num", text: p.amount }),
+            el("td", { class: "num", text: formatMoney(p.principal_cents) }),
+            el("td", { class: "num", text: formatMoney(p.interest_cents) }),
+            el("td", { class: "num", text: formatMoney(p.fee_cents) })));
+        }
+        panel.append(el("h3", { style: "margin-top: 10px;", text: "Payments" }),
+          el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { text: "Kind" }), el("th", { class: "num", text: "Amount" }), el("th", { class: "num", text: "Principal" }), el("th", { class: "num", text: "Interest" }), el("th", { class: "num", text: "Fees" }))), rows)));
+      }
+      panel.append(detailMsg);
+      box.append(panel);
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
   async function openTicket(id) {
     const box = document.getElementById("ticket-detail");
     const msg = document.getElementById("tickets-msg");
@@ -490,7 +682,7 @@
         const active = device.status === "active";
         const outdated = active && (device.app_version || "") !== res.core_version;
         const name = device.label || device.id;
-        const ownerText = device.owner_type === "corporation" ? "POS for " + (device.corporation_name || device.owner_id || "business") : device.owner_type === "member" ? "old member POS: link to a business account again" : "";
+        const ownerText = device.owner_type === "corporation" ? (device.kind === "vending" ? "Vending machine for " : "POS for ") + (device.corporation_name || device.owner_id || "business") : device.owner_type === "member" ? "old member POS: link to a business account again" : "";
         const testText = st
           ? (st.ok ? "Self-test ok" : "SELF-TEST FAILED: " + (st.note || "a hardware check failed")) + " (printer " + (st.printer ? "yes" : "no") + ", disk drive " + (st.drive ? "yes" : "no") + ", monitor " + (st.monitor ? "yes" : "no") + ")"
           : "No self-test yet";
@@ -701,6 +893,10 @@
   document.getElementById("type-requests-status").addEventListener("change", loadTypeRequests);
   document.getElementById("credit-apps-refresh").addEventListener("click", loadCreditApplications);
   document.getElementById("credit-apps-status").addEventListener("change", loadCreditApplications);
+  document.getElementById("deposits-refresh").addEventListener("click", loadDeposits);
+  document.getElementById("deposits-status").addEventListener("change", loadDeposits);
+  document.getElementById("loans-refresh").addEventListener("click", loadLoans);
+  document.getElementById("loans-status").addEventListener("change", loadLoans);
   document.getElementById("tickets-refresh").addEventListener("click", loadTickets);
   document.getElementById("tickets-status").addEventListener("change", loadTickets);
   document.getElementById("pair-approve").addEventListener("click", async (event) => {

@@ -6,12 +6,13 @@ local ROLES = {
   { id = "carddesk", label = "Card Desk", note = "Writes card keys on member floppy disks in one step and replaces lost cards. Needs a disk drive. Staff approve the pairing code." },
   { id = "mint", label = "Cheque desk", note = "Writes cheques and card disks for members and answers HelpDesk tickets. Needs a staff pairing code. Printer optional." },
   { id = "pos", label = "Pocket POS", note = "Card payments for a corporation business account on a pocket computer. Reads the card disk. Pairing code approved in your member account under Settings, where you pick the corporation." },
+  { id = "vending", label = "Vending machine", note = "Touch machine that sells items by card payment into a corporation business account. Best on a 2 by 3 monitor. A disk drive lets buyers use a card disk; card number entry works without one. Pairing code approved in your member account under Settings, where you pick the corporation." },
   { id = "viewer", label = "Public dashboard", note = "Read-only economy board with charts, leaders and the notice of the day. Works on a monitor. Staff approve the pairing code." },
   { id = "branch", label = "Branch board", note = "Big monitor board for a bank branch. Rotates rates, account types, news and leaders. Staff approve the pairing code." },
 }
 
 local CONFIG = "/.euc/config.json"
-local PAIR_KIND = { atm = "atm", carddesk = "carddesk", mint = "mint", pos = "pocket", viewer = "viewer", branch = "branch" }
+local PAIR_KIND = { atm = "atm", carddesk = "carddesk", mint = "mint", pos = "pocket", vending = "vending", viewer = "viewer", branch = "branch" }
 
 local function paint(color, text)
   if term.isColor() then term.setTextColor(color) end
@@ -249,8 +250,8 @@ if pairKind then
     print("")
     paint(colors.yellow, "  Pairing code: " .. started.code)
     print("")
-    if roleId == "pos" then
-      info("In your member account (/app), open Settings, find 'Pair a pocket POS', pick the corporation business account and enter this code.")
+    if roleId == "pos" or roleId == "vending" then
+      info("In your member account (/app), open Settings, find 'Pair a pocket POS or vending machine', pick the corporation business account and enter this code.")
     else
       info("In the web staff console (/staff), find 'Approve a bank computer' and enter this code.")
     end

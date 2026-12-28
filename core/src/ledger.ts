@@ -11,6 +11,7 @@ export const GL = {
   chequesClearing: "GL-CHEQUES-CLEARING",
   loans: "GL-LOANS",
   creditReceivable: "GL-CREDIT-RECEIVABLE",
+  termDeposits: "GL-TERM-DEPOSITS",
 } as const;
 
 const GL_NAMES: Record<string, string> = {
@@ -23,6 +24,7 @@ const GL_NAMES: Record<string, string> = {
   [GL.chequesClearing]: "Cheques in clearing",
   [GL.loans]: "Loans receivable",
   [GL.creditReceivable]: "Credit card balances owed",
+  [GL.termDeposits]: "Term deposit principal and interest owed",
 };
 
 export async function seedGlAccounts(q: Queryable): Promise<void> {

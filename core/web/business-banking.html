@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Business banking | Emerald Union of Credit</title>
-<meta name="description" content="Register a corporation with the Emerald Union of Credit for a Treasury Account, officers, company cards, invoices and payroll.">
+<meta name="description" content="Register a corporation with the Emerald Union of Credit for a Treasury Account, officers, company cards, invoices and payroll. Choose a business sector and sell items with linked vending machines.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.5.3">
+<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
 </head>
 <body>
 <div class="utilbar"><div class="wrap">
@@ -15,7 +15,9 @@
 </div></div>
 <header class="masthead"><div class="wrap">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
-  <nav class="mainnav" aria-label="Main">
+  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
+  <button class="nav-toggle" type="button" data-nav-toggle aria-controls="mainnav" aria-expanded="false">Menu</button>
+  <nav class="mainnav" id="mainnav" aria-label="Main">
     <a href="/personal">Personal</a>
     <a class="active" href="/business-banking">Business</a>
     <a href="/rates">Rates & Fees</a>
@@ -25,7 +27,6 @@
     <a href="/helpdesk">HelpDesk</a>
     <a href="/about">About</a>
   </nav>
-  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
 </div></header>
 
 <section class="pagehead"><div class="wrap">
@@ -42,6 +43,7 @@
       <li>The Business account type sets the treasury's daily card limit and transfer limit. See the <a href="/rates">Rates &amp; Fees</a> page.</li>
       <li>Business is a staff-set account type for registered corporations. It costs $10.99 a month from the Treasury Account on day 1.</li>
       <li>A Pocket POS pays only into a corporation business account (Treasury Account). It cannot be linked to a personal account.</li>
+      <li>Every corporation picks one business sector when it registers: Agriculture and Food, Mining and Resources, Construction and Property, Manufacturing and Crafts, Retail and Trade, Transport and Logistics, Technology and Media, Finance and Professional Services, Health and Education, or Leisure and Entertainment.</li>
     </ul>
 
     <h2>Officers</h2>
@@ -56,12 +58,15 @@
     <h2>Payroll</h2>
     <p>One payroll run pays a list of members from the Treasury in a single step. Enter one line for each payment, check the total, and run it. Each payment is a normal transfer and appears on the member's history.</p>
 
+    <h2>Vending machines</h2>
+    <p>A vending machine is a paired CC:Tweaked computer with a touch screen, best on a 2 by 3 monitor. It shows the items the corporation puts on sale and takes card payments from any Emerald card into the Treasury Account. Each sale lowers the stock and gives the buyer a pickup code, and prints a sales slip when a printer is attached. A short redstone pulse on the back of the computer can drop an item from a dispenser. A vending machine must be linked to a corporation to work. Pair it in Settings as a director or treasurer of the corporation. Manage items, prices and stock in the Business page under the Vending tab.</p>
+
     <h2>Who can use it</h2>
     <ul>
-      <li>Any signed-in member can register a corporation from the business page.</li>
+      <li>Any signed-in member can register a corporation from the business page and pick its business sector.</li>
       <li>The Treasury Account uses the Business account type, at $10.99 a month.</li>
-      <li>Invoices, payroll, officers and company cards are on the same page.</li>
-      <li>Pocket POS units link only to a Treasury Account. When you pair a POS, pick the corporation where you are a director or treasurer.</li>
+      <li>Invoices, payroll, officers, company cards and vending machines are on the same page.</li>
+      <li>Pocket POS units and vending machines link only to a Treasury Account. When you pair one, pick the corporation where you are a director or treasurer.</li>
     </ul>
     <p><a class="btn" href="/app#accounts">Sign in to business banking</a></p>
     <p class="fineprint">The business page is inside online banking. Sign in first, then open Business from the menu.</p>
@@ -101,7 +106,7 @@
   </div>
 </div></footer>
 
-<script src="/assets/common.js?v=12.5.3"></script>
-<script src="/assets/public.js?v=12.5.3"></script>
+<script src="/assets/common.js?v=12.7.0"></script>
+<script src="/assets/public.js?v=12.7.0"></script>
 </body>
 </html>

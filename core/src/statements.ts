@@ -4,6 +4,7 @@ import { notify } from "./notifications.js";
 import { accountView, type AccountRow } from "./bank.js";
 import { PdfDoc, COLORS } from "./pdf.js";
 import { accountHistory } from "./bank.js";
+import { sectorName } from "./sectors.js";
 
 export interface StatementRow {
   id: string;
@@ -365,10 +366,10 @@ export async function invoicePdf(db: Db, invoiceId: string, memberId: string): P
     customer_handle: string | null;
     corp_name: string;
     registration: string;
-    industry: string;
+    sector: string;
     treasury_account_id: string;
   }>(
-    "SELECT i.*, m.handle AS customer_handle, c.name AS corp_name, c.registration, c.industry, c.treasury_account_id FROM invoices i JOIN corporations c ON c.id = i.corporation_id LEFT JOIN members m ON m.id = i.customer_member_id WHERE i.id = $1",
+    "SELECT i.*, m.handle AS customer_handle, c.name AS corp_name, c.registration, c.sector, c.treasury_account_id FROM invoices i JOIN corporations c ON c.id = i.corporation_id LEFT JOIN members m ON m.id = i.customer_member_id WHERE i.id = $1",
     [invoiceId],
   );
   const inv = rows.rows[0];
@@ -390,7 +391,7 @@ export async function invoicePdf(db: Db, invoiceId: string, memberId: string): P
   doc.text(left + 12, 150, "FROM", { size: 7.5, bold: true, color: COLORS.green2 });
   doc.text(left + 12, 168, inv.corp_name, { size: 13, bold: true, color: COLORS.greenDark });
   doc.text(left + 12, 188, `Registration ${inv.registration}`, { size: 9, color: COLORS.ink });
-  doc.text(left + 12, 204, inv.industry || "General", { size: 9, color: COLORS.muted });
+  doc.text(left + 12, 204, sectorName(inv.sector), { size: 9, color: COLORS.muted });
   doc.text(left + 12, 226, "Treasury account", { size: 7.5, bold: true, color: COLORS.green2 });
   doc.text(left + 12, 240, inv.treasury_account_id, { size: 9, bold: true, color: COLORS.ink });
   doc.rect(left + 254, 130, right - left - 254, 132, { fill: COLORS.goldLight, stroke: COLORS.gold, lineWidth: 0.6 });

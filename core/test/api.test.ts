@@ -149,7 +149,7 @@ test("device pairing needs the right approver", async () => {
   const secondClaim = await app.inject({ method: "POST", url: "/v1/pair/claim", payload: { device_id: atm.device_id, claim_token: atm.claim_token } });
   assert.equal(secondClaim.statusCode, 409);
 
-  const carolCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: { authorization: `Bearer ${carolToken}` }, payload: { name: "Carol Trade", industry: "Trade" } })).json().corporation;
+  const carolCorp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: { authorization: `Bearer ${carolToken}` }, payload: { name: "Carol Trade", sector: "retail" } })).json().corporation;
   const pocket = (await app.inject({ method: "POST", url: "/v1/pair/start", payload: { kind: "pocket", label: "Carol's pocket computer" } })).json();
   const staffTriesPocket = await app.inject({ method: "POST", url: "/v1/pair/approve", headers: { authorization: `Bearer ${staffToken}` }, payload: { code: pocket.code } });
   assert.equal(staffTriesPocket.statusCode, 403);

@@ -17,10 +17,11 @@ export function mast(active) {
 </div></div>
 <header class="masthead"><div class="wrap">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Member banking</span></a>
-  <nav class="mainnav" aria-label="Main">
+  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
+  <button class="nav-toggle" type="button" data-nav-toggle aria-controls="mainnav" aria-expanded="false">Menu</button>
+  <nav class="mainnav" id="mainnav" aria-label="Main">
     ${links}
   </nav>
-  <div class="mast-actions"><a class="btn small ghost-light" href="/signin">Sign in</a><a class="btn small gold" href="/open">Open an account</a></div>
 </div></header>`;
 }
 
@@ -52,7 +53,7 @@ export function foot() {
 }
 
 export function page({ title, desc, active = "", body, scripts = ["public.js"] }) {
-  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.5.3"></script>`).join("\n");
+  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.7.0"></script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -61,7 +62,7 @@ export function page({ title, desc, active = "", body, scripts = ["public.js"] }
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.5.3">
+<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
 </head>
 <body>
 ${mast(active)}
@@ -70,7 +71,7 @@ ${body}
 
 ${foot()}
 
-<script src="/assets/common.js?v=12.5.3"></script>
+<script src="/assets/common.js?v=12.7.0"></script>
 ${scriptTags}
 </body>
 </html>

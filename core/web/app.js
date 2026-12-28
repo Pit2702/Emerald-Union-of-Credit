@@ -1,7 +1,7 @@
 (function () {
   const { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, formatPercent, statusPill } = EUC;
 
-  const SECTIONS = ["accounts", "transfers", "cards", "credit", "business", "cheques", "statements", "helpdesk", "settings"];
+  const SECTIONS = ["accounts", "transfers", "cards", "credit", "deposits", "loans", "business", "cheques", "statements", "helpdesk", "settings"];
   const PERSONAL_TYPES = ["freedom", "freedom_plus", "century"];
   const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "Credit Plus" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
@@ -11,6 +11,8 @@
   let totpEnroll = null;
   let totpNotice = "";
   let cardsNotice = "";
+  let depositNotice = "";
+  let loanNotice = "";
   const pollers = [];
   const cardTimers = [];
 
@@ -1207,8 +1209,8 @@
         event.preventDefault();
         setMsg(pairMsg, "");
         const code = pairInput.value.trim();
-        if (!eligibleCorps.length) { setMsg(pairMsg, "A Point of Sale needs a corporation business account where you are director or treasurer.", "error"); return; }
-        if (!code) { setMsg(pairMsg, "Enter the code shown on the pocket computer.", "error"); return; }
+        if (!eligibleCorps.length) { setMsg(pairMsg, "A pocket POS or vending machine needs a corporation business account where you are director or treasurer.", "error"); return; }
+        if (!code) { setMsg(pairMsg, "Enter the code shown on the pocket computer or vending machine.", "error"); return; }
         try {
           const res = await api("/v1/pair/approve", { method: "POST", body: { code, corporation_id: corpSelect.value } });
           setMsg(pairMsg, res.label + " approved for " + (res.corporation_name || "the corporation") + ". Payments go to the business account. The computer will finish setup in a few seconds.", "ok");
@@ -1234,10 +1236,10 @@
           el("tr", {}, el("th", { text: "Member since" }), el("td", { text: formatDate(m.created_at) })))))),
       el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Two-step sign-in" }), totpBox),
       el("section", { class: "card", style: "margin-top: 20px;" },
-        el("h2", { text: "Pair a pocket POS" }),
-        el("p", { class: "hint", text: "A Pocket POS links only to a corporation business account where you are a director or treasurer. Card payments go to that corporation Treasury Account." }),
+        el("h2", { text: "Pair a pocket POS or vending machine" }),
+        el("p", { class: "hint", text: "A Pocket POS or vending machine links only to a corporation business account where you are a director or treasurer. Card payments go to that corporation Treasury Account." }),
         eligibleCorps.length ? null : el("p", { class: "hint", text: "You have no corporation business account to link. Create a corporation in Business banking, or ask its director to add you as treasurer." }),
-        el("p", { class: "hint", text: "Run the EUC installer on a pocket computer, pick Pocket POS and enter the code it shows here." }),
+        el("p", { class: "hint", text: "Run the EUC installer on the computer, pick Pocket POS or Vending machine and enter the code it shows here." }),
         el("div", { style: "margin-top: 10px;" }, pairForm, pairMsg)),
       el("section", { class: "card", style: "margin-top: 20px;" },
         el("h2", { text: "Point of sale payments" }),
@@ -1250,11 +1252,285 @@
     renderTotp(totpBox);
   }
 
+  async function renderDeposits(root) {
+    clear(root);
+    const [res] = await Promise.all([api("/v1/deposits")]);
+    await loadProfile();
+    const accounts = openAccounts().filter((a) => ["checking", "savings"].includes(a.kind));
+    if (depositNotice) {
+      root.append(el("p", { class: "msg ok", role: "status", text: depositNotice }));
+      depositNotice = "";
+    }
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Term deposits" })),
+      el("p", { class: "quickfacts" },
+        el("span", {}, el("strong", { text: res.min }), "Minimum"),
+        el("span", {}, el("strong", { text: res.certificate_fee }), "Printed certificate fee"),
+        el("span", {}, el("strong", { text: res.early_penalty_percent + "%" }), "Early withdrawal penalty on interest")),
+      el("p", { class: "hint", text: "A term deposit keeps your money for a fixed number of days at a fixed simple interest rate. Interest is paid at maturity with the principal. The payout goes to your " + res.default_payout_kind + " account. Term deposits do not renew automatically. A full payout is available on the maturity date." }));
+
+    const openMsg = el("p", { class: "msg", role: "status" });
+    const termSelect = el("select", {});
+    for (const t of res.terms) termSelect.append(el("option", { value: String(t.days), text: t.label + " / " + t.apr_percent + " APR" }));
+    const sourceSelect = el("select", {});
+    fillAccountSelect(sourceSelect, accounts, accounts[0] && accounts[0].id);
+    const amountInput = el("input", { inputmode: "decimal", placeholder: "500.00", value: "500.00" });
+    const openForm = el("form", {
+      class: "stack",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(openMsg, "");
+        const cents = parseDollars(amountInput.value);
+        if (cents === null || cents <= 0) { setMsg(openMsg, "Enter an amount like 500.00.", "error"); return; }
+        if (!sourceSelect.value) { setMsg(openMsg, "You need an open checking or savings account.", "error"); return; }
+        try {
+          const out = await api("/v1/deposits", { method: "POST", body: { from_account: sourceSelect.value, term_days: Number(termSelect.value), amount_cents: cents } });
+          depositNotice = "Term deposit " + out.deposit.id + " opened for " + out.deposit.principal + ". " + out.payout_note;
+          await renderDeposits(root);
+        } catch (e) {
+          setMsg(openMsg, e.message, "error");
+        }
+      },
+    },
+    el("div", { class: "row" },
+      el("div", { class: "field grow" }, el("label", { text: "Term" }), termSelect),
+      el("div", { class: "field grow" }, el("label", { text: "Pay from" }), sourceSelect)),
+    el("div", { class: "field" }, el("label", { text: "Amount (dollars)" }), amountInput),
+    el("p", { class: "hint", text: "Interest is simple daily interest for the full term. If you close a term deposit before maturity, " + res.early_penalty_percent + "% of the interest earned so far is kept as a penalty. The principal is returned." }),
+    el("button", { class: "btn gold", type: "submit", text: "Open term deposit" }),
+    openMsg);
+    const canOpen = accounts.length > 0;
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Open a term deposit" }), canOpen ? openForm : el("p", { class: "muted", text: "You need an open checking or savings account to open a term deposit." })));
+
+    const list = el("div", { class: "stack" });
+    if (!res.deposits.length) list.append(el("p", { class: "muted", text: "No term deposits yet." }));
+    for (const d of res.deposits) {
+      const actionMsg = el("p", { class: "msg", role: "status" });
+      const cardEl = el("section", { class: "card" },
+        el("h2", {}, d.id + " ", statusPill(d.status)),
+        el("div", { class: "quickfacts" },
+          el("span", {}, el("strong", { text: d.principal }), "Principal"),
+          el("span", {}, el("strong", { text: d.apr_percent }), "APR / " + d.term_label),
+          el("span", {}, el("strong", { text: d.maturity_date }), d.status === "active" ? d.days_left + " days left" : "Maturity date"),
+          el("span", {}, el("strong", { text: d.maturity_interest }), "Interest at maturity"),
+          el("span", {}, el("strong", { text: d.maturity_total }), "Total at maturity")),
+        el("p", { class: "hint", text: "Opened " + formatDate(d.opened_at) + (d.source_account_name ? " from " + d.source_account_name : "") + (d.payout_account_name ? ". Payout account " + d.payout_account_name : "") + " (" + (d.payout_account_id || "default") + ")." }));
+      if (d.status === "active" || d.status === "matured") {
+        cardEl.append(el("div", { class: "quickfacts" },
+          el("span", {}, el("strong", { text: d.paid_cents > 0 ? d.paid : d.accrued_interest }), "Interest so far"),
+          el("span", {}, el("strong", { text: d.early_penalty }), "Early penalty if closed today"),
+          el("span", {}, el("strong", { text: d.early_return }), "Early payout today")));
+      } else {
+        cardEl.append(el("p", { class: "hint", text: "Closed " + formatDate(d.redeemed_at) + ". Interest paid " + d.paid + (d.penalty_cents > 0 ? " after a penalty of " + formatMoney(d.penalty_cents) : "") + "." }));
+      }
+      const actions = el("div", { class: "row", style: "margin-top: 10px;" });
+      if (d.status === "active" || d.status === "matured") {
+        actions.append(el("button", {
+          class: "btn small" + (d.status === "matured" ? " gold" : ""), type: "button", text: d.status === "matured" ? "Pay out now" : "Withdraw early",
+          onclick: async () => {
+            const text = d.status === "matured" ? "Pay out " + d.maturity_total + " to your payout account now?" : "Close this term deposit early? You will get about " + d.early_return + " and pay a penalty of " + d.early_penalty + " from the interest.";
+            if (!window.confirm(text)) return;
+            setMsg(actionMsg, "");
+            try {
+              const out = await api("/v1/deposits/" + encodeURIComponent(d.id) + "/withdraw", { method: "POST", body: {} });
+              depositNotice = out.early ? "Term deposit " + d.id + " closed early. " + out.total + " paid to your account." : "Term deposit " + d.id + " paid out. " + out.total + " went to your account.";
+              await renderDeposits(root);
+            } catch (e) { setMsg(actionMsg, e.message, "error"); }
+          },
+        }));
+      }
+      if (!d.certificate_requested_at) {
+        actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: "Order printed certificate (" + res.certificate_fee + ")",
+          onclick: async () => {
+            if (!window.confirm("Order a printed certificate for " + res.certificate_fee + "? The fee comes from your open account.")) return;
+            setMsg(actionMsg, "");
+            try {
+              await api("/v1/deposits/" + encodeURIComponent(d.id) + "/certificate", { method: "POST", body: {} });
+              depositNotice = "Certificate ordered for " + d.id + ". Download it below, or ask staff to print it at the cheque desk.";
+              await renderDeposits(root);
+            } catch (e) { setMsg(actionMsg, e.message, "error"); }
+          },
+        }));
+      } else {
+        actions.append(el("a", { class: "btn ghost small", href: "/v1/deposits/" + encodeURIComponent(d.id) + "/certificate.pdf", text: "Download certificate (PDF)" }));
+      }
+      cardEl.append(actions, actionMsg);
+      list.append(cardEl);
+    }
+    root.append(el("div", { style: "margin-top: 20px;" }, list));
+  }
+
+  async function renderLoans(root) {
+    clear(root);
+    const [res] = await Promise.all([api("/v1/loans")]);
+    await loadProfile();
+    const accounts = openAccounts().filter((a) => ["checking", "savings"].includes(a.kind));
+    if (loanNotice) {
+      root.append(el("p", { class: "msg ok", role: "status", text: loanNotice }));
+      loanNotice = "";
+    }
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Personal loans" })),
+      el("p", { class: "quickfacts" },
+        el("span", {}, el("strong", { text: "$100 to $25,000" }), "Loan amount"),
+        el("span", {}, el("strong", { text: "3 to 60 months" }), "Term"),
+        el("span", {}, el("strong", { text: "3" }), "Most active loans")),
+      el("p", { class: "hint", text: "Monthly payments come from checking. A payment within 7 days after the due date is not late. A late payment adds the larger of $15 or 2% of the payment and lowers your credit score. Two missed payments put the loan in default and freeze your checking and savings accounts for staff review. Paying off early costs $50, or is free for Century members." }));
+
+    const pending = res.loans.filter((l) => l.status === "cheque_pending");
+    for (const l of pending) {
+      root.append(el("p", { class: "notice", text: "Loan " + l.id + " is approved and waits for its cheque. Sign in at an ATM with a printer and choose Print loan cheque to print it. Interest starts when the cheque is printed." }));
+    }
+
+    const activeCount = res.loans.filter((l) => ["active", "cheque_pending"].includes(l.status)).length;
+    const applyMsg = el("p", { class: "msg", role: "status" });
+    const quoteBox = el("div", { class: "quickfacts hidden" });
+    const amountInput = el("input", { inputmode: "decimal", placeholder: "1000.00", value: "1000.00" });
+    const termSelect = el("select", {});
+    for (const m of [3, 6, 12, 18, 24, 36, 48, 60]) termSelect.append(el("option", { value: String(m), text: m + " months" }));
+    termSelect.value = "12";
+    const purposeInput = el("input", { maxlength: "140", placeholder: "e.g. Tools or bike repair" });
+    const payoutSelect = el("select", {}, el("option", { value: "checking", text: "Pay to my checking account" }), el("option", { value: "cheque", text: "Certified loan cheque printed at an ATM" }));
+    const showQuote = async () => {
+      const cents = parseDollars(amountInput.value);
+      if (cents === null || cents <= 0) { setMsg(applyMsg, "Enter an amount like 1000.00.", "error"); return; }
+      clear(quoteBox);
+      try {
+        const q = await api("/v1/loans/quote", { method: "POST", body: { amount_cents: cents, term_months: Number(termSelect.value) } });
+        quoteBox.append(
+          el("span", {}, el("strong", { text: q.apr_percent }), "APR"),
+          el("span", {}, el("strong", { text: q.monthly_payment }), "Monthly payment"),
+          el("span", {}, el("strong", { text: q.total_interest }), "Total interest"),
+          el("span", {}, el("strong", { text: q.total_repay }), "Total to repay"));
+        quoteBox.classList.remove("hidden");
+        setMsg(applyMsg, "");
+      } catch (e) { setMsg(applyMsg, e.message, "error"); }
+    };
+    const applyForm = el("form", {
+      class: "stack",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(applyMsg, "");
+        const cents = parseDollars(amountInput.value);
+        if (cents === null || cents <= 0) { setMsg(applyMsg, "Enter an amount like 1000.00.", "error"); return; }
+        try {
+          const out = await api("/v1/loans/apply", { method: "POST", body: { amount_cents: cents, term_months: Number(termSelect.value), purpose: purposeInput.value.trim(), payout_method: payoutSelect.value } });
+          if (out.decision === "declined") loanNotice = "Loan request " + out.loan.id + " was declined. Your credit score must be at least 520 to apply.";
+          else if (out.decision === "review") loanNotice = "Loan request " + out.loan.id + " was sent to staff for review.";
+          else if (out.decision === "cheque_pending") loanNotice = "Loan " + out.loan.id + " is approved. Print the loan cheque at an ATM with a printer.";
+          else loanNotice = "Loan " + out.loan.id + " is approved at " + out.apr_percent + " APR. " + out.monthly_payment + " each month. The money is in your checking account.";
+          await renderLoans(root);
+        } catch (e) { setMsg(applyMsg, e.message, "error"); }
+      },
+    },
+    el("div", { class: "row" },
+      el("div", { class: "field grow" }, el("label", { text: "Amount (dollars)" }), amountInput),
+      el("div", { class: "field grow" }, el("label", { text: "Term" }), termSelect)),
+    el("div", { class: "field" }, el("label", { text: "Purpose" }), purposeInput),
+    el("div", { class: "field" }, el("label", { text: "Payout" }), payoutSelect),
+    el("div", { class: "row" },
+      el("button", { class: "btn ghost", type: "button", text: "Get quote", onclick: showQuote }),
+      el("button", { class: "btn gold", type: "submit", text: "Apply for loan" })),
+    quoteBox, applyMsg);
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Apply for a personal loan" }),
+      activeCount >= 3 ? el("p", { class: "muted", text: "You hold the maximum of 3 active personal loans. Pay off a loan before you apply for another." }) : applyForm));
+
+    const list = el("div", { class: "stack", style: "margin-top: 20px;" });
+    if (!res.loans.length) list.append(el("p", { class: "muted", text: "No loan requests or loans yet." }));
+    for (const l of res.loans) {
+      const actionMsg = el("p", { class: "msg", role: "status" });
+      const head = el("h2", {}, l.id + " / " + l.product_name + " ", statusPill(l.status));
+      const facts = el("div", { class: "quickfacts" },
+        el("span", {}, el("strong", { text: l.principal }), "Approved amount"),
+        el("span", {}, el("strong", { text: l.apr_percent }), "APR / " + l.term_months + " months"),
+        el("span", {}, el("strong", { text: l.monthly_payment }), "Monthly payment"));
+      if (l.status === "active" || l.status === "defaulted") {
+        facts.append(el("span", {}, el("strong", { text: l.balance_left }), "Balance left"), el("span", {}, el("strong", { text: l.next_due_date || "None" }), "Next due date"), el("span", {}, el("strong", { text: l.payoff }), "Full payoff today"));
+      }
+      const item = el("section", { class: "card" }, head, facts,
+        el("p", { class: "hint", text: "Purpose: " + l.purpose + ". Payout: " + (l.payout_method === "cheque" ? "certified cheque" : "checking") + ". Opened " + formatDate(l.opened_at) + (l.staff_note ? ". Staff note: " + l.staff_note : "") + (l.plan_note ? ". Payment plan: " + l.plan_note : "") + "." }));
+      if (l.status === "active" || l.status === "defaulted") {
+        item.append(el("div", { class: "quickfacts" },
+          el("span", {}, el("strong", { text: l.accrued_interest }), "Accrued interest"),
+          el("span", {}, el("strong", { text: l.fees }), "Fees owed"),
+          el("span", {}, el("strong", { text: l.early_payoff_fee }), "Early payoff fee"),
+          el("span", {}, el("strong", { text: String(l.on_time_payments) }), "On-time payments"),
+          el("span", {}, el("strong", { text: String(l.missed_payments) }), "Missed payments")));
+      }
+      if (l.status === "active" && accounts.length) {
+        const fromSelect = el("select", {});
+        fillAccountSelect(fromSelect, accounts, accounts[0].id);
+        const payInput = el("input", { inputmode: "decimal", value: (l.payment_cents / 100).toFixed(2) });
+        const payForm = el("form", {
+          class: "row",
+          style: "margin-top: 10px;",
+          onsubmit: async (event) => {
+            event.preventDefault();
+            setMsg(actionMsg, "");
+            const cents = parseDollars(payInput.value);
+            if (cents === null || cents <= 0) { setMsg(actionMsg, "Enter an amount like 50.00.", "error"); return; }
+            try {
+              const out = await api("/v1/loans/" + encodeURIComponent(l.id) + "/payments", { method: "POST", body: { from_account: fromSelect.value, amount_cents: cents, idempotency_key: newKey() } });
+              loanNotice = out.payoff ? "Loan " + l.id + " is paid off in full. Thank you." : "Loan payment of " + out.amount + " received. Balance left " + out.loan.balance_left + ".";
+              await renderLoans(root);
+            } catch (e) { setMsg(actionMsg, e.message, "error"); }
+          },
+        },
+        el("div", { class: "field grow" }, el("label", { text: "Pay from" }), fromSelect),
+        el("div", { class: "field" }, el("label", { text: "Amount (dollars)" }), payInput),
+        el("button", { class: "btn small", type: "submit", text: "Make payment" }),
+        el("button", {
+          class: "btn ghost small", type: "button", text: "Pay off in full (" + l.payoff + ")",
+          onclick: () => { payInput.value = (l.payoff_cents / 100).toFixed(2); payForm.requestSubmit(); },
+        }));
+        item.append(el("h3", { text: "Make a payment" }), payForm);
+        item.append(el("p", { class: "hint", text: "The monthly payment covers accrued interest first, then fees, then principal. A full payoff must be the exact payoff amount, which includes the early payoff fee. Extra payments go straight to principal and interest." }));
+      } else if (l.status === "active") {
+        item.append(el("p", { class: "hint", text: "Open a checking account to make loan payments." }));
+      }
+      if (l.status === "pending_review") {
+        item.append(el("div", { class: "row", style: "margin-top: 8px;" }, el("button", {
+          class: "btn ghost small", type: "button", text: "Withdraw request",
+          onclick: async () => {
+            if (!window.confirm("Withdraw loan request " + l.id + "?")) return;
+            try {
+              await api("/v1/loans/" + encodeURIComponent(l.id) + "/withdraw", { method: "POST", body: {} });
+              loanNotice = "Loan request " + l.id + " was withdrawn.";
+              await renderLoans(root);
+            } catch (e) { setMsg(actionMsg, e.message, "error"); }
+          },
+        })));
+      }
+      if (l.status === "cheque_pending") {
+        item.append(el("p", { class: "notice", text: "Go to an ATM with a printer and choose Print loan cheque. The cheque is certified by the bank. Deposit it to checking in online banking or at an ATM." }));
+      }
+      if (l.schedule.length) {
+        const rows = el("tbody");
+        for (const s of l.schedule) {
+          rows.append(el("tr", {},
+            el("td", { text: s.due_date }),
+            el("td", { class: "num", text: s.payment }),
+            el("td", { class: "num", text: formatMoney(s.principal_paid_cents) }),
+            el("td", { class: "num", text: formatMoney(s.interest_paid_cents) }),
+            el("td", {}, statusPill(s.status))));
+        }
+        item.append(el("details", { style: "margin-top: 10px;" }, el("summary", { text: "Payment schedule (" + l.term_months + " months)" }),
+          el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Due date" }), el("th", { class: "num", text: "Payment" }), el("th", { class: "num", text: "Principal" }), el("th", { class: "num", text: "Interest" }), el("th", { text: "Status" }))), rows))));
+      }
+      item.append(actionMsg);
+      list.append(item);
+    }
+    root.append(list);
+  }
+
   const RENDER = {
     accounts: renderAccounts,
     transfers: renderTransfers,
     cards: renderCards,
     credit: renderCredit,
+    deposits: renderDeposits,
+    loans: renderLoans,
     business: (root) => (window.EUCBusiness ? window.EUCBusiness.render(root) : Promise.resolve()),
     cheques: renderCheques,
     statements: renderStatements,

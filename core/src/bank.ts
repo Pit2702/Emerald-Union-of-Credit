@@ -7,6 +7,7 @@ import { getSetting, getTier, listTiers, updateTier, toTierView, checkingAccount
 import { createSession, deleteSession, type MemberRow, type StaffRow } from "./auth.js";
 import { notify } from "./notifications.js";
 import { addEvent } from "./events.js";
+import { sectorName } from "./sectors.js";
 
 export interface AccountRow {
   id: string;
@@ -728,8 +729,8 @@ export async function publicBoard(db: Db, version: string) {
   const accountTypes = await listTiers(db);
   const freedom = accountTypes.find((t) => t.id === "freedom");
   const notice = String(await getSetting<string>(db, "notice_of_day", ""));
-  const leaderboard = await db.query<{ name: string; industry: string; balance_cents: string }>(
-    "SELECT c.name, c.industry, a.balance_cents FROM corporations c JOIN accounts a ON a.id = c.treasury_account_id WHERE c.public_leaderboard = true AND c.status = 'active' AND a.status = 'open' ORDER BY a.balance_cents DESC, c.name LIMIT 10",
+  const leaderboard = await db.query<{ name: string; sector: string; balance_cents: string }>(
+    "SELECT c.name, c.sector, a.balance_cents FROM corporations c JOIN accounts a ON a.id = c.treasury_account_id WHERE c.public_leaderboard = true AND c.status = 'active' AND a.status = 'open' ORDER BY a.balance_cents DESC, c.name LIMIT 10",
   );
   const totals = await db.query<{ deposits: string; credit: string }>(
     "SELECT (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind IN ('checking','savings') AND status <> 'closed') AS deposits, (SELECT COALESCE(-SUM(balance_cents), 0) FROM accounts WHERE id = $1) AS credit",
@@ -762,7 +763,7 @@ export async function publicBoard(db: Db, version: string) {
     next_interest_at: nextInterest.toISOString(),
     savings_apr_bps: freedom ? freedom.savings_apr_bps : 600,
     checking_apr_bps: freedom ? freedom.checking_apr_bps : 36,
-    leaderboard: leaderboard.rows.map((r) => ({ name: r.name, industry: r.industry, balance_cents: Number(r.balance_cents), balance: formatMoney(Number(r.balance_cents)) })),
+    leaderboard: leaderboard.rows.map((r) => ({ name: r.name, sector: r.sector, sector_name: sectorName(r.sector), balance_cents: Number(r.balance_cents), balance: formatMoney(Number(r.balance_cents)) })),
     charts,
   };
 }
