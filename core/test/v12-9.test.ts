@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { freshDb, addStaff, testConfig } from "./helper.js";
 import { buildApp } from "../src/app.js";
 import { totpCode } from "../src/crypto.js";
-import { CASH_LINE_CENTURY_MAX_CENTS, BUSINESS_CASHLINE_MAX_CENTS, cashLineCap } from "../src/credit.js";
+import { CASH_LINE_CENTURY_MAX_CENTS, BUSINESS_CREDIT_MAX_CENTS, BUSINESS_CASHLINE_MAX_CENTS, cashLineCap } from "../src/credit.js";
 import { performCardPayment } from "../src/cards.js";
 
-test("v12.9.0 CashLine caps, Business CashLine, cards, override, statements, quotes and plans", async () => {
+test("v12.10.0 credit card caps, business cards, override, statements, quotes and plans", async () => {
   assert.equal(CASH_LINE_CENTURY_MAX_CENTS, 10_000_000);
+  assert.equal(BUSINESS_CREDIT_MAX_CENTS, 2_500_000);
   assert.equal(BUSINESS_CASHLINE_MAX_CENTS, 10_000_000);
   assert.equal(cashLineCap("century", 5_000_000), 10_000_000);
   assert.equal(cashLineCap("freedom_plus", 5_000_000), 5_000_000);
@@ -34,13 +35,12 @@ test("v12.9.0 CashLine caps, Business CashLine, cards, override, statements, quo
 
   const applied = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: alice, payload: { product: "credit_plus", requested_limit_cents: 10_000_000 } });
   assert.equal(applied.statusCode, 201, applied.body);
-  const appId = applied.json().application.id;
-  const decided = await app.inject({ method: "POST", url: `/v1/staff/credit/applications/${appId}/decide`, headers: mgr, payload: { action: "approve", limit_cents: 10_000_000 } });
-  assert.equal(decided.statusCode, 200, decided.body);
-  assert.equal(decided.json().credit.credit_limit_cents, 10_000_000);
+  assert.equal(applied.json().credit.product, "credit_plus");
+  assert.equal(applied.json().credit.product_name, "Credit Card Plus");
+  assert.equal(applied.json().credit.credit_limit_cents, 10_000_000);
   const tooHigh = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: alice, payload: { product: "credit_plus", requested_limit_cents: 10_000_100 } });
   assert.equal(tooHigh.statusCode, 400, tooHigh.body);
-  const creditCard = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: alice, payload: { credit_account_id: decided.json().credit.id, pin: "1234", label: "CashLine" } });
+  const creditCard = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: alice, payload: { credit_account_id: applied.json().credit.id, pin: "1234", label: "Credit Card Plus" } });
   assert.equal(creditCard.statusCode, 201, creditCard.body);
   assert.equal(creditCard.json().card.kind, "credit_plus");
 
@@ -97,16 +97,15 @@ test("v12.9.0 CashLine caps, Business CashLine, cards, override, statements, quo
   assert.equal(planAfter[0].due_date, planBefore[0].due_date);
   assert.equal(planAfter[planAfter.length - 1].due_date, plan.json().final_due_date);
 
-  const corp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: alice, payload: { name: "CashLine Works", sector: "retail" } })).json().corporation;
+  const corp = (await app.inject({ method: "POST", url: "/v1/corporations", headers: alice, payload: { name: "Credit Works", sector: "retail" } })).json().corporation;
   assert.equal((await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/officers`, headers: alice, payload: { handle: "bob", role: "treasurer" } })).statusCode, 200);
-  assert.equal((await app.inject({ method: "POST", url: "/v1/transfers", headers: alice, payload: { from_account: aliceChecking.id, to_account: corp.treasury.id, amount_cents: 200_000, idempotency_key: "cashline-fund-01" } })).statusCode, 200);
-  const bizApply = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/credit/apply`, headers: alice, payload: { requested_limit_cents: 10_000_000 } });
+  assert.equal((await app.inject({ method: "POST", url: "/v1/transfers", headers: alice, payload: { from_account: aliceChecking.id, to_account: corp.treasury.id, amount_cents: 200_000, idempotency_key: "biz-fund-01" } })).statusCode, 200);
+  const bizApply = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/credit/apply`, headers: alice, payload: { product: "business_cashline", requested_limit_cents: 10_000_000 } });
   assert.equal(bizApply.statusCode, 201, bizApply.body);
-  const bizDecided = await app.inject({ method: "POST", url: `/v1/staff/credit/applications/${bizApply.json().application.id}/decide`, headers: mgr, payload: { action: "approve", limit_cents: 10_000_000 } });
-  assert.equal(bizDecided.statusCode, 200, bizDecided.body);
-  assert.equal(bizDecided.json().credit.product, "business_cashline");
-  assert.equal(bizDecided.json().credit.corporation_id, corp.id);
-  const bizAccountId = bizDecided.json().credit.id;
+  assert.equal(bizApply.json().credit.product, "business_cashline");
+  assert.equal(bizApply.json().credit.product_name, "Credit Card Business Plus");
+  assert.equal(bizApply.json().credit.corporation_id, corp.id);
+  const bizAccountId = bizApply.json().credit.id;
 
   const bizCard = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/credit/cards`, headers: alice, payload: { credit_account_id: bizAccountId, handle: "bob", pin: "4321", label: "Bob card" } });
   assert.equal(bizCard.statusCode, 201, bizCard.body);
@@ -142,7 +141,19 @@ test("v12.9.0 CashLine caps, Business CashLine, cards, override, statements, quo
   assert.equal(analytics.json().debt.credit_limit_cents, 10_000_000);
   assert.equal(analytics.json().cards.cancelled, 1);
 
+  const bizStandard = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/credit/apply`, headers: alice, payload: { product: "business_credit", requested_limit_cents: 2_500_000 } });
+  assert.equal(bizStandard.statusCode, 201, bizStandard.body);
+  assert.equal(bizStandard.json().credit.product, "business_credit");
+  assert.equal(bizStandard.json().credit.product_name, "Credit Card Business");
+  assert.equal(bizStandard.json().credit.credit_limit_cents, 2_500_000);
+  const bizTooHigh = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/credit/apply`, headers: bob, payload: { product: "business_credit", requested_limit_cents: 2_500_100 } });
+  assert.equal(bizTooHigh.statusCode, 400, bizTooHigh.body);
+  const bizStandardCard = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/credit/cards`, headers: alice, payload: { credit_account_id: bizStandard.json().credit.id, handle: "bob", pin: "1357" } });
+  assert.equal(bizStandardCard.statusCode, 201, bizStandardCard.body);
+  assert.equal(bizStandardCard.json().card.kind, "credit");
+
   const stats = (await app.inject({ method: "GET", url: "/v1/public/stats" })).json().stats.rates;
   assert.equal(stats.credit_plus_century_max_cents, 10_000_000);
+  assert.equal(stats.business_credit_max_cents, 2_500_000);
   assert.equal(stats.business_cashline_max_cents, 10_000_000);
 });

@@ -101,7 +101,7 @@ local function cashAdvance(cfg)
   while true do
     ui.title("Cash advance")
     ui.paint(colors.yellow, "Credit card cash advance")
-    print("Put your blue Credit Card or gold CashLine disk in the drive.")
+    print("Put your blue Credit Card Classic or gold Credit Card Plus disk in the drive.")
     local ready, why = ui.printerReady()
     if not ready then
       ui.bad((why or "The printer is missing.") .. " A cash advance needs a printer to pay out paper bills.")

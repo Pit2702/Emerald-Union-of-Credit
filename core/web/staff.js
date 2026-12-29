@@ -1,7 +1,7 @@
 (function () {
   const { api, el, clear, formatMoney, formatDate, parseDollars, setMsg, kindLabel, formatPercent, statusPill } = EUC;
 
-  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "CashLine" };
+  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card Classic", credit_plus: "Credit Card Plus" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let staff = null;
@@ -52,7 +52,6 @@
     loadTiers();
     renderAuditBox();
     loadTypeRequests();
-    loadCreditApplications();
     loadDeposits();
     loadLoans();
     loadTickets();
@@ -357,53 +356,6 @@
                 try { await api("/v1/staff/account-type-requests/" + encodeURIComponent(r.id) + "/decide", { method: "POST", body: { approve: false, note } }); setMsg(msg, "Request declined.", "ok"); await loadTypeRequests(); } catch (e) { setMsg(msg, e.message, "error"); }
               },
             })));
-        }
-        box.append(row);
-      }
-    } catch (e) {
-      setMsg(msg, e.message, "error");
-    }
-  }
-
-  async function loadCreditApplications() {
-    const box = document.getElementById("credit-apps");
-    const msg = document.getElementById("credit-apps-msg");
-    clear(box);
-    try {
-      const status = document.getElementById("credit-apps-status").value;
-      const res = await api("/v1/staff/credit/applications" + (status ? "?status=" + encodeURIComponent(status) : ""));
-      if (!res.applications.length) {
-        box.append(el("p", { class: "muted small", text: "No credit applications." }));
-        return;
-      }
-      for (const app of res.applications) {
-        const applicant = app.product === "business_cashline" ? (app.corporation_name || app.corporation_id || "Corporation") + " / @" + (app.applying_handle || "officer") : "@" + (app.handle || app.member_id);
-        const row = el("div", { class: "history-row" },
-          el("div", { class: "what" }, applicant + " - " + app.product_name + " - asked for " + app.requested_limit, " ", statusPill(app.status)),
-          el("div", { class: "meta", text: app.id + " / " + formatDate(app.created_at) + (app.approved_limit ? " / Offered or approved: " + app.approved_limit : "") + (app.staff_note ? " / Note: " + app.staff_note : "") }));
-        if (app.status === "pending" && canTell()) {
-          const limitInput = el("input", { inputmode: "decimal", placeholder: "Lower limit (optional)", style: "max-width: 180px;" });
-          const noteInput = el("input", { placeholder: "Note (optional)", maxlength: "200" });
-          const decide = async (action) => {
-            setMsg(msg, "");
-            const body = { action, note: noteInput.value.trim() };
-            if (action === "approve" && limitInput.value.trim()) {
-              const cents = parseDollars(limitInput.value);
-              if (cents === null || cents <= 0) { setMsg(msg, "Enter a lower limit like 1000.00, or leave it empty to approve the full request.", "error"); return; }
-              body.limit_cents = cents;
-            }
-            try {
-              const result = await api("/v1/staff/credit/applications/" + encodeURIComponent(app.id) + "/decide", { method: "POST", body });
-              setMsg(msg, result.status === "offered" ? "Lower limit offered to the member." : result.status === "approved" ? "Credit approved." : "Application declined.", "ok");
-              await loadCreditApplications();
-            } catch (e) {
-              setMsg(msg, e.message, "error");
-            }
-          };
-          row.append(el("div", { class: "row", style: "margin-top: 6px;" },
-            limitInput, noteInput,
-            el("button", { class: "btn small", type: "button", text: "Approve", onclick: () => decide("approve") }),
-            el("button", { class: "btn danger small", type: "button", text: "Decline", onclick: () => decide("decline") })));
         }
         box.append(row);
       }
@@ -959,8 +911,6 @@
   });
   document.getElementById("type-requests-refresh").addEventListener("click", loadTypeRequests);
   document.getElementById("type-requests-status").addEventListener("change", loadTypeRequests);
-  document.getElementById("credit-apps-refresh").addEventListener("click", loadCreditApplications);
-  document.getElementById("credit-apps-status").addEventListener("change", loadCreditApplications);
   document.getElementById("deposits-refresh").addEventListener("click", loadDeposits);
   document.getElementById("deposits-status").addEventListener("change", loadDeposits);
   document.getElementById("loans-refresh").addEventListener("click", loadLoans);

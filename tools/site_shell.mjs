@@ -13,7 +13,7 @@ const QUICK = [
   ["/open", "Open an account"],
   ["/personal", "Personal banking"],
   ["/business-banking", "Business banking"],
-  ["/emerald-card", "Cards & CashLine"],
+  ["/emerald-card", "Cards & Credit"],
   ["/borrowing", "Loans & borrowing"],
   ["/rates", "Rates & Fees"],
   ["/membership", "Account types"],
@@ -21,7 +21,7 @@ const QUICK = [
   ["/contact", "Contact"],
 ];
 
-const VERSION = "12.9.0";
+const VERSION = "12.10.0";
 
 export function mast(active) {
   const links = NAV.map(([href, label, key]) => `<a${key === active ? ' class="active"' : ""} href="${href}">${label}</a>`).join("\n    ");
@@ -47,11 +47,11 @@ export function foot() {
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit cards and CashLine, Business CashLine, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, Credit Card Classic, Credit Card Plus, Credit Card Business, Credit Card Business Plus, Debit Business, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and CashLine</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and credit</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>

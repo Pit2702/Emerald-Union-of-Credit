@@ -6,7 +6,7 @@ window.EUCBusiness = (function () {
     ["overview", "Overview"],
     ["analytics", "Analytics"],
     ["treasury", "Money"],
-    ["credit", "Business CashLine"],
+    ["credit", "Credit Cards"],
     ["cards", "Cards"],
     ["loans", "Loans"],
     ["invoices", "Invoices"],
@@ -529,32 +529,36 @@ window.EUCBusiness = (function () {
         quickfact(d.payroll.total, "Payroll paid (" + d.payroll.runs + " runs, " + d.payroll.people + " people)"),
         quickfact(d.vending.sales, "Vending sales (" + d.vending.count + ")"),
         quickfact(d.debt.loans, "Business loans owed (" + d.debt.loan_count + ")"),
-        quickfact(d.debt.credit_balance + " / " + d.debt.credit_limit, "Business CashLine used / limit"),
+        quickfact(d.debt.credit_balance + " / " + d.debt.credit_limit, "Business credit cards used / limit"),
         quickfact(String(d.cards.active) + " / " + String(d.cards.frozen), "Active / frozen cards")));
   }
 
-  function paintCashLine(panel) {
+  function paintCredit(panel) {
     const c = creditData;
-    if (!c) { panel.append(el("p", { class: "muted", text: "Business CashLine data is not ready." })); return; }
-    const activeAccounts = c.accounts.filter((a) => a.status === "active");
+    if (!c) { panel.append(el("p", { class: "muted", text: "Business credit card data is not ready." })); return; }
+    const products = c.credit_products || [];
+    const activeProducts = new Set(c.accounts.filter((a) => a.status !== "closed").map((a) => a.product));
+    const limitCents = c.accounts.reduce((s, a) => s + a.credit_limit_cents, 0);
+    const balanceCents = c.accounts.reduce((s, a) => s + a.balance_cents, 0);
+    const availableCents = c.accounts.reduce((s, a) => s + Math.max(0, a.credit_limit_cents - a.balance_cents), 0);
     panel.append(
-      el("p", { class: "hint", text: "Business CashLine is a credit line for the corporation, up to " + c.max_limit + " at " + (c.apr_bps / 100).toFixed(2) + "% APR. Pay it from the Treasury Account. Directors and treasurers can issue company credit cards on the account to company officers." }),
+      el("p", { class: "hint", text: "Business credit cards are for the corporation. Open Credit Card Business up to " + (products[0] ? products[0].max_limit : "") + " on a blue disk, or Credit Card Business Plus up to " + (products[1] ? products[1].max_limit : "") + " on a gold disk. Your limit is your credit at once. Pay from the Treasury Account. Directors and treasurers can issue cards to company officers." }),
       el("div", { class: "quickfacts" },
-        quickfact(c.accounts.length ? c.accounts[0].credit_limit : c.max_limit, "Highest limit"),
-        quickfact(c.accounts.length ? c.accounts[0].balance : formatMoney(0), "Balance"),
-        quickfact(c.accounts.length ? c.accounts[0].available : c.max_limit, "Available"),
+        quickfact(formatMoney(limitCents), "Highest limit"),
+        quickfact(formatMoney(balanceCents), "Balance"),
+        quickfact(formatMoney(availableCents), "Available"),
         quickfact((c.apr_bps / 100).toFixed(2) + "%", "APR"),
         quickfact(String(c.cards.length), "Company credit cards")));
     for (const a of c.accounts) {
       const payMsg = el("p", { class: "msg" });
       const block = el("div", { class: "biz-panel-block" },
-        el("h3", {}, a.id + " / Business CashLine ", statusPill(a.status)),
+        el("h3", {}, a.id + " / " + a.product_name + " ", statusPill(a.status)),
         el("div", { class: "quickfacts" },
           quickfact(a.credit_limit, "Credit limit"),
           quickfact(a.balance, "Balance"),
           quickfact(a.available, "Available"),
           quickfact(a.apr_percent, "APR")),
-        el("p", { class: "hint", text: "Opened " + formatDate(a.opened_at) + ". Statement day " + a.statement_day + ". A monthly fee of " + a.monthly_fee + " comes from the Treasury Account on day 1." }));
+        el("p", { class: "hint", text: "Opened " + formatDate(a.opened_at) + ". Statement day " + a.statement_day + ". There is no monthly fee." }));
       if (c.can_manage && a.status === "active" && a.balance_cents > 0) {
         const payAcct = el("select");
         for (const t of c.treasury_accounts) payAcct.append(el("option", { value: t.id, text: t.id + " / " + t.balance }));
@@ -563,7 +567,7 @@ window.EUCBusiness = (function () {
           el("div", { class: "field grow" }, el("label", { text: "Pay from treasury" }), payAcct),
           el("div", { class: "field" }, el("label", { text: "Amount (dollars)" }), payAmt),
           el("button", {
-            class: "btn gold small", type: "button", text: "Pay Business CashLine",
+            class: "btn gold small", type: "button", text: "Pay credit card",
             onclick: async (event) => {
               const button = event.currentTarget;
               setMsg(payMsg, "");
@@ -572,7 +576,7 @@ window.EUCBusiness = (function () {
               button.disabled = true;
               try {
                 const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/pay", { method: "POST", body: { credit_account_id: a.id, from_account: payAcct.value, amount_cents: cents, idempotency_key: newKey() } });
-                flash = "Business CashLine payment sent. New balance: " + res.credit.balance + ".";
+                flash = a.product_name + " payment sent. New balance: " + res.credit.balance + ".";
                 flashKind = "ok";
                 await refresh();
               } catch (e) { setMsg(payMsg, e.message, "error"); button.disabled = false; }
@@ -585,7 +589,7 @@ window.EUCBusiness = (function () {
         const pin = el("input", { inputmode: "numeric", maxlength: "4", placeholder: "4-digit PIN", autocomplete: "off" });
         const cardMsg = el("p", { class: "msg" });
         block.append(el("h3", { style: "margin-top: 12px;", text: "Issue a company credit card on this account" }),
-          el("p", { class: "hint", text: "The card is a gold CashLine disk in the holder's name. The card fee is free for company cards. The holder must be a company officer." }),
+          el("p", { class: "hint", text: "The card is a " + (a.product === "business_cashline" ? "gold" : "blue") + " disk in the holder's name. The card fee is free for company cards. The holder must be a company officer." }),
           el("div", { class: "row" },
             el("div", { class: "field grow" }, el("label", { text: "Holder handle" }), holder),
             el("div", { class: "field grow" }, el("label", { text: "Name" }), label),
@@ -598,7 +602,7 @@ window.EUCBusiness = (function () {
                 button.disabled = true;
                 try {
                   const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/cards", { method: "POST", body: { credit_account_id: a.id, handle: holder.value.trim(), label: label.value.trim(), pin: pin.value.trim() } });
-                  flash = "Business CashLine card issued to @" + (res.card.holder_handle || holder.value.trim()) + " ending " + res.card.last4 + ". Number: " + res.card.number + ", CVV " + res.card.cvv + ", expires " + res.card.expiry + ". Keep these details safe.";
+                  flash = a.product_name + " card issued to @" + (res.card.holder_handle || holder.value.trim()) + " ending " + res.card.last4 + ". Number: " + res.card.number + ", CVV " + res.card.cvv + ", expires " + res.card.expiry + ". Keep these details safe.";
                   flashKind = "ok";
                   await refresh();
                 } catch (e) { setMsg(cardMsg, e.message, "error"); button.disabled = false; }
@@ -607,50 +611,47 @@ window.EUCBusiness = (function () {
       }
       panel.append(block);
     }
-    const pending = c.applications.filter((a) => ["pending", "offered"].includes(a.status));
-    const appBlock = el("div", { class: "biz-panel-block" }, el("h3", { text: "Business CashLine requests" }));
-    if (!c.applications.length) appBlock.append(el("p", { class: "muted", text: "No Business CashLine requests yet." }));
-    for (const a of c.applications) {
-      const row = el("div", { class: "history-row" },
-        el("div", { class: "what" }, "Requested " + a.requested_limit + (a.approved_limit ? " / approved " + a.approved_limit : "") + " ", statusPill(a.status)),
-        el("div", { class: "meta", text: formatDate(a.created_at) + " / applied by @" + (a.applying_handle || "officer") + (a.staff_note ? " / Staff note: " + a.staff_note : "") }));
-      if (c.can_manage && a.status === "offered") {
-        row.append(el("div", { class: "row", style: "margin-top: 6px;" },
-          el("button", { class: "btn small gold", type: "button", text: "Accept offer", onclick: work(() => api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/applications/" + encodeURIComponent(a.id) + "/accept", { method: "POST", body: {} }), () => "Business CashLine offer accepted.") }),
-          el("button", { class: "btn ghost small", type: "button", text: "Decline offer", onclick: work(() => api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/applications/" + encodeURIComponent(a.id) + "/withdraw", { method: "POST", body: {} }), () => "Business CashLine offer declined.") })));
-      } else if (c.can_manage && a.status === "pending") {
-        row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", { class: "btn ghost small", type: "button", text: "Withdraw request", onclick: work(() => api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/applications/" + encodeURIComponent(a.id) + "/withdraw", { method: "POST", body: {} }), () => "Business CashLine request withdrawn.") })));
-      }
-      appBlock.append(row);
-    }
-    if (c.can_manage && !activeAccounts.length && !pending.length) {
+    const openBlock = el("div", { class: "biz-panel-block" }, el("h3", { text: "Open a business credit card" }));
+    const openProducts = products.filter((p) => !activeProducts.has(p.id));
+    if (c.can_manage && openProducts.length) {
+      const productSelect = el("select", {}, openProducts.map((p) => el("option", { value: p.id, text: p.name + " (" + p.disk_color.toLowerCase() + " disk, up to " + p.max_limit + ")" })));
       const limitInput = el("input", { inputmode: "decimal", placeholder: "e.g. 10000.00", value: "10000.00" });
-      const appMsg = el("p", { class: "msg" });
-      appBlock.append(el("h3", { style: "margin-top: 12px;", text: "Apply for Business CashLine" }),
+      const openMsg = el("p", { class: "msg" });
+      const maxHint = el("p", { class: "hint" });
+      const updateHint = () => {
+        const chosen = openProducts.find((p) => p.id === productSelect.value) || openProducts[0];
+        maxHint.textContent = "The limit is your credit at once. No staff approval is needed. " + chosen.name + " has a limit up to " + chosen.max_limit + " at " + (c.apr_bps / 100).toFixed(2) + "% APR.";
+      };
+      productSelect.addEventListener("change", updateHint);
+      updateHint();
+      openBlock.append(
         el("div", { class: "row" },
-          el("div", { class: "field grow" }, el("label", { text: "Requested limit (dollars, up to " + c.max_limit + ")" }), limitInput),
+          el("div", { class: "field grow" }, el("label", { text: "Card" }), productSelect),
+          el("div", { class: "field grow" }, el("label", { text: "Credit limit (dollars)" }), limitInput),
           el("button", {
-            class: "btn gold", type: "button", text: "Send Business CashLine request",
+            class: "btn gold", type: "button", text: "Open credit card",
             onclick: async (event) => {
               const button = event.currentTarget;
-              setMsg(appMsg, "");
+              setMsg(openMsg, "");
               const cents = parseDollars(limitInput.value);
-              if (cents === null || cents <= 0) { setMsg(appMsg, "Enter a limit like 10000.00.", "error"); return; }
+              if (cents === null || cents <= 0) { setMsg(openMsg, "Enter a limit like 10000.00.", "error"); return; }
               button.disabled = true;
               try {
-                await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/apply", { method: "POST", body: { requested_limit_cents: cents } });
-                flash = "Business CashLine request sent to staff.";
+                const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/apply", { method: "POST", body: { product: productSelect.value, requested_limit_cents: cents } });
+                flash = res.credit.product_name + " is open with a limit of " + res.credit.credit_limit + ". Issue a card to an officer below.";
                 flashKind = "ok";
                 await refresh();
-              } catch (e) { setMsg(appMsg, e.message, "error"); button.disabled = false; }
+              } catch (e) { setMsg(openMsg, e.message, "error"); button.disabled = false; }
             },
-          })), appMsg);
-    } else if (!c.can_manage) {
-      appBlock.append(el("p", { class: "hint", text: "Only a director or treasurer can apply for, accept, pay or manage Business CashLine. You can see the account details." }));
+          })), maxHint, openMsg);
+    } else if (c.can_manage) {
+      openBlock.append(el("p", { class: "muted", text: "This corporation already has all business credit cards." }));
+    } else {
+      openBlock.append(el("p", { class: "hint", text: "Only a director or treasurer can open a business credit card, pay it or issue cards. You can see the account details." }));
     }
-    panel.append(appBlock);
-    const stBox = el("div", { class: "biz-panel-block" }, el("h3", { text: "Business CashLine statements" }));
-    if (!c.statements.length) stBox.append(el("p", { class: "muted", text: "No Business CashLine statements yet." }));
+    panel.append(openBlock);
+    const stBox = el("div", { class: "biz-panel-block" }, el("h3", { text: "Business credit card statements" }));
+    if (!c.statements.length) stBox.append(el("p", { class: "muted", text: "No business credit card statements yet." }));
     else stBox.append(el("div", { class: "table-wrap" }, el("table", {},
       el("thead", {}, el("tr", {}, el("th", { text: "Period" }), el("th", { class: "num", text: "Balance" }), el("th", { class: "num", text: "Minimum due" }), el("th", { text: "Due" }), el("th", { text: "Status" }))),
       el("tbody", {}, c.statements.map((s) => el("tr", {}, el("td", { text: s.period_start + " to " + s.period_end }), el("td", { class: "num", text: s.statement_balance }), el("td", { class: "num", text: s.minimum_due }), el("td", { text: String(s.due_at).slice(0, 10) }), el("td", {}, statusPill(s.status))))))));
@@ -660,11 +661,12 @@ window.EUCBusiness = (function () {
   function paintCards(panel) {
     const canBank = corp.your_role === "director" || corp.your_role === "treasurer";
     const cards = corp.cards || [];
-    panel.append(el("p", { class: "hint", text: "Company cards are debit cards on the Treasury Account and Business CashLine credit cards. Directors and treasurers can freeze, replace, change the PIN, set limits, change ExpressPay, unlock and cancel company cards. Issue Business CashLine cards in the Business CashLine tab." }));
+    panel.append(el("p", { class: "hint", text: "Company cards are Debit Business cards on the Treasury Account and company credit cards on the business credit accounts. Directors and treasurers can freeze, replace, change the PIN, set limits, change ExpressPay, unlock and cancel company cards. Issue credit cards in the Credit Cards tab." }));
     if (!cards.length) panel.append(el("p", { class: "muted", text: "No company cards yet." }));
     for (const cardEl of cards) {
       const isDebit = cardEl.kind === "debit";
-      const kindName = isDebit ? "Company debit card" : "Business CashLine card";
+      const creditAccount = ((creditData && creditData.accounts) || []).find((a) => a.id === cardEl.credit_account_id);
+      const kindName = isDebit ? "Debit Business" : (creditAccount ? creditAccount.product_name : (cardEl.kind === "credit" ? "Credit Card Business" : "Credit Card Business Plus"));
       const info = el("div", { class: "card-details" });
       const txBox = el("div", { class: "tx-list" });
       const actions = el("div", { class: "actions" });
@@ -777,7 +779,7 @@ window.EUCBusiness = (function () {
           quickfact(cardEl.expiry, "Expires"),
           quickfact(cardEl.daily_limit_cents ? formatMoney(cardEl.daily_limit_cents) + " a day" : (isDebit ? "Account type default" : "No daily card limit"), "Spending limit"),
           quickfact(cardEl.express_pay_enabled ? "On" : "Off", "ExpressPay")),
-        el("p", { class: "hint", text: isDebit ? "Debit card on the Treasury Account. Take a green disk and this card to a Card Desk to write a disk." : "Gold CashLine disk on the corporation Business CashLine. Take a gold disk and this card to a Card Desk to write a disk." }),
+        el("p", { class: "hint", text: isDebit ? "Debit Business card on the Treasury Account. Take a green disk and this card to a Card Desk to write a disk." : (cardEl.kind === "credit" ? "Blue disk on the corporation Credit Card Business. Take a blue disk and this card to a Card Desk to write a disk." : "Gold disk on the corporation Credit Card Business Plus. Take a gold disk and this card to a Card Desk to write a disk.") }),
         actions, info, txBox));
     }
     if (canBank) {
@@ -787,8 +789,8 @@ window.EUCBusiness = (function () {
       const cardLimit = el("input", { inputmode: "decimal", placeholder: "Daily limit (optional)" });
       const msg = el("p", { class: "msg" });
       panel.append(el("div", { class: "biz-panel-block" },
-        el("h3", { text: "Issue a company debit card" }),
-        el("p", { class: "hint", text: "The card pays from the Treasury Account. The card fee is free for company cards. The holder must be a company officer." }),
+        el("h3", { text: "Issue a Debit Business card" }),
+        el("p", { class: "hint", text: "The card pays from the Treasury Account. The card is a green disk. The card fee is free for company cards. The holder must be a company officer." }),
         el("div", { class: "row" },
           el("div", { class: "field grow" }, el("label", { text: "Holder handle" }), cardHandle),
           el("div", { class: "field grow" }, el("label", { text: "Name" }), cardLabel),
@@ -808,7 +810,7 @@ window.EUCBusiness = (function () {
               button.disabled = true;
               try {
                 const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/cards", { method: "POST", body });
-                flash = "Company debit card issued ending " + res.card.last4 + ". Number: " + res.card.number + ", CVV " + res.card.cvv + ". Keep these details safe.";
+                flash = "Debit Business card issued ending " + res.card.last4 + ". Number: " + res.card.number + ", CVV " + res.card.cvv + ". Keep these details safe.";
                 flashKind = "ok";
                 await refresh();
               } catch (e) {
@@ -1207,7 +1209,7 @@ window.EUCBusiness = (function () {
     if (tab === "overview") paintOverview(panel);
     else if (tab === "analytics") paintAnalytics(panel);
     else if (tab === "treasury") paintTreasury(panel);
-    else if (tab === "credit") paintCashLine(panel);
+    else if (tab === "credit") paintCredit(panel);
     else if (tab === "loans") paintLoans(panel);
     else if (tab === "invoices") paintInvoices(panel);
     else if (tab === "payroll") paintPayroll(panel);

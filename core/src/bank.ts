@@ -280,7 +280,7 @@ const INSIGHT_LABELS: Record<string, string> = {
   credit_payment: "Credit payments",
   credit_interest: "Credit interest",
   credit_late_fee: "Credit late fees",
-  credit_plus_fee: "CashLine fee",
+  credit_plus_fee: "Credit Card Plus fee",
   monthly_fee: "Monthly fees",
   cheque_clear: "Cheques",
   cheque_deposit: "Cheques",

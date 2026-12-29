@@ -3,26 +3,26 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
   const LIMIT_HEAD = '<thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>';
 
   files["borrowing.html"] = page({
-    title: "Borrowing, Personal Loans, Credit Card and CashLine | Emerald Union of Credit",
-    desc: "How borrowing works at the Emerald Union of Credit: personal loans, credit requests, the Emerald Credit Card, CashLine, monthly statements, late fees, cash advances and the credit score.",
+    title: "Borrowing, Personal Loans and Credit Cards | Emerald Union of Credit",
+    desc: "How borrowing works at the Emerald Union of Credit: personal loans, Credit Card Classic, Credit Card Plus, monthly statements, late fees, cash advances and the credit score.",
     active: "borrowing",
-    body: `${head("Borrowing", "Send a credit request from online banking. Staff approve it or offer a lower limit. Spend with a blue Credit Card or a gold CashLine card, then pay it back on a monthly schedule.", "Borrowing")}
+    body: `${head("Borrowing", "Open a credit card from online banking and get your credit at once. Spend with a blue Credit Card Classic or a gold Credit Card Plus, then pay it back on a monthly schedule.", "Borrowing")}
 <section class="wrap layout">
   <div class="prose">
-    <h2>Two credit lines</h2>
+    <h2>Two credit cards</h2>
     <ul>
-      <li><strong>Emerald Credit Card (blue disk).</strong> Open to every member, up to <strong data-rate="credit-card-max">...</strong>. Spend at a Pocket POS, or take a cash advance at the ATM.</li>
-      <li><strong>CashLine (gold disk).</strong> Up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. Open to Freedom Plus and Century Checking members. Costs <strong data-rate="credit-plus-fee">...</strong> a month from your checking account, gives priority HelpDesk, has no daily cash advance limit and free card replacement. Staff can set a different maximum debt limit for a member when needed.</li>
-      <li>You can hold both a Credit Card and CashLine at the same time.</li>
+      <li><strong>Credit Card Classic (blue disk).</strong> The standard card, open to every member, up to <strong data-rate="credit-card-max">...</strong>. Spend at a Pocket POS, or take a cash advance at the ATM.</li>
+      <li><strong>Credit Card Plus (gold disk).</strong> Up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. Open to Freedom Plus and Century Checking members. Costs <strong data-rate="credit-plus-fee">...</strong> a month from your checking account, gives priority HelpDesk, has no daily cash advance limit and free card replacement. Staff can set a different maximum debt limit for a member when needed.</li>
+      <li>You can hold both Credit Card Classic and Credit Card Plus at the same time.</li>
       <li>Both share the same APR: <strong data-rate="credit-apr">...</strong> a year.</li>
     </ul>
 
     <h2>How to get credit</h2>
     <ol class="steps">
-      <li>Open Credit in online banking and choose the card and the limit you want.</li>
-      <li>Staff check your request. They approve it at the limit you asked for, or offer you a lower limit.</li>
-      <li>If staff offer a lower limit, accept or decline the offer on the Credit page.</li>
-      <li>Once approved, make a card for the credit account. A card fee of <strong data-rate="card-fee">...</strong> comes from your checking account. Then write a disk at the Card Desk.</li>
+      <li>Open Credit Cards in online banking and pick Credit Card Classic or Credit Card Plus.</li>
+      <li>Enter the credit limit you want, up to the card maximum for your account type.</li>
+      <li>Submit the form. Your credit card is open at once with that limit as your credit. No staff approval is needed.</li>
+      <li>Make a card for the credit account on the Cards page. A card fee of <strong data-rate="card-fee">...</strong> comes from your checking account. Then write a disk at the Card Desk.</li>
     </ol>
 
     <h2>Statements and payments</h2>
@@ -198,7 +198,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <p>Members open accounts for themselves, choose an account type, hold cards on disks and credit lines, keep paper cheques and Emerald bills, and can register a corporation for business banking. See <a href="/membership">Account types</a> and <a href="/rates">Rates &amp; Fees</a>.</p>
 
     <h2>Staff</h2>
-    <p>Staff work in the staff console and at the Branch. They approve bank computers, approve account type and credit requests, set account types, freeze or close accounts, write cheques, suspend, update, pair again or revoke bank computers, answer HelpDesk tickets, and check the ledger. See the <a href="/staff">staff console</a>.</p>
+    <p>Staff work in the staff console and at the Branch. They approve bank computers and account type requests, set account types, freeze or close accounts, write cheques, suspend, update, pair again or revoke bank computers, answer HelpDesk tickets, and check the ledger. See the <a href="/staff">staff console</a>.</p>
   </div>
   <aside class="sidebar">
     ${SIDEBAR_OPEN}
@@ -210,12 +210,12 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
   files["help.html"] = page({
     title: "HelpDesk | Emerald Union of Credit",
-    desc: "HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and CashLine, cash advances, paper cheques, statements and game computers.",
+    desc: "HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit cards, cash advances, paper cheques, statements and game computers.",
     active: "helpdesk",
     body: `${head("HelpDesk", "Answers to the questions members ask most. Sign in to send a ticket straight to staff from the HelpDesk page in online banking.", "HelpDesk")}
 <section class="wrap layout">
   <div class="prose">
-    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. CashLine members get priority.</div>
+    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. Credit Card Plus members get priority.</div>
 
     <h2>Your account</h2>
     <dl class="faq">
@@ -232,7 +232,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Account types and interest</h2>
     <dl class="faq">
       <dt>What are the account types?</dt>
-      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to CashLine. See <a href="/membership">Account types</a>.</dd>
+      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to Credit Card Plus. See <a href="/membership">Account types</a>.</dd>
       <dt>How do I change my account type?</dt>
       <dd>Open Accounts in online banking and send a request under Account types. Staff approve or decline it. Your checking and savings accounts are renamed with the new type, and your account numbers stay the same.</dd>
       <dt>How is interest paid?</dt>
@@ -256,7 +256,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Cards, disks and cash advances</h2>
     <dl class="faq">
       <dt>What are card disks?</dt>
-      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a CashLine card. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
+      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is Credit Card Classic and a gold disk is Credit Card Plus. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
       <dt>How do I sign in at the ATM?</dt>
       <dd>Put your green debit disk in the ATM and enter your card PIN. Credit disks (blue or gold) only offer Cash advance at the ATM.</dd>
       <dt>How does a cash advance work?</dt>
@@ -264,13 +264,13 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>Why was my card payment refused?</dt>
       <dd>Check that the card is not frozen or cancelled, that the disk holds the current card key, that the account has enough money (or credit is available), and that the payment is within your account type's daily card limit. A Pocket POS also needs the right card PIN.</dd>
       <dt>How much does a card cost?</dt>
-      <dd>Each new or replaced card costs $15 from your checking account. CashLine card replacement is free, and company card fees are free. You can see card activity, set a daily limit, change the PIN, replace, freeze, unlock or cancel a card on the Cards page. Directors and treasurers can do the same for company cards.</dd>
+      <dd>Each new or replaced card costs $15 from your checking account. Credit Card Plus replacement is free, and company card fees are free. You can see card activity, set a daily limit, change the PIN, replace, freeze, unlock or cancel a card on the Cards page. Directors and treasurers can do the same for company cards.</dd>
       <dt>How do I pay my credit card?</dt>
       <dd>Open Credit in online banking, enter the amount and pick the account to pay from. Paying the full statement by the due date avoids interest and the late fee. The minimum payment is the larger of $10.00 or 5% of the statement balance.</dd>
-      <dt>What is CashLine?</dt>
-      <dd>A gold-disk credit line up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit &amp; CashLine page.</dd>
-      <dt>What is Business CashLine?</dt>
-      <dd>A corporation credit line up to <strong data-rate="business-cashline-max">...</strong>. A director or treasurer applies in Business, Business CashLine, staff approve it and the corporation accepts the offer. The balance is paid from the Treasury Account. Directors and treasurers can issue company credit cards on the account to company officers, then manage them in Business, Cards.</dd>
+      <dt>What is Credit Card Plus?</dt>
+      <dd>A gold-disk credit card up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Open it on the Credit Cards page.</dd>
+      <dt>What are Credit Card Business and Credit Card Business Plus?</dt>
+      <dd>Credit cards for a corporation. A director or treasurer opens Credit Card Business up to <strong data-rate="business-credit-max">...</strong> on a blue disk, or Credit Card Business Plus up to <strong data-rate="business-cashline-max">...</strong> on a gold disk, in Business, Credit Cards. The limit is the credit at once and the balance is paid from the Treasury Account. Directors and treasurers can issue cards on the account to company officers, then manage them in Business, Cards.</dd>
       <dt>What does my credit score do?</dt>
       <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. On-time loan payments raise it, and missed or defaulted loans lower it. It is shown on the Credit and Loans pages.</dd>
       <dt>How do term deposits work?</dt>
@@ -288,7 +288,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>How do Emerald bills work?</dt>
       <dd>Emerald bills are printed in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value. Bills are not printed at a desk.</dd>
       <dt>How do I register a corporation?</dt>
-      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices, payroll and Business CashLine. The Analytics tab shows cash flow, spending, invoices, payroll and debt. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
+      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices, payroll and business credit cards. The Analytics tab shows cash flow, spending, invoices, payroll and debt. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
       <dt>How do I link a Pocket POS or vending machine?</dt>
       <dd>A Pocket POS and a vending machine both pay only into a corporation business account. In Settings, under "Pair a pocket POS or vending machine", pick the corporation where you are a director or treasurer and enter the code from the machine. They cannot be linked to a personal account.</dd>
       <dt>How does a vending machine work?</dt>
@@ -321,7 +321,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Members</h2>
     <p>The Union has no public phone line or outside office. Support happens inside the game world and through the bank's own systems.</p>
     <ul>
-      <li><strong>HelpDesk ticket.</strong> Sign in, open HelpDesk and send a message. Staff answer in the staff console. CashLine members get priority.</li>
+      <li><strong>HelpDesk ticket.</strong> Sign in, open HelpDesk and send a message. Staff answer in the staff console. Credit Card Plus members get priority.</li>
       <li><strong>At the Branch.</strong> Visit the Branch computer in the game and speak to a member of staff. This is the fastest way for frozen accounts, lost passwords, card disks and anything that needs approval.</li>
       <li><strong>Web pages first.</strong> Most questions are answered on the <a href="/helpdesk">HelpDesk</a> page and on the product pages.</li>
       <li><strong>Your account.</strong> Sign in to send a transfer, freeze a card, read statements and see your history.</li>
@@ -331,7 +331,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <ul>
       <li>Help with sign-in and a forgotten password.</li>
       <li>Freeze or close an account that is at risk.</li>
-      <li>Approve account type requests and credit requests, and set your account type.</li>
+      <li>Approve account type requests and set your account type.</li>
       <li>Approve a bank computer, and revoke one that was lost.</li>
       <li>Write cheques and card disks at the cheque desk, and suspend, update, pair again or revoke bank computers.</li>
       <li>Answer HelpDesk tickets.</li>
@@ -339,7 +339,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     </ul>
 
     <h2>Union staff</h2>
-    <p>Staff sign in at the <a href="/staff">staff console</a> with their handle, password and 6-digit code. Approvals, member search, account type requests, credit applications, HelpDesk tickets, devices, cheques and the ledger check are all there.</p>
+    <p>Staff sign in at the <a href="/staff">staff console</a> with their handle, password and 6-digit code. Approvals, member search, account type requests, HelpDesk tickets, devices, cheques and the ledger check are all there.</p>
   </div>
   <aside class="sidebar">
     ${linkBox("Before you ask", [["/helpdesk", "HelpDesk"], ["/security", "Security"], ["/legal", "Legal"], ["/about", "About the Union"]])}

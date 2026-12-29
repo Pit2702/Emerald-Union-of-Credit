@@ -1,5 +1,15 @@
 # Changelog
 
+## 12.10.0
+
+Features
+- Credit applications removed: `POST /v1/credit/apply` and `POST /v1/corporations/:id/credit/apply` now open the credit account at once with no staff review, no offer and no staff queue. The limit chosen is the credit limit, up to the card cap for the member account type or business product. The `credit_applications` table, member accept and withdraw routes, staff credit application routes and staff Credit applications screen are removed. Schema version 10 drops the table and adds `business_credit` to the credit account product check.
+- Card names: the product codes stay the same where possible. `credit` is Credit Card Classic (standard blue disk), `credit_plus` is Credit Card Plus (gold disk), new `business_credit` is Credit Card Business (blue disk, up to $25,000), and `business_cashline` is Credit Card Business Plus (gold disk, up to $100,000). Company debit cards are Debit Business. Card labels, statements, notifications, fees, HelpDesk, public pages, docs and in-game screens use the new names.
+- Business credit cards: a director or treasurer opens Credit Card Business or Credit Card Business Plus directly in Business, Credit Cards, and the corporation can hold both. Each account has a pay form and card issuing form. Business, Cards lists Debit Business cards and credit cards with their product name, freeze, replace, PIN, limits, ExpressPay, unlock and cancel controls.
+- Member site: the Credit page is now Credit Cards with direct open forms for Credit Card Classic and Credit Card Plus, no request list. Cards, HelpDesk, business Analytics and business Cards use the new names.
+- Public site: pages, rates and HelpDesk cover Credit Card Classic, Credit Card Plus, Credit Card Business, Credit Card Business Plus and Debit Business, and direct opening with no staff approval. Public stats add `business_credit_max_cents`.
+- Tests: `test/banking.test.ts`, `test/api-banking.test.ts`, `test/v12-9.test.ts` and `test/features.test.ts` updated for direct credit opening and the new card names. Core and client version 12.10.0.
+
 ## 12.9.0
 
 Features

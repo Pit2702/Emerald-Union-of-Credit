@@ -65,6 +65,7 @@
       "rate-credit-card-max": r.credit_card_max_cents !== undefined ? formatMoney(r.credit_card_max_cents) : "",
       "rate-credit-plus-max": r.credit_plus_max_cents !== undefined ? formatMoney(r.credit_plus_max_cents) : "",
       "rate-credit-plus-century-max": r.credit_plus_century_max_cents !== undefined ? formatMoney(r.credit_plus_century_max_cents) : "",
+      "rate-business-credit-max": r.business_credit_max_cents !== undefined ? formatMoney(r.business_credit_max_cents) : "",
       "rate-business-cashline-max": r.business_cashline_max_cents !== undefined ? formatMoney(r.business_cashline_max_cents) : "",
       "rate-rush-cheque-fee": r.rush_cheque_fee_cents !== undefined ? formatMoney(r.rush_cheque_fee_cents) : "",
       "rate-returned-payment-fee": r.returned_payment_fee_cents !== undefined ? formatMoney(r.returned_payment_fee_cents) : "",

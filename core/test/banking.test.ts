@@ -111,14 +111,12 @@ test("credit card: limit, statements, late fee, interest, score and payments", a
   const aliceChecking = acct(alice, "checking");
   const bobChecking = acct(bob, "checking");
   await bank.staffIssue(db, { staffId: staff.id, accountId: aliceChecking, amountCents: 200_000, reason: "Seed funds" });
-  const application = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 50_000 });
-  assert.equal(application.status, "pending");
-  const decision = await credit.decideCreditApplication(db, { id: application.id, action: "approve", staffId: staff.id, statementDay: 1 });
-  assert.equal(decision.status, "approved");
-  const creditAccount = decision.credit!;
+  const creditAccount = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 50_000 });
+  assert.equal(creditAccount.product_name, "Credit Card Classic");
   assert.equal(creditAccount.credit_limit_cents, 50_000);
   assert.equal(creditAccount.apr_bps, 1899);
   assert.equal(creditAccount.product, "credit");
+  await assert.rejects(() => credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 20_000 }), (e: { code?: string }) => e.code === "credit_exists");
   const card = await cards.issueCreditCard(db, testConfig, { memberId: alice.member.id, creditAccountId: creditAccount.id, pin: "4321" });
   assert.equal(card.kind, "credit");
   assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 198_500);
@@ -176,7 +174,7 @@ test("credit card: limit, statements, late fee, interest, score and payments", a
   await db.close();
 });
 
-test("credit applications, Credit Plus, cash advance, monthly fee and card replacement", async () => {
+test("Credit Card Plus, cash advance, monthly fee and card replacement", async () => {
   const { db, staff, alice, bob, acct } = await setup();
   const aliceChecking = acct(alice, "checking");
   const bobChecking = acct(bob, "checking");
@@ -185,17 +183,13 @@ test("credit applications, Credit Plus, cash advance, monthly fee and card repla
   await assert.rejects(() => credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 600_000 }), (e: { code?: string }) => e.code === "invalid");
   await bank.setMemberTier(db, { memberId: alice.member.id, tierId: "freedom_plus" });
 
-  const app1 = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit_plus", requestedLimitCents: 100_000 });
-  assert.equal(app1.status, "pending");
-  await assert.rejects(() => credit.applyCredit(db, { memberId: alice.member.id, product: "credit_plus", requestedLimitCents: 50_000 }), (e: { code?: string }) => e.code === "application_pending");
-  const offered = await credit.decideCreditApplication(db, { id: app1.id, action: "approve", limitCents: 60_000, staffId: staff.id, statementDay: 1 });
-  assert.equal(offered.status, "offered");
-  assert.equal((await credit.listCredit(db, alice.member.id)).accounts.length, 0);
-  const accepted = await credit.acceptCreditOffer(db, { memberId: alice.member.id, id: app1.id, statementDay: 1 });
-  assert.equal(accepted.credit.product, "credit_plus");
-  assert.equal(accepted.credit.credit_limit_cents, 60_000);
-  assert.equal(accepted.credit.apr_bps, 1899);
-  const card = await cards.issueCreditCard(db, testConfig, { memberId: alice.member.id, creditAccountId: accepted.credit.id, pin: "4321" });
+  const plus = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit_plus", requestedLimitCents: 60_000 });
+  assert.equal(plus.product_name, "Credit Card Plus");
+  assert.equal(plus.product, "credit_plus");
+  assert.equal(plus.credit_limit_cents, 60_000);
+  assert.equal(plus.apr_bps, 1899);
+  await assert.rejects(() => credit.applyCredit(db, { memberId: alice.member.id, product: "credit_plus", requestedLimitCents: 50_000 }), (e: { code?: string }) => e.code === "credit_exists");
+  const card = await cards.issueCreditCard(db, testConfig, { memberId: alice.member.id, creditAccountId: plus.id, pin: "4321" });
   assert.equal(card.kind, "credit_plus");
   assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 298_500);
 
@@ -229,12 +223,10 @@ test("credit applications, Credit Plus, cash advance, monthly fee and card repla
   assert.equal((await bank.memberProfile(db, alice.member.id)).accounts.find((a) => a.id === aliceChecking)!.balance_cents, 298_500);
   await assert.rejects(() => credit.cashAdvance(db, testConfig, { cardKey: disk.card_key, pin: "1111", amountCents: 2_000 }), (e: { code?: string }) => e.code === "invalid_credentials");
 
-  const app2 = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 20_000 });
-  const declined = await credit.decideCreditApplication(db, { id: app2.id, action: "decline", note: "Not now", staffId: staff.id });
-  assert.equal(declined.status, "declined");
-  const app3 = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 20_000 });
-  const withdrawn = await credit.withdrawCreditApplication(db, { memberId: alice.member.id, id: app3.id });
-  assert.equal(withdrawn.status, "withdrawn");
+  const classic = await credit.applyCredit(db, { memberId: alice.member.id, product: "credit", requestedLimitCents: 20_000 });
+  assert.equal(classic.product_name, "Credit Card Classic");
+  assert.equal(classic.product, "credit");
+  assert.equal((await credit.listCredit(db, alice.member.id)).accounts.length, 2);
 
   const { runCreditPlusFees } = await import("../src/jobs.js");
   const fees = await runCreditPlusFees(db, new Date("2027-02-01T01:00:00Z"));

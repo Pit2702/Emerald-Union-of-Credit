@@ -48,8 +48,8 @@ export interface CardRow {
 
 export const CARD_KIND_NAMES: Record<string, string> = {
   debit: "Emerald Card",
-  credit: "Credit Card",
-  credit_plus: "CashLine",
+  credit: "Credit Card Classic",
+  credit_plus: "Credit Card Plus",
 };
 
 function diskKeyHash(config: Config, key: string): string {

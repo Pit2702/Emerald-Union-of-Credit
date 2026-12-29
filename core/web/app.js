@@ -3,7 +3,7 @@
 
   const SECTIONS = ["accounts", "transfers", "cards", "credit", "deposits", "loans", "business", "cheques", "statements", "helpdesk", "settings"];
   const PERSONAL_TYPES = ["freedom", "freedom_plus", "century"];
-  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "CashLine" };
+  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card Classic", credit_plus: "Credit Card Plus" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let profile = null;
@@ -13,6 +13,7 @@
   let cardsNotice = "";
   let depositNotice = "";
   let loanNotice = "";
+  let creditNotice = "";
   const pollers = [];
   const cardTimers = [];
 
@@ -531,8 +532,8 @@
 
     root.append(
       el("div", { class: "section-head" }, el("h1", { text: "Cards" })),
-      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are CashLine cards. Write a disk at the Card Desk." }),
-      el("div", { class: "noticebar", text: "A $15 card fee comes from your checking account every time a card is made or replaced. CashLine card replacement is free. Debit and credit card sign-in at the ATM needs a disk and the card PIN." }));
+      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Card Classic and gold disks are Credit Card Plus. Write a disk at the Card Desk." }),
+      el("div", { class: "noticebar", text: "A $15 card fee comes from your checking account every time a card is made or replaced. Credit Card Plus replacement is free. Debit and credit card sign-in at the ATM needs a disk and the card PIN." }));
 
     if (cardsNotice) {
       const n = el("p", { class: "msg ok", text: cardsNotice });
@@ -600,7 +601,7 @@
         el("div", { class: "field" }, el("label", { text: "Credit account" }), caSelect),
         el("div", { class: "field" }, el("label", { text: "Card PIN (4 digits)" }), pin),
         el("div", { class: "field" }, el("label", { text: "Label" }), label),
-        el("p", { class: "hint", text: "Credit cards are blue disks. CashLine cards are gold disks. The $15 card fee comes from your checking account." }),
+        el("p", { class: "hint", text: "Credit Card Classic is a blue disk. Credit Card Plus is a gold disk. The $15 card fee comes from your checking account." }),
         el("button", { class: "btn gold", type: "submit", text: "Make credit card" }),
         creditMsg)));
     }
@@ -701,7 +702,7 @@
             if (newPin === null) return;
             try {
               const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/replace", { method: "POST", body: { pin: newPin.trim() } });
-              cardsNotice = "Replacement " + CARD_KIND_NAMES[res.card.kind] + " " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Write a new disk for it." + (c.kind === "credit_plus" ? " No replacement fee for CashLine." : " The $15 fee came from your checking account.");
+              cardsNotice = "Replacement " + CARD_KIND_NAMES[res.card.kind] + " " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Write a new disk for it." + (c.kind === "credit_plus" ? " No replacement fee for Credit Card Plus." : " The $15 fee came from your checking account.");
               await renderCards(root);
             } catch (e) { showError(e.message); }
           },
@@ -819,14 +820,16 @@
     const cashLineMax = profile.member.tier_id === "century" ? (rates.credit_plus_century_max_cents || 10000000) : rates.credit_plus_max_cents;
 
     root.append(
-      el("div", { class: "section-head" }, el("h1", { text: "Credit & CashLine" })),
+      el("div", { class: "section-head" }, el("h1", { text: "Credit Cards" })),
+      el("p", { class: "muted", text: "Apply for a credit card and get your credit at once. No staff approval is needed. Your card limit is your credit limit." }),
+      ...(creditNotice ? [el("p", { class: "msg ok", text: creditNotice })] : []),
       el("p", { class: "quickfacts" },
         el("span", {}, el("strong", { text: String(creditRes.credit_score ?? profile.member.credit_score) }), "Credit score"),
         el("span", {}, el("strong", { text: formatPercent(rates.credit_apr_bps) }), "Purchase and cash advance APR"),
         el("span", {}, el("strong", { text: formatMoney(rates.cash_advance_min_fee_cents) }), "Minimum cash advance fee (" + formatPercent(rates.cash_advance_fee_bps) + ")")));
 
     const accBox = el("div", { class: "stack" });
-    if (!creditRes.accounts.length) accBox.append(el("p", { class: "muted", text: "No credit account yet. Apply below." }));
+    if (!creditRes.accounts.length) accBox.append(el("p", { class: "muted", text: "No credit card yet. Open one below." }));
     for (const a of creditRes.accounts) {
       const payMsg = el("p", { class: "msg" });
       const payResult = el("div", { class: "row" });
@@ -839,8 +842,8 @@
           el("span", {}, el("strong", { text: formatPercent(a.apr_bps) }), "APR"),
           el("span", {}, el("strong", { text: "Day " + a.statement_day }), "Statement day")),
         a.product === "credit_plus"
-          ? el("p", { class: "hint", text: "CashLine costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account on day 1. CashLine limits go up to " + formatMoney(rates.credit_plus_max_cents) + ", and up to " + formatMoney(rates.credit_plus_century_max_cents || 10000000) + " for Century Checking. Cash advances from the ATM have no daily limit and replacement cards are free." })
-          : el("p", { class: "hint", text: "Credit limit up to " + formatMoney(rates.credit_card_max_cents) + ". A late payment adds " + formatMoney(rates.credit_late_fee_cents) + " to your balance." }));
+          ? el("p", { class: "hint", text: "Credit Card Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account on day 1. Credit Card Plus limits go up to " + formatMoney(rates.credit_plus_max_cents) + ", and up to " + formatMoney(rates.credit_plus_century_max_cents || 10000000) + " for Century Checking. Cash advances from the ATM have no daily limit and replacement cards are free." })
+          : el("p", { class: "hint", text: "Credit Card Classic has a limit up to " + formatMoney(rates.credit_card_max_cents) + ". A late payment adds " + formatMoney(rates.credit_late_fee_cents) + " to your balance." }));
       const usedPct = a.credit_limit_cents > 0 ? Math.max(0, Math.min(100, Math.round((a.balance_cents / a.credit_limit_cents) * 100))) : 0;
       section.append(el("div", { class: "meter", title: usedPct + "% of the credit limit is in use" },
         el("div", { class: "meter-fill" + (usedPct >= 80 ? " high" : ""), style: "width: " + usedPct + "%" }),
@@ -880,8 +883,8 @@
 
     const applyMsg = el("p", { class: "msg" });
     const productSelect = el("select", {},
-      el("option", { value: "credit", text: "Emerald Credit Card (blue disk, up to " + formatMoney(rates.credit_card_max_cents) + ")" }),
-      el("option", { value: "credit_plus", text: "CashLine (gold disk, up to " + formatMoney(cashLineMax) + " for your account type)", disabled: eligiblePlus ? null : true }));
+      el("option", { value: "credit", text: "Credit Card Classic (blue disk, up to " + formatMoney(rates.credit_card_max_cents) + ")" }),
+      el("option", { value: "credit_plus", text: "Credit Card Plus (gold disk, up to " + formatMoney(cashLineMax) + " for your account type)", disabled: eligiblePlus ? null : true }));
     const limitInput = el("input", { inputmode: "decimal", placeholder: "1000.00" });
     const applyForm = el("form", {
       class: "stack",
@@ -891,7 +894,8 @@
         const cents = parseDollars(limitInput.value);
         if (cents === null || cents <= 0) { setMsg(applyMsg, "Enter the credit limit you want, like 1000.00.", "error"); return; }
         try {
-          await api("/v1/credit/apply", { method: "POST", body: { product: productSelect.value, requested_limit_cents: cents } });
+          const res = await api("/v1/credit/apply", { method: "POST", body: { product: productSelect.value, requested_limit_cents: cents } });
+          creditNotice = res.credit.product_name + " is open with a limit of " + res.credit.credit_limit + ". Make a card on the Cards page and write a disk at the Card Desk.";
           await renderCredit(root);
         } catch (e) {
           setMsg(applyMsg, e.message, "error");
@@ -899,37 +903,11 @@
       },
     },
     el("div", { class: "field" }, el("label", { text: "Card" }), productSelect),
-    el("div", { class: "field" }, el("label", { text: "Requested limit (dollars)" }), limitInput),
-    el("p", { class: "hint", text: eligiblePlus ? "CashLine costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account. Your CashLine limit can be up to " + formatMoney(cashLineMax) + ". You can hold both a Credit Card and CashLine." : "CashLine is open to Freedom Plus and Century Checking members only. You can still apply for an Emerald Credit Card." }),
-    el("button", { class: "btn gold", type: "submit", text: "Send credit request" }),
+    el("div", { class: "field" }, el("label", { text: "Credit limit (dollars)" }), limitInput),
+    el("p", { class: "hint", text: eligiblePlus ? "Credit Card Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account. Your Credit Card Plus limit can be up to " + formatMoney(cashLineMax) + ". You can hold both Credit Card Classic and Credit Card Plus." : "Credit Card Plus is open to Freedom Plus and Century Checking members only. You can still open Credit Card Classic." }),
+    el("button", { class: "btn gold", type: "submit", text: "Open credit card" }),
     applyMsg);
-    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Apply for credit" }), applyForm));
-
-    const appBox = el("div", { class: "entry-list" });
-    if (!creditRes.applications.length) appBox.append(el("p", { class: "muted small", text: "No credit requests yet." }));
-    for (const app of creditRes.applications) {
-      const row = el("div", { class: "history-row" },
-        el("div", { class: "what" }, app.product_name + " - requested " + app.requested_limit, statusPill(app.status)),
-        el("div", { class: "meta", text: formatDate(app.created_at) + (app.approved_limit ? " / Approved limit: " + app.approved_limit : "") + (app.staff_note ? " / Staff note: " + app.staff_note : "") }));
-      if (app.status === "offered") {
-        row.append(el("div", { class: "row", style: "margin-top: 6px;" },
-          el("button", {
-            class: "btn small", type: "button", text: "Accept offer",
-            onclick: async () => { try { await api("/v1/credit/applications/" + encodeURIComponent(app.id) + "/accept", { method: "POST", body: {} }); await renderCredit(root); } catch (e) { showError(e.message); } },
-          }),
-          el("button", {
-            class: "btn ghost small", type: "button", text: "Decline offer",
-            onclick: async () => { try { await api("/v1/credit/applications/" + encodeURIComponent(app.id) + "/withdraw", { method: "POST", body: {} }); await renderCredit(root); } catch (e) { showError(e.message); } },
-          })));
-      } else if (app.status === "pending") {
-        row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
-          class: "btn ghost small", type: "button", text: "Withdraw request",
-          onclick: async () => { try { await api("/v1/credit/applications/" + encodeURIComponent(app.id) + "/withdraw", { method: "POST", body: {} }); await renderCredit(root); } catch (e) { showError(e.message); } },
-        })));
-      }
-      appBox.append(row);
-    }
-    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Credit requests" }), appBox));
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Open a credit card" }), applyForm));
 
     const stTable = el("div", { class: "table-wrap" });
     if (!creditRes.statements.length) stTable.append(el("p", { class: "muted small", text: "No credit statements yet." }));
@@ -947,7 +925,8 @@
       }
       stTable.append(el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Account" }), el("th", { text: "Period" }), el("th", { class: "num", text: "Balance" }), el("th", { class: "num", text: "Minimum due" }), el("th", { text: "Due" }), el("th", { text: "Status" }))), rows));
     }
-    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "CashLine statements" }), stTable));
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Credit card statements" }), stTable));
+    creditNotice = "";
   }
 
   async function renderCheques(root) {
@@ -1101,9 +1080,9 @@
 
   const FAQ = [
     ["My debit disk does not sign in at the ATM", "Use the green Emerald Card disk and the card PIN. If the disk was replaced, the old disk stops working. Write a new disk at the Card Desk."],
-    ["How do I get cash from my credit card?", "Put the blue Credit Card disk or the gold CashLine disk in the ATM and enter the PIN. Credit disks only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The ATM printer pays out the cash as paper bills."],
-    ["How much does a card cost?", "Each new or replaced card costs $15 from your checking account. CashLine card replacement is free. There is a $15 fee when a credit card payment is late."],
-    ["What is CashLine?", "CashLine is a gold-disk credit line for Freedom Plus and Century Checking members. The limit is up to $50,000, and up to $100,000 for Century Checking. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Businesses can apply for Business CashLine in Business banking."],
+    ["How do I get cash from my credit card?", "Put the blue Credit Card Classic disk or the gold Credit Card Plus disk in the ATM and enter the PIN. Credit cards only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The ATM printer pays out the cash as paper bills."],
+    ["How much does a card cost?", "Each new or replaced card costs $15 from your checking account. Credit Card Plus replacement is free. There is a $15 fee when a credit card payment is late."],
+    ["What is Credit Card Plus?", "Credit Card Plus is a gold-disk credit card for Freedom Plus and Century Checking members. The limit is up to $50,000, and up to $100,000 for Century Checking. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Businesses can open Credit Card Business and Credit Card Business Plus in Business banking."],
     ["How do I change my account type?", "Open Accounts and send a request under Account types. Staff will approve or decline it. Your checking and savings accounts are renamed with the new type."],
     ["Where are cheques and deposits?", "Cheques are paper items in game. Write a personal or certified cheque at an ATM that has a printer, or ask staff at the cheque desk. A personal cheque can be deposited by anyone. A certified cheque can only be deposited by its payee. Deposit a cheque or cancel one you wrote on the Cheques page, or deposit it at an ATM."],
     ["How do I get a receipt or statement?", "Open Statements. Every monthly statement has a PDF and CSV file. You can also make a statement for any date range at any time. Every account entry has a receipt PDF."],
@@ -1114,7 +1093,7 @@
     const [ticketsRes] = await Promise.all([api("/v1/support/tickets")]);
     await loadProfile();
 
-    root.append(el("div", { class: "section-head" }, el("h1", { text: "HelpDesk" })), el("p", { class: "muted", text: "Read the answers below or send us a message. Staff answer your tickets in the staff console. CashLine members get priority." }));
+    root.append(el("div", { class: "section-head" }, el("h1", { text: "HelpDesk" })), el("p", { class: "muted", text: "Read the answers below or send us a message. Staff answer your tickets in the staff console. Credit Card Plus members get priority." }));
 
     const faq = el("div", { class: "faq" });
     for (const [q, a] of FAQ) faq.append(el("details", {}, el("summary", { text: q }), el("p", { text: a })));

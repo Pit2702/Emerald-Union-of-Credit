@@ -9,8 +9,9 @@ import { cardView, cardByKey, cardExpired, verifyCardPin, LOCKED_MESSAGE, CARD_K
 import { noteDenominations, noteCode, noteSig } from "./notes.js";
 import { addEvent, addAlert } from "./events.js";
 
-export const CREDIT_PRODUCT_NAMES: Record<string, string> = { credit: "Credit Card", credit_plus: "CashLine", business_cashline: "Business CashLine" };
+export const CREDIT_PRODUCT_NAMES: Record<string, string> = { credit: "Credit Card Classic", credit_plus: "Credit Card Plus", business_credit: "Credit Card Business", business_cashline: "Credit Card Business Plus" };
 export const CASH_LINE_CENTURY_MAX_CENTS = 10000000;
+export const BUSINESS_CREDIT_MAX_CENTS = 2500000;
 export const BUSINESS_CASHLINE_MAX_CENTS = 10000000;
 
 export function cashLineCap(tier: string | null | undefined, settingCap: number): number {
@@ -44,25 +45,6 @@ export interface CreditStatementRow {
   created_at: string;
 }
 
-export interface CreditApplicationRow {
-  id: string;
-  member_id: string | null;
-  corporation_id?: string | null;
-  applying_member_id?: string | null;
-  corporation_name?: string | null;
-  applying_handle?: string | null;
-  product: string;
-  requested_limit_cents: string;
-  approved_limit_cents: string | null;
-  status: string;
-  staff_note: string;
-  decided_by: string | null;
-  decided_at: string | null;
-  accepted_at: string | null;
-  created_at: string;
-  handle?: string | null;
-}
-
 export function nextStatementDate(day: number, now = new Date()): string {
   const safeDay = Math.min(28, Math.max(1, day || 1));
   const thisMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), safeDay));
@@ -73,7 +55,7 @@ export function nextStatementDate(day: number, now = new Date()): string {
 export function creditView(row: CreditAccountRow) {
   const limit = Number(row.credit_limit_cents);
   const balance = Number(row.balance_cents);
-  const product = ["credit", "credit_plus", "business_cashline"].includes(row.product) ? row.product : "credit";
+  const product = ["credit", "credit_plus", "business_credit", "business_cashline"].includes(row.product) ? row.product : "credit";
   return {
     id: row.id,
     member_id: row.member_id,
@@ -92,30 +74,6 @@ export function creditView(row: CreditAccountRow) {
     next_statement_date: nextStatementDate(row.statement_day),
     status: row.status,
     opened_at: row.opened_at,
-  };
-}
-
-export function creditApplicationView(row: CreditApplicationRow) {
-  const requested = Number(row.requested_limit_cents);
-  const approved = row.approved_limit_cents === null ? null : Number(row.approved_limit_cents);
-  return {
-    id: row.id,
-    member_id: row.member_id,
-    corporation_id: row.corporation_id ?? null,
-    corporation_name: row.corporation_name ?? null,
-    applying_handle: row.applying_handle ?? null,
-    handle: row.handle ?? null,
-    product: row.product,
-    product_name: CREDIT_PRODUCT_NAMES[row.product] ?? row.product,
-    requested_limit_cents: requested,
-    requested_limit: formatMoney(requested),
-    approved_limit_cents: approved,
-    approved_limit: approved === null ? null : formatMoney(approved),
-    status: row.status,
-    staff_note: row.staff_note,
-    decided_at: row.decided_at,
-    accepted_at: row.accepted_at,
-    created_at: row.created_at,
   };
 }
 
@@ -160,9 +118,9 @@ async function createCreditAccount(q: Queryable, memberId: string | null, produc
   return rows.rows[0];
 }
 
-export async function applyCredit(db: Db, input: { memberId: string; product?: unknown; requestedLimitCents?: unknown }) {
+export async function applyCredit(db: Db, input: { memberId: string; product?: unknown; requestedLimitCents?: unknown; statementDay?: number }) {
   const product = String(input.product ?? "");
-  if (product !== "credit" && product !== "credit_plus") fail("invalid", "Pick Credit Card or CashLine");
+  if (product !== "credit" && product !== "credit_plus") fail("invalid", "Pick Credit Card Classic or Credit Card Plus");
   const amount = input.requestedLimitCents;
   if (!isCents(amount) || amount <= 0) fail("invalid", "Enter the credit limit you ask for");
   return db.tx(async (q) => {
@@ -170,48 +128,17 @@ export async function applyCredit(db: Db, input: { memberId: string; product?: u
     const m = member.rows[0];
     if (!m) fail("member_not_found", "Member not found", 404);
     if (m.status !== "active") fail("forbidden", "This membership is not active", 403);
-    const blueCap = Number(await getSetting<number>(q, "credit_card_max_cents", 500000));
-    const goldCap = Number(await getSetting<number>(q, "credit_plus_max_cents", 5000000));
-    if (product === "credit_plus" && !["freedom_plus", "century"].includes(m.tier)) fail("not_eligible", "CashLine is open to Freedom Plus and Century Checking members", 403);
-    const max = product === "credit_plus" ? cashLineCap(m.tier, goldCap) : blueCap;
+    const classicCap = Number(await getSetting<number>(q, "credit_card_max_cents", 500000));
+    const plusCap = Number(await getSetting<number>(q, "credit_plus_max_cents", 5000000));
+    if (product === "credit_plus" && !["freedom_plus", "century"].includes(m.tier)) fail("not_eligible", "Credit Card Plus is open to Freedom Plus and Century Checking members", 403);
+    const max = product === "credit_plus" ? cashLineCap(m.tier, plusCap) : classicCap;
     if (amount > max) fail("invalid", `The most you can ask for is ${formatMoney(max)}`);
     const active = await q.query("SELECT 1 FROM credit_accounts WHERE member_id = $1 AND product = $2 AND status <> 'closed'", [input.memberId, product]);
     if (active.rows[0]) fail("credit_exists", `You already have a ${CREDIT_PRODUCT_NAMES[product]} account`, 409);
-    const pending = await q.query("SELECT 1 FROM credit_applications WHERE member_id = $1 AND product = $2 AND status IN ('pending','offered')", [input.memberId, product]);
-    if (pending.rows[0]) fail("application_pending", "You already have a request for this card type", 409);
-    const id = newId("CAP", 4);
-    const rows = await q.query<CreditApplicationRow>("INSERT INTO credit_applications (id, member_id, product, requested_limit_cents) VALUES ($1,$2,$3,$4) RETURNING *", [id, input.memberId, product, amount]);
-    return creditApplicationView(rows.rows[0]);
+    const account = await createCreditAccount(q, input.memberId, product, amount, input.statementDay ?? 1);
+    await notify(q, input.memberId, "credit_opened", `${CREDIT_PRODUCT_NAMES[product]} opened`, `Your ${CREDIT_PRODUCT_NAMES[product]} is open with a limit of ${formatMoney(amount)}. Make a card on the Cards page and write a disk at the Card Desk.`);
+    return creditView(account);
   });
-}
-
-export async function listCreditApplications(q: Queryable, opts: { memberId?: string; status?: string | null; limit?: number } = {}) {
-  const params: unknown[] = [opts.limit ?? 50];
-  const where: string[] = [];
-  if (opts.memberId) {
-    params.push(opts.memberId);
-    where.push(`a.member_id = $${params.length}`);
-  }
-  if (opts.status) {
-    params.push(opts.status);
-    where.push(`a.status = $${params.length}`);
-  }
-  const rows = await q.query<CreditApplicationRow>(
-    `SELECT a.*, m.handle, c.name AS corporation_name, am.handle AS applying_handle FROM credit_applications a LEFT JOIN members m ON m.id = a.member_id LEFT JOIN members am ON am.id = a.applying_member_id LEFT JOIN corporations c ON c.id = a.corporation_id${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY a.created_at DESC LIMIT $1`,
-    params,
-  );
-  return rows.rows.map(creditApplicationView);
-}
-
-async function notifyCreditApplicationParties(q: Queryable, app: CreditApplicationRow, kind: string, title: string, body: string) {
-  if (app.product === "business_cashline" && app.corporation_id) {
-    const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [app.corporation_id]);
-    const ids = new Set(officers.rows.map((o) => o.member_id));
-    if (app.applying_member_id) ids.add(app.applying_member_id);
-    for (const id of ids) await notify(q, id, kind, title, body);
-    return;
-  }
-  if (app.member_id) await notify(q, app.member_id, kind, title, body);
 }
 
 async function canUseBusinessCashLine(q: Queryable, corpId: string, applyingMemberId: string): Promise<{ corp: { id: string; name: string; status: string; flagged: boolean }; officer: { id: string; status: string; handle: string } }> {
@@ -228,124 +155,26 @@ async function canUseBusinessCashLine(q: Queryable, corpId: string, applyingMemb
   return { corp: { id: corp.id, name: corp.name, status: corp.status, flagged: Boolean(corp.flagged) }, officer };
 }
 
-export async function decideCreditApplication(
-  db: Db,
-  input: { id: string; action?: unknown; limitCents?: unknown; note?: unknown; staffId: string; statementDay?: number },
-) {
-  const action = String(input.action ?? "");
-  if (action !== "approve" && action !== "decline") fail("invalid", "Pick approve or decline");
-  return db.tx(async (q) => {
-    const rows = await q.query<CreditApplicationRow>("SELECT * FROM credit_applications WHERE id = $1 FOR UPDATE", [input.id]);
-    const app = rows.rows[0];
-    if (!app) fail("application_not_found", "Request not found", 404);
-    if (app.status !== "pending") fail("application_closed", "That request was already decided", 409);
-    const note = String(input.note ?? "").trim().slice(0, 200);
-    const name = CREDIT_PRODUCT_NAMES[app.product] ?? app.product;
-    const isBusiness = app.product === "business_cashline";
-    if (action === "decline") {
-      await q.query("UPDATE credit_applications SET status = 'declined', staff_note = $2, decided_by = $3, decided_at = now() WHERE id = $1", [app.id, note, input.staffId]);
-      await notifyCreditApplicationParties(q, app, "credit_application", `${name} request declined`, note || "Staff declined your request. You can apply again later.");
-      return { id: app.id, status: "declined" };
-    }
-    const requested = Number(app.requested_limit_cents);
-    let cap = 0;
-    if (isBusiness) {
-      cap = BUSINESS_CASHLINE_MAX_CENTS;
-      if (!app.corporation_id || !app.applying_member_id) fail("application_closed", "This business credit request has no corporation", 409);
-      await canUseBusinessCashLine(q, app.corporation_id, app.applying_member_id);
-    } else if (app.product === "credit_plus") {
-      const member = await q.query<{ tier: string }>("SELECT COALESCE(tier_override, tier_id) AS tier FROM members WHERE id = $1", [app.member_id]);
-      const settingCap = Number(await getSetting<number>(q, "credit_plus_max_cents", 5000000));
-      cap = cashLineCap(member.rows[0]?.tier, settingCap);
-    } else {
-      cap = Number(await getSetting<number>(q, "credit_card_max_cents", 500000));
-    }
-    let limit = requested;
-    if (input.limitCents !== undefined && input.limitCents !== null && input.limitCents !== "") {
-      const value = input.limitCents;
-      if (!isCents(value) || value <= 0) fail("invalid", "Enter a valid credit limit");
-      if (value > requested) fail("invalid", `You cannot approve more than the member asked for (${formatMoney(requested)})`);
-      if (value > cap) fail("invalid", `The most this account can have is ${formatMoney(cap)}`);
-      limit = value;
-    }
-    if (limit === requested) {
-      await q.query("UPDATE credit_applications SET status = 'approved', approved_limit_cents = $2, staff_note = $3, decided_by = $4, decided_at = now(), accepted_at = now() WHERE id = $1", [app.id, limit, note, input.staffId]);
-      const account = isBusiness ? await createCreditAccount(q, null, app.product, limit, input.statementDay ?? 1, app.corporation_id ?? null) : await createCreditAccount(q, app.member_id, app.product, limit, input.statementDay ?? 1);
-      const where = isBusiness ? "Open Business, CashLine to make a card for an officer." : "Open the Credit page to make your card.";
-      await notifyCreditApplicationParties(q, app, "credit_application", `${name} approved`, `Your ${name} is approved with a limit of ${formatMoney(limit)}. ${where}${note ? ` Note from staff: ${note}` : ""}`);
-      return { id: app.id, status: "approved", credit: creditView(account) };
-    }
-    await q.query("UPDATE credit_applications SET status = 'offered', approved_limit_cents = $2, staff_note = $3, decided_by = $4, decided_at = now() WHERE id = $1", [app.id, limit, note, input.staffId]);
-    await notifyCreditApplicationParties(q, app, "credit_application", "A lower limit is offered", `Staff can offer you ${formatMoney(limit)} instead of ${formatMoney(requested)}. Accept or decline it in online banking.${note ? ` Note from staff: ${note}` : ""}`);
-    return { id: app.id, status: "offered", approved_limit_cents: limit, approved_limit: formatMoney(limit) };
-  });
-}
-
-export async function acceptCreditOffer(db: Db, input: { memberId: string; id: string; statementDay?: number }) {
-  return db.tx(async (q) => {
-    const rows = await q.query<CreditApplicationRow>("SELECT * FROM credit_applications WHERE id = $1 AND member_id = $2 FOR UPDATE", [input.id, input.memberId]);
-    const app = rows.rows[0];
-    if (!app) fail("application_not_found", "Request not found", 404);
-    if (app.status !== "offered" || app.approved_limit_cents === null) fail("application_closed", "There is no offer to accept", 409);
-    const limit = Number(app.approved_limit_cents);
-    const account = await createCreditAccount(q, app.member_id, app.product, limit, input.statementDay ?? 1);
-    await q.query("UPDATE credit_applications SET status = 'approved', accepted_at = now() WHERE id = $1", [app.id]);
-    const name = CREDIT_PRODUCT_NAMES[app.product] ?? app.product;
-    await notify(q, app.member_id, "credit_application", `${name} approved`, `You accepted the offer. Your ${name} has a limit of ${formatMoney(limit)}.`);
-    return { id: app.id, status: "approved", credit: creditView(account) };
-  });
-}
-
-export async function withdrawCreditApplication(db: Db, input: { memberId: string; id: string }) {
-  const res = await db.query("UPDATE credit_applications SET status = 'withdrawn', decided_at = now() WHERE id = $1 AND member_id = $2 AND status IN ('pending','offered')", [input.id, input.memberId]);
-  if (res.rowCount === 0) fail("application_not_found", "Request not found", 404);
-  return { id: input.id, status: "withdrawn" };
-}
-
-export async function applyBusinessCashLine(db: Db, input: { memberId: string; corpId: string; requestedLimitCents?: unknown }) {
+export async function applyBusinessCredit(db: Db, input: { memberId: string; corpId: string; product?: unknown; requestedLimitCents?: unknown; statementDay?: number }) {
+  const product = String(input.product ?? "business_credit");
+  if (product !== "business_credit" && product !== "business_cashline") fail("invalid", "Pick Credit Card Business or Credit Card Business Plus");
   const amount = input.requestedLimitCents;
   if (!isCents(amount) || amount <= 0) fail("invalid", "Enter the credit limit you ask for");
-  if (amount > BUSINESS_CASHLINE_MAX_CENTS) fail("invalid", `The most a Business CashLine can have is ${formatMoney(BUSINESS_CASHLINE_MAX_CENTS)}`);
+  const name = CREDIT_PRODUCT_NAMES[product];
+  const cap = product === "business_credit" ? BUSINESS_CREDIT_MAX_CENTS : BUSINESS_CASHLINE_MAX_CENTS;
+  if (amount > cap) fail("invalid", `The most a ${name} can have is ${formatMoney(cap)}`);
   return db.tx(async (q) => {
     const role = await q.query<{ role: string }>("SELECT role FROM corporation_officers WHERE corporation_id = $1 AND member_id = $2", [input.corpId, input.memberId]);
-    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", "Only a director or treasurer of this corporation can apply for Business CashLine", 403);
+    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", `Only a director or treasurer of this corporation can open a ${name}`, 403);
     const access = await canUseBusinessCashLine(q, input.corpId, input.memberId);
-    const active = await q.query("SELECT 1 FROM credit_accounts WHERE corporation_id = $1 AND product = 'business_cashline' AND status <> 'closed'", [input.corpId]);
-    if (active.rows[0]) fail("credit_exists", "This corporation already has a Business CashLine account", 409);
-    const pending = await q.query("SELECT 1 FROM credit_applications WHERE corporation_id = $1 AND product = 'business_cashline' AND status IN ('pending','offered')", [input.corpId]);
-    if (pending.rows[0]) fail("application_pending", "This corporation already has a Business CashLine request", 409);
-    const id = newId("CAP", 4);
-    const rows = await q.query<CreditApplicationRow>("INSERT INTO credit_applications (id, member_id, corporation_id, applying_member_id, product, requested_limit_cents) VALUES ($1,NULL,$2,$3,'business_cashline',$4) RETURNING *", [id, input.corpId, input.memberId, amount]);
-    const row = rows.rows[0];
-    await notifyCreditApplicationParties(q, { ...row, corporation_id: input.corpId, applying_member_id: input.memberId }, "credit_application", "Business CashLine request received", `${access.corp.name} asked for a Business CashLine of ${formatMoney(amount)}. Staff will review it.`);
-    return { ...creditApplicationView(row), corporation_name: access.corp.name, applying_handle: access.officer.handle };
-  });
-}
-
-export async function acceptBusinessCreditOffer(db: Db, input: { memberId: string; corpId: string; id: string; statementDay?: number }) {
-  return db.tx(async (q) => {
-    const role = await q.query<{ role: string }>("SELECT role FROM corporation_officers WHERE corporation_id = $1 AND member_id = $2", [input.corpId, input.memberId]);
-    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", "Only a director or treasurer of this corporation can accept this offer", 403);
-    const rows = await q.query<CreditApplicationRow>("SELECT * FROM credit_applications WHERE id = $1 AND corporation_id = $2 AND product = 'business_cashline' FOR UPDATE", [input.id, input.corpId]);
-    const app = rows.rows[0];
-    if (!app) fail("application_not_found", "Request not found", 404);
-    if (app.status !== "offered" || app.approved_limit_cents === null) fail("application_closed", "There is no offer to accept", 409);
-    const access = await canUseBusinessCashLine(q, input.corpId, input.memberId);
-    const limit = Number(app.approved_limit_cents);
-    const account = await createCreditAccount(q, null, app.product, limit, input.statementDay ?? 1, input.corpId);
-    await q.query("UPDATE credit_applications SET status = 'approved', accepted_at = now() WHERE id = $1", [app.id]);
-    await notifyCreditApplicationParties(q, app, "credit_application", "Business CashLine approved", `You accepted the offer. ${access.corp.name} has a Business CashLine of ${formatMoney(limit)}.`);
-    return { id: app.id, status: "approved", credit: creditView(account) };
-  });
-}
-
-export async function withdrawBusinessCreditApplication(db: Db, input: { memberId: string; corpId: string; id: string }) {
-  return db.tx(async (q) => {
-    const role = await q.query<{ role: string }>("SELECT role FROM corporation_officers WHERE corporation_id = $1 AND member_id = $2", [input.corpId, input.memberId]);
-    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", "Only a director or treasurer can withdraw this request", 403);
-    const res = await q.query("UPDATE credit_applications SET status = 'withdrawn', decided_at = now() WHERE id = $1 AND corporation_id = $2 AND status IN ('pending','offered')", [input.id, input.corpId]);
-    if (res.rowCount === 0) fail("application_not_found", "Request not found", 404);
-    return { id: input.id, status: "withdrawn" };
+    const active = await q.query("SELECT 1 FROM credit_accounts WHERE corporation_id = $1 AND product = $2 AND status <> 'closed'", [input.corpId, product]);
+    if (active.rows[0]) fail("credit_exists", `This corporation already has a ${name} account`, 409);
+    const account = await createCreditAccount(q, null, product, amount, input.statementDay ?? 1, input.corpId);
+    const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [input.corpId]);
+    const ids = new Set(officers.rows.map((o) => o.member_id));
+    ids.add(input.memberId);
+    for (const id of ids) await notify(q, id, "corp_credit_opened", `${name} opened`, `${access.corp.name} opened a ${name} with a limit of ${formatMoney(amount)}. Issue cards to company officers on the Business Credit Cards tab.`);
+    return creditView(account);
   });
 }
 
@@ -362,17 +191,20 @@ export async function listBusinessCredit(db: Db, corpId: string, memberId: strin
     statements = rows.rows;
   }
   const cards = await db.query<CardRow>("SELECT * FROM cards WHERE corporation_id = $1 AND kind IN ('credit','credit_plus') ORDER BY created_at DESC", [corpId]);
-  const applications = await db.query<CreditApplicationRow>("SELECT a.*, c.name AS corporation_name, am.handle AS applying_handle FROM credit_applications a JOIN corporations c ON c.id = a.corporation_id LEFT JOIN members am ON am.id = a.applying_member_id WHERE a.corporation_id = $1 AND a.product = 'business_cashline' ORDER BY a.created_at DESC LIMIT 50", [corpId]);
   const accountsTreasury = await db.query<AccountRow>("SELECT * FROM accounts WHERE corporation_id = $1 AND kind = 'checking' ORDER BY id", [corpId]);
   const latestByAccount = new Map<string, string>();
   for (const s of statements) if (!latestByAccount.has(s.credit_account_id)) latestByAccount.set(s.credit_account_id, s.id);
-  const settings = await Promise.all([getSetting<number>(db, "credit_apr_bps", 1899), getSetting<number>(db, "credit_plus_fee_cents", 2999)]);
+  const settings = await Promise.all([getSetting<number>(db, "credit_apr_bps", 1899)]);
+  const products = [
+    { id: "business_credit", name: CREDIT_PRODUCT_NAMES.business_credit, max_limit_cents: BUSINESS_CREDIT_MAX_CENTS, max_limit: formatMoney(BUSINESS_CREDIT_MAX_CENTS), disk: "blue", disk_color: "Blue" },
+    { id: "business_cashline", name: CREDIT_PRODUCT_NAMES.business_cashline, max_limit_cents: BUSINESS_CASHLINE_MAX_CENTS, max_limit: formatMoney(BUSINESS_CASHLINE_MAX_CENTS), disk: "gold", disk_color: "Gold" },
+  ];
   return {
     corporation: { id: corp.id, name: corp.name, status: corp.status, flagged: Boolean(corp.flagged), role: role.rows[0].role, treasury_account_id: corp.treasury_account_id },
-    accounts: accounts.rows.map((a) => ({ ...creditView(a), monthly_fee: formatMoney(settings[1]) })),
+    accounts: accounts.rows.map(creditView),
     statements: statements.map((s) => creditStatementView(s, new Date(), latestByAccount.get(s.credit_account_id) === s.id)),
     cards: cards.rows.map(cardView),
-    applications: applications.rows.map((a) => ({ ...creditApplicationView(a), corporation_name: a.corporation_name ?? corp.name, applying_handle: a.applying_handle ?? null })),
+    credit_products: products,
     treasury_accounts: accountsTreasury.rows.map(accountView),
     apr_bps: settings[0],
     max_limit_cents: BUSINESS_CASHLINE_MAX_CENTS,
@@ -390,22 +222,22 @@ export async function payBusinessCredit(
   const key = typeof input.idempotencyKey === "string" && input.idempotencyKey.length >= 8 ? `creditpay:corp:${input.corpId}:${input.idempotencyKey}` : null;
   return db.tx(async (q) => {
     const role = await q.query<{ role: string }>("SELECT role FROM corporation_officers WHERE corporation_id = $1 AND member_id = $2", [input.corpId, input.memberId]);
-    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", "Only a director or treasurer can pay the Business CashLine", 403);
+    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", "Only a director or treasurer can pay a company credit card", 403);
     const creditRows = await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1 FOR UPDATE", [String(input.creditAccountId ?? "")]);
     const credit = creditRows.rows[0];
-    if (!credit || credit.corporation_id !== input.corpId) fail("account_not_found", "Business CashLine account not found", 404);
-    if (credit.status !== "active") fail("account_frozen", "This Business CashLine account is not active", 403);
+    if (!credit || credit.corporation_id !== input.corpId) fail("account_not_found", "Company credit account not found", 404);
+    if (credit.status !== "active") fail("account_frozen", "This credit account is not active", 403);
     const owed = Number(credit.balance_cents);
     if (amount > owed) fail("overpayment", `The corporation can pay at most ${formatMoney(owed)}`, 409);
     const sourceRows = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [String(input.fromAccount ?? "")]);
     const source = sourceRows.rows[0];
     if (!source || source.kind === "gl") fail("account_not_found", "Treasury Account not found", 404);
-    if (source.corporation_id !== input.corpId) fail("forbidden", "Only this corporation's Treasury Account can pay the Business CashLine", 403);
+    if (source.corporation_id !== input.corpId) fail("forbidden", "Only this corporation's Treasury Account can pay a company credit card", 403);
     if (source.status !== "open") fail("account_frozen", "This account cannot send money right now", 403);
     if (Number(source.balance_cents) < amount) fail("insufficient_funds", "Insufficient funds");
     const res = await post(q, {
       kind: "credit_payment",
-      memo: "Business CashLine payment",
+      memo: `${CREDIT_PRODUCT_NAMES[credit.product] ?? "Company credit card"} payment`,
       legs: [{ account: source.id, amount: -amount }, { account: GL.creditReceivable, amount }],
       idempotencyKey: key,
       actor: { type: "member", id: input.memberId },
@@ -423,7 +255,7 @@ export async function payBusinessCredit(
         remaining -= apply;
       }
       const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [input.corpId]);
-      for (const officer of officers.rows) await notify(q, officer.member_id, "credit_payment", "Business CashLine payment received", `The corporation paid ${formatMoney(amount)} toward its Business CashLine from ${source.id}.`);
+      for (const officer of officers.rows) await notify(q, officer.member_id, "credit_payment", "Company credit card payment received", `The corporation paid ${formatMoney(amount)} toward its ${CREDIT_PRODUCT_NAMES[credit.product] ?? "company credit card"} from ${source.id}.`);
     }
     const afterCredit = (await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1", [credit.id])).rows[0];
     const afterSource = (await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [source.id])).rows[0];
@@ -447,7 +279,6 @@ export async function listCredit(q: Queryable, memberId: string) {
     accounts: accounts.rows.map(creditView),
     statements: statements.map((s) => creditStatementView(s, new Date(), latestByAccount.get(s.credit_account_id) === s.id)),
     cards: cards.rows.map(cardView),
-    applications: await listCreditApplications(q, { memberId }),
     credit_score: member.rows[0] ? Number(member.rows[0].credit_score) : null,
   };
 }
@@ -704,11 +535,12 @@ export async function runCreditStatements(db: Db, now = new Date()) {
         [id, locked.id, periodStart, periodEnd, balance, minimum, dueAt, now],
       );
       summary.statements++;
-      if (locked.product === "business_cashline" && locked.corporation_id) {
+      const productName = CREDIT_PRODUCT_NAMES[locked.product] ?? "Credit card";
+      if ((locked.product === "business_cashline" || locked.product === "business_credit") && locked.corporation_id) {
         const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1 AND role IN ('director','treasurer')", [locked.corporation_id]);
-        for (const officer of officers.rows) await notify(q, officer.member_id, "credit_statement", "Business CashLine statement is ready", `Statement balance ${formatMoney(balance)}. Minimum due ${formatMoney(minimum)} by ${dueAt.toISOString().slice(0, 10)}.`);
+        for (const officer of officers.rows) await notify(q, officer.member_id, "credit_statement", `${productName} statement is ready`, `Statement balance ${formatMoney(balance)}. Minimum due ${formatMoney(minimum)} by ${dueAt.toISOString().slice(0, 10)}.`);
       } else if (memberId) {
-        await notify(q, memberId, "credit_statement", "CashLine statement is ready", `Statement balance ${formatMoney(balance)}. Minimum due ${formatMoney(minimum)} by ${dueAt.toISOString().slice(0, 10)}.`);
+        await notify(q, memberId, "credit_statement", `${productName} statement is ready`, `Statement balance ${formatMoney(balance)}. Minimum due ${formatMoney(minimum)} by ${dueAt.toISOString().slice(0, 10)}.`);
       }
     });
   }

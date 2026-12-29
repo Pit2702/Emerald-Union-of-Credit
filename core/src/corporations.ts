@@ -228,19 +228,20 @@ export async function issueCorpCreditCard(
     if (!target.rows[0]) fail("member_not_found", "No active member with that handle", 404);
     const creditRows = await q.query<{ id: string; corporation_id: string | null; status: string; product: string }>("SELECT id, corporation_id, status, product FROM credit_accounts WHERE id = $1", [String(input.creditAccountId ?? "")]);
     const credit = creditRows.rows[0];
-    if (!credit || credit.corporation_id !== corp.id) fail("account_not_found", "Business CashLine account not found", 404);
-    if (credit.status !== "active") fail("account_frozen", "This Business CashLine account is not active", 403);
-    const kind = credit.product === "credit" ? "credit" : "credit_plus";
+    if (!credit || credit.corporation_id !== corp.id) fail("account_not_found", "Company credit account not found", 404);
+    if (credit.status !== "active") fail("account_frozen", "This credit account is not active", 403);
+    const kind = credit.product === "business_cashline" ? "credit_plus" : "credit";
+    const cardName = credit.product === "business_cashline" ? "Credit Card Business Plus" : "Credit Card Business";
     const card = await createCard(q, config, {
       kind,
       memberId: target.rows[0].id,
       creditAccountId: credit.id,
       corporationId: corp.id,
-      label: input.label ? String(input.label) : `${corp.name} ${CARD_KIND_NAMES[kind]}`,
+      label: input.label ? String(input.label) : `${corp.name} ${cardName}`,
       pin: String(input.pin),
       feeWaived: true,
     });
-    await notify(q, target.rows[0].id, "corp_card", "Company credit card issued", `${corp.name} gave you a ${CARD_KIND_NAMES[kind]} card ending ${card.last4} on its Business CashLine.`);
+    await notify(q, target.rows[0].id, "corp_card", "Company credit card issued", `${corp.name} gave you a ${cardName} card ending ${card.last4} on its company credit account.`);
     return { ...cardDetail(config, card), holder_handle: handle };
   });
 }
@@ -350,7 +351,7 @@ export async function issueCorpCard(
       memberId: target.rows[0].id,
       accountId: treasury.id,
       corporationId: corp.id,
-      label: input.label ? String(input.label) : `${corp.name} card`,
+      label: input.label ? String(input.label) : `${corp.name} Debit Business`,
       pin: String(input.pin),
       dailyLimitCents: limit,
     });

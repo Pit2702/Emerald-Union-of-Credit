@@ -4,7 +4,7 @@ local disk = require("lib.disk")
 local sync = require("lib.sync")
 local M = {}
 
-local KIND_NAMES = { debit = "Emerald Card (debit)", credit = "Credit Card", credit_plus = "CashLine" }
+local KIND_NAMES = { debit = "Emerald Card (debit)", credit = "Credit Card Classic", credit_plus = "Credit Card Plus" }
 local COLORS = { debit = "GREEN", credit = "BLUE", credit_plus = "GOLD" }
 
 local function computerLabel()
@@ -165,7 +165,7 @@ local function replaceCard(cfg, token, member)
   ui.title("Replace a lost card")
   print("A lost card is cancelled. A new card is made for the same account.")
   if card.kind == "credit_plus" then
-    print("CashLine card replacement is free.")
+    print("Credit Card Plus card replacement is free.")
   else
     print("The card fee comes from your checking account.")
   end

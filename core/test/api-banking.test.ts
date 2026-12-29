@@ -96,13 +96,9 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
 
   const creditApp = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: aliceAuth, payload: { product: "credit", requested_limit_cents: 50_000 } });
   assert.equal(creditApp.statusCode, 201);
-  assert.equal(creditApp.json().application.status, "pending");
-  const staffApps = await app.inject({ method: "GET", url: "/v1/staff/credit/applications?status=pending", headers: managerAuth });
-  assert.equal(staffApps.json().applications.length, 1);
-  const creditDecide = await app.inject({ method: "POST", url: `/v1/staff/credit/applications/${creditApp.json().application.id}/decide`, headers: managerAuth, payload: { action: "approve" } });
-  assert.equal(creditDecide.statusCode, 200);
-  const creditAccount = creditDecide.json().credit;
+  const creditAccount = creditApp.json().credit;
   assert.equal(creditAccount.product, "credit");
+  assert.equal(creditAccount.product_name, "Credit Card Classic");
   assert.equal(creditAccount.apr_bps, 1899);
   const creditCardRes = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, pin: "4321", label: "Emerald Credit" } });
   assert.equal(creditCardRes.statusCode, 201);
@@ -116,7 +112,7 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   assert.equal(creditList.json().accounts.length, 1);
   assert.equal(creditList.json().accounts[0].balance_cents, 5_000);
   assert.equal(creditList.json().credit_score, 600);
-  assert.equal(creditList.json().applications.length, 1);
+  assert.equal(creditList.json().applications, undefined);
   const creditPayoff = await app.inject({ method: "POST", url: "/v1/credit/pay", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, from_account: aliceChecking.id, amount_cents: 5_000 } });
   assert.equal(creditPayoff.statusCode, 200);
   assert.equal(creditPayoff.json().credit.balance_cents, 0);
@@ -126,15 +122,12 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   const extraCreditCard = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, pin: "2468", label: "Second" } });
   assert.equal(extraCreditCard.statusCode, 201);
 
-  const plusApp = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: aliceAuth, payload: { product: "credit_plus", requested_limit_cents: 100_000 } });
+  const plusApp = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: aliceAuth, payload: { product: "credit_plus", requested_limit_cents: 80_000 } });
   assert.equal(plusApp.statusCode, 201);
-  const plusDecide = await app.inject({ method: "POST", url: `/v1/staff/credit/applications/${plusApp.json().application.id}/decide`, headers: managerAuth, payload: { action: "approve", limit_cents: 80_000 } });
-  assert.equal(plusDecide.json().status, "offered");
-  const plusAccept = await app.inject({ method: "POST", url: `/v1/credit/applications/${plusApp.json().application.id}/accept`, headers: aliceAuth });
-  assert.equal(plusAccept.statusCode, 200);
-  assert.equal(plusAccept.json().credit.product, "credit_plus");
-  assert.equal(plusAccept.json().credit.credit_limit_cents, 80_000);
-  const plusCardRes = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: plusAccept.json().credit.id, pin: "9753" } });
+  assert.equal(plusApp.json().credit.product, "credit_plus");
+  assert.equal(plusApp.json().credit.product_name, "Credit Card Plus");
+  assert.equal(plusApp.json().credit.credit_limit_cents, 80_000);
+  const plusCardRes = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: plusApp.json().credit.id, pin: "9753" } });
   assert.equal(plusCardRes.statusCode, 201);
   const plusCard = plusCardRes.json().card;
   assert.equal(plusCard.kind, "credit_plus");

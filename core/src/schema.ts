@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -167,27 +167,12 @@ CREATE TABLE IF NOT EXISTS credit_accounts (
   apr_bps int NOT NULL,
   statement_day int NOT NULL CHECK (statement_day BETWEEN 1 AND 28),
   balance_cents bigint NOT NULL DEFAULT 0,
-  product text NOT NULL DEFAULT 'credit' CHECK (product IN ('credit','credit_plus')),
+  product text NOT NULL DEFAULT 'credit' CHECK (product IN ('credit','credit_plus','business_credit','business_cashline')),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','frozen','closed')),
   opened_at timestamptz NOT NULL DEFAULT now(),
   CHECK (member_id IS NOT NULL OR corporation_id IS NOT NULL)
 );
 ALTER TABLE credit_accounts ADD COLUMN IF NOT EXISTS product text NOT NULL DEFAULT 'credit';
-
-CREATE TABLE IF NOT EXISTS credit_applications (
-  id text PRIMARY KEY,
-  member_id text NOT NULL REFERENCES members(id),
-  product text NOT NULL CHECK (product IN ('credit','credit_plus')),
-  requested_limit_cents bigint NOT NULL CHECK (requested_limit_cents > 0),
-  approved_limit_cents bigint,
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','offered','approved','declined','withdrawn')),
-  staff_note text NOT NULL DEFAULT '',
-  decided_by text,
-  decided_at timestamptz,
-  accepted_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS credit_applications_member_idx ON credit_applications(member_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS account_type_applications (
   id text PRIMARY KEY,
@@ -593,13 +578,8 @@ CREATE INDEX IF NOT EXISTS loan_payments_loan_idx ON loan_payments(loan_id, crea
 
 ALTER TABLE members ADD COLUMN IF NOT EXISTS debt_limit_override_cents bigint;
 ALTER TABLE credit_accounts DROP CONSTRAINT IF EXISTS credit_accounts_product_check;
-ALTER TABLE credit_accounts ADD CONSTRAINT credit_accounts_product_check CHECK (product IN ('credit','credit_plus','business_cashline'));
-ALTER TABLE credit_applications ALTER COLUMN member_id DROP NOT NULL;
-ALTER TABLE credit_applications ADD COLUMN IF NOT EXISTS corporation_id text REFERENCES corporations(id);
-ALTER TABLE credit_applications ADD COLUMN IF NOT EXISTS applying_member_id text REFERENCES members(id);
-ALTER TABLE credit_applications DROP CONSTRAINT IF EXISTS credit_applications_product_check;
-ALTER TABLE credit_applications ADD CONSTRAINT credit_applications_product_check CHECK (product IN ('credit','credit_plus','business_cashline'));
-CREATE INDEX IF NOT EXISTS credit_applications_corp_idx ON credit_applications(corporation_id, created_at DESC);
+ALTER TABLE credit_accounts ADD CONSTRAINT credit_accounts_product_check CHECK (product IN ('credit','credit_plus','business_credit','business_cashline'));
+DROP TABLE IF EXISTS credit_applications;
 ALTER TABLE statements DROP CONSTRAINT IF EXISTS statements_account_id_period_start_key;
 ALTER TABLE statements ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'monthly';
 ALTER TABLE statements ADD COLUMN IF NOT EXISTS title text NOT NULL DEFAULT '';

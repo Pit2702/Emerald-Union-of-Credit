@@ -4,7 +4,7 @@ local disk = require("lib.disk")
 local sync = require("lib.sync")
 local M = {}
 
-local KIND_NAMES = { debit = "Emerald Card (debit)", credit = "Credit Card", credit_plus = "CashLine" }
+local KIND_NAMES = { debit = "Emerald Card (debit)", credit = "Credit Card Classic", credit_plus = "Credit Card Plus" }
 local COLORS = { debit = "GREEN", credit = "BLUE", credit_plus = "GOLD" }
 
 local function signIn(cfg)

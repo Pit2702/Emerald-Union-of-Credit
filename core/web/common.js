@@ -100,7 +100,7 @@ const EUC = (() => {
     credit_payment: "Credit payment",
     credit_interest: "Credit interest",
     credit_late_fee: "Credit late fee",
-    credit_plus_fee: "CashLine fee",
+    credit_plus_fee: "Credit Card Plus fee",
     monthly_fee: "Monthly fee",
     cheque: "Cheque",
     cheque_clear: "Cheque cleared",
