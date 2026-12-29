@@ -100,7 +100,7 @@ const EUC = (() => {
     credit_payment: "Credit payment",
     credit_interest: "Credit interest",
     credit_late_fee: "Credit late fee",
-    credit_plus_fee: "Credit Plus fee",
+    credit_plus_fee: "CashLine fee",
     monthly_fee: "Monthly fee",
     cheque: "Cheque",
     cheque_clear: "Cheque cleared",
@@ -127,6 +127,7 @@ const EUC = (() => {
     loan_payoff: "Loan payoff",
     loan_interest: "Loan interest",
     loan_late_fee: "Loan late fee",
+    loan_pause: "Loan payment pause",
   };
 
   function formatPercent(bps) {
@@ -135,7 +136,7 @@ const EUC = (() => {
 
   function statusPill(status) {
     const text = String(status || "").replace(/_/g, " ");
-    const warn = ["frozen", "cancelled", "locked", "revoked", "overdue", "declined", "pending", "pending_review", "offered", "closed", "carried", "defaulted", "cheque_pending", "withdrawn_early", "missed"].includes(status);
+    const warn = ["frozen", "cancelled", "locked", "revoked", "overdue", "declined", "pending", "pending_review", "offered", "closed", "carried", "defaulted", "cheque_pending", "withdrawn_early", "missed", "flagged"].includes(status);
     return el("span", { class: "pill" + (warn ? " warn" : ""), text });
   }
 

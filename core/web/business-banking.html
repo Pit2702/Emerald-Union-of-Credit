@@ -6,9 +6,11 @@
 <title>Business banking | Emerald Union of Credit</title>
 <meta name="description" content="Register a corporation with the Emerald Union of Credit for a Treasury Account, officers, company cards, invoices and payroll. Choose a business sector and sell items with linked vending machines.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.9.0">
 </head>
-<body>
+<body class="site-body">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="scroll-progress" id="scroll-progress"></div>
 <div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
   <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
@@ -28,7 +30,19 @@
     <a href="/about">About</a>
   </nav>
 </div></header>
+<nav class="subnav site-quickbar" aria-label="Quick links"><div class="wrap">
+  <a href="/open">Open an account</a>
+  <a href="/personal">Personal banking</a>
+  <a href="/business-banking">Business banking</a>
+  <a href="/emerald-card">Cards & CashLine</a>
+  <a href="/borrowing">Loans & borrowing</a>
+  <a href="/rates">Rates & Fees</a>
+  <a href="/membership">Account types</a>
+  <a href="/helpdesk">HelpDesk</a>
+  <a href="/contact">Contact</a>
+</div></nav>
 
+<main id="main-content">
 <section class="pagehead"><div class="wrap">
   <p class="crumbs"><a href="/">Home</a> / Business</p>
   <h1>Business banking</h1>
@@ -46,11 +60,32 @@
       <li>Every corporation picks one business sector when it registers: Agriculture and Food, Mining and Resources, Construction and Property, Manufacturing and Crafts, Retail and Trade, Transport and Logistics, Technology and Media, Finance and Professional Services, Health and Education, or Leisure and Entertainment.</li>
     </ul>
 
+    <h2>Business loans</h2>
+    <p>A director or treasurer applies for the corporation from the Business, Loans tab in online banking.</p>
+    <ul>
+      <li>Borrow from $100 up to the business debt limit for a term of 3 to 60 months. A corporation can hold up to 5 active business loans.</li>
+      <li>The base APR is 9.99%. Higher applying officer credit scores, Century Checking applying officers and amounts over $25,000 lower it. Amounts under $2,500 and longer terms raise it. The APR is fixed on approval.</li>
+      <li>Requests up to $10,000 are approved at once when the applying officer's score is 620 or more and the limit allows. Other requests go to staff review.</li>
+      <li>The business debt limit is twice the personal limit for the applying officer's score, capped at $100,000. It counts the principal left on active business loans.</li>
+      <li>Money goes to the Treasury Account, or to a certified loan cheque printed by the applying officer at an ATM with a printer. Deposit the cheque to the Treasury Account in Business, Loans.</li>
+      <li>Monthly payments come from the Treasury Account with a 14-day grace period. A late payment adds the larger of $10 or 1% of the payment. Early payoff is free. Staff can pause payments for up to 2 months in one calendar year.</li>
+      <li>Two missed payments put the loan in default. The corporation is flagged and its Treasury Account is frozen for staff review: it can receive but cannot send. Officers' personal accounts are not frozen. A corporation needs at least one active director.</li>
+    </ul>
+
     <h2>Officers</h2>
     <p>Name the members who may act for the corporation. Officers can move treasury money, open company cards, create invoices and run payroll. Remove an officer when they step down.</p>
 
+    <h2>Business cash management and analytics</h2>
+    <p>Directors and treasurers get an Analytics tab with a 12-month cash flow chart, spending by category, a monthly breakdown, invoice collection rate, top customers, payroll, vending and debt totals. Every figure comes from the Treasury Account records.</p>
+
+    <h2>Business CashLine</h2>
+    <p>Corporations can apply for Business CashLine, a credit line up to <strong data-rate="business-cashline-max">...</strong>. A director or treasurer sends the request, staff approve it, and the corporation accepts the offer. The balance is paid from the Treasury Account. Directors and treasurers can issue company credit cards on the Business CashLine to company officers. The credit cards use gold CashLine disks.</p>
+
     <h2>Company cards</h2>
-    <p>Issue an Emerald Card on a green floppy disk against the Treasury Account for a member of staff. Each card has its own PIN and spends from the treasury up to the Business daily card limit. Freeze or cancel a card at any time.</p>
+    <p>Issue an Emerald Card on a green floppy disk against the Treasury Account, or a Business CashLine credit card on a gold disk. Each card has its own holder and PIN. Directors and treasurers can see the full card details and activity, freeze, replace, change the PIN, set daily limits, turn ExpressPay on or off, unlock and cancel company cards. Company card fees are free. Business CashLine cards spend from the corporation credit line; debit cards spend from the Treasury Account.</p>
+
+    <h2>Treasury statements</h2>
+    <p>Make a Treasury Account statement for any date range at any time from Business, Money. Download it as a PDF or CSV file, or download all activity as CSV.</p>
 
     <h2>Invoices</h2>
     <p>Create an invoice to another member, with the amount and what it is for. The member pays it from their account in online banking. Void an invoice if it was sent in error.</p>
@@ -80,16 +115,17 @@
     <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read <a href="/helpdesk">HelpDesk</a> for answers to common questions. Sign in and open HelpDesk to send a ticket to staff.</p></div></div>
   </aside>
 </section>
+</main>
 
 <footer class="footer"><div class="wrap">
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit cards and CashLine, Business CashLine, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and CashLine</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -106,7 +142,8 @@
   </div>
 </div></footer>
 
-<script src="/assets/common.js?v=12.7.0"></script>
-<script src="/assets/public.js?v=12.7.0"></script>
+<a class="back-top" href="#" aria-label="Back to top">Top</a>
+<script src="/assets/common.js?v=12.9.0"></script>
+<script src="/assets/public.js?v=12.9.0"></script>
 </body>
 </html>

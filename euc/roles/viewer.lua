@@ -132,7 +132,7 @@ local function pageRates(cfg, stats, board, health, pageNo)
   print("Card fee: " .. ui.money(r.card_fee_cents or 0))
   print("Cash advance " .. pct(r.cash_advance_fee_bps) .. " min " .. ui.money(r.cash_advance_min_fee_cents or 0))
   print("Late fee: " .. ui.money(r.credit_late_fee_cents or 0))
-  print("Credit Plus: " .. ui.money(r.credit_plus_fee_cents or 0) .. " a month")
+  print("CashLine: " .. ui.money(r.credit_plus_fee_cents or 0) .. " a month")
   print("Transfer fee: " .. pct(r.transfer_fee_bps))
   footer(stats, pageNo)
 end

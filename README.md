@@ -1,14 +1,14 @@
 # Emerald Union of Credit (EUC)
 
-A bank for a Minecraft server, built on CC:Tweaked computers. Members open checking and savings accounts under an account type, hold cards on floppy disks (debit, Credit Card and Credit Plus), take credit, personal loans and cash advances, open term deposits, keep paper cheques and printed Emerald bills, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
+A bank for a Minecraft server, built on CC:Tweaked computers. Members open checking and savings accounts under an account type, hold cards on floppy disks (debit, Credit Card and CashLine), take credit, personal loans and business loans, cash advances, open term deposits, keep paper cheques and printed Emerald bills, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 12.7.0.
+Version 12.9.0.
 
 ## Two parts
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| EUC Core | `core/` (Node.js, TypeScript, PostgreSQL) | Holds members, accounts, ledger, cards, credit, term deposits, personal loans, corporations, notes, cheques, statements. Serves the web app and the HTTP API. |
+| EUC Core | `core/` (Node.js, TypeScript, PostgreSQL) | Holds members, accounts, ledger, cards, credit, term deposits, personal and business loans, corporations, notes, cheques, statements. Serves the web app and the HTTP API. |
 | In-game client | `euc/`, `install.lua`, `manifest.lua` | CC:Tweaked Lua programs for ATM, Card Desk, cheque desk, Pocket POS, vending machine, public dashboard and Branch board computers. |
 
 See [docs/PLAN.md](docs/PLAN.md) for the agreed plan and tier numbers, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the parts fit, [docs/PROTOCOL.md](docs/PROTOCOL.md) for the HTTP API and [docs/UI.md](docs/UI.md) for the screens.
@@ -75,24 +75,25 @@ The installer checks the Core version from `/health`, downloads only the files o
 ## Features
 
 - Accounts: checking per member, with an optional savings account, double-entry ledger with a hash chain and an audit, daily interest, monthly fees on day 1.
-- Account types: Freedom Checking, Freedom Plus, Century Checking and Business ($10.99 a month for corporations). Each sets checking and savings APR, monthly fees, limits and access to Credit Plus. Members request a change in online banking; staff approve or decline it.
-- Cards on floppy disks: green disk for the Emerald Card (debit), blue for the Credit Card, gold for Credit Plus. A disk holds a random card key; the card PIN is needed for every use. A $15 card fee comes from checking each time a card is made or replaced (Credit Plus replacement is free).
+- Account types: Freedom Checking, Freedom Plus, Century Checking and Business ($10.99 a month for corporations). Each sets checking and savings APR, monthly fees, limits and access to CashLine. Members request a change in online banking; staff approve or decline it.
+- Cards on floppy disks: green disk for the Emerald Card (debit), blue for the Credit Card, gold for CashLine. A disk holds a random card key; the card PIN is needed for every use. A $15 card fee comes from checking each time a card is made or replaced (CashLine replacement is free).
 - ATM and POS: debit disk sign-in at the ATM, cash withdrawal up to the card's daily ATM limit, credit disk cash advances with a printer paying out Emerald bills (5% fee, minimum $10, interest from that day), PIN change at the ATM, member transfers with a $1 fee, Pocket POS payments with any card disk into a corporation business account, and linked vending machines that sell items by card on a touch screen.
-- Card safety and controls: 3 wrong PINs lock the card; unlock in online banking with the card PIN and account password. Daily spending and ATM withdrawal sliders per debit card up to $5,000 in steps of $100. Card details replace the dots with the full number, expiry and CVV, then hide again after 2 minutes. Locked, frozen and cancelled cards cannot get a disk. Card disks show where and when they were written.
+- Card safety and controls: 3 wrong PINs lock the card; unlock in online banking with the card PIN and account password. Daily spending limits on all cards (debit and credit), ATM withdrawal sliders on debit cards, up to $5,000 in steps of $100, and a card activity list. Card details replace the dots with the full number, expiry and CVV, then hide again after 2 minutes. Locked, frozen and cancelled cards cannot get a disk. Card disks show where and when they were written. Directors and treasurers get the same controls for company debit cards and Business CashLine credit cards, with free company card replacement.
 - Network suite for staff: every bank computer with name, location, version, corporation and self-test, "Check for updates" and "Update now" or "Update all", suspend and turn on again, "Pair again", revoke, open alerts with one-click freeze of an account or card, notice of the day, staff messages to a computer or a group, and an activity log filtered by game or web.
 - Live activity feed in online banking, an in-game activity chart per account, a leaders board that corporations can opt in to, and HelpDesk tickets at the cheque desk.
-- Credit: credit requests to staff (approve at the requested limit or offer a lower limit the member accepts or declines), monthly statements, $15 late fee, interest on unpaid balances after the due date, cash advances, a credit score from 300 to 850. Credit Plus: gold card, up to $50,000, Freedom Plus and Century Checking only, $29.99 a month from checking, priority HelpDesk, no daily cash advance limit, free card replacement.
+- Credit: credit requests to staff (approve at the requested limit or offer a lower limit the member accepts or declines), monthly statements, $15 late fee, interest on unpaid balances after the due date, cash advances, a credit score from 300 to 850. CashLine: gold card, up to $50,000 (up to $100,000 for Century Checking), Freedom Plus and Century Checking only, $29.99 a month from checking, priority HelpDesk, no daily cash advance limit, free card replacement. Staff can set or clear a maximum debt limit override for a member up to $1,000,000; the business limit is twice the personal limit, capped at $100,000.
+- Term deposits: six terms from 30 days to 3 years from $50, fixed simple daily interest, payout at maturity to savings (or checking when there is no savings), early closure penalty from interest, an optional $5 printed PDF certificate and an earnings calculator before opening.
+- Loans: personal loans ($100 to $25,000, up to 3 active, 7-day grace, $50 early payoff fee free for Century, auto decision up to the limit) and business loans for corporations (base APR 9.99%, up to 5 active, Treasury Account or certified cheque payout, 14-day grace, free early payoff, up to 2 months payment pause once a year, and default that freezes the Treasury Account only). Staff can change a payment plan on active or defaulted loans; the pending schedule is rebuilt from the next due date and payments that do not cover monthly interest are refused.
 - Cheques and bills: members write personal cheques (anyone may deposit) or certified cheques (only the named payee may deposit) at an ATM when it has a printer; staff write cheques at the cheque desk. Cheques are deposited or cancelled on the website; certified cheque funds are set aside at issue and refunded on cancel or expiry. Emerald bills come only from ATM cash withdrawals and cash advances and are redeemed on the website. The mint desk no longer prints bills.
 - Payments: multi-step transfer wizard (own account, member handle, account number) with a review step, standing payments, invoices.
-- Corporations: a required business sector from 10 general sectors, treasury account, officers, company cards, invoices, payroll, and vending machines with items, stock, sales and pickup codes.
-- Statements, receipts and invoices: branded colour PDF files (statements, a receipt for every entry, invoices), CSV statement and activity exports, and charts in online banking for balances, money in and out and spending.
-- HelpDesk: FAQ and support tickets sent to staff; Credit Plus tickets get priority.
+- Corporations: a required business sector from 10 general sectors, treasury account, officers, company debit and Business CashLine credit cards, Business CashLine up to $100,000 paid from the Treasury Account, invoices, payroll, vending machines with items, stock, sales and pickup codes, and an Analytics tab with cash flow, categories, invoices, top customers, payroll, vending, debt and cards.
+- Statements, receipts and invoices: monthly statements plus custom statements for any date range up to 10 years at any time (member accounts and business treasuries), branded colour PDF files (statements, a receipt for every entry, invoices), CSV statement and activity exports, and charts in online banking for balances, money in and out and spending.
+- HelpDesk: FAQ and support tickets sent to staff; CashLine tickets get priority.
 - Notifications: in-app list plus an email copy when `RESEND_API_KEY` and `EMAIL_FROM` are set.
 - Public dashboard and `/v1/public/stats` for monitors and web widgets.
 
 ## Limits in this release
 
-- Loans and certificates of deposit are not built yet (the `GL-LOANS` account is ready).
 - No import tool for version 10 data. Old shops, jobs, earnings and scoreboard roles are not in version 12. Vending machines in version 12 are new paired machines; old shop data is not imported.
 - Phone push notices are not built; email uses Resend.
 - The in-game roles have no automated tests in this repo. Test them on a CC:Tweaked computer before go-live.

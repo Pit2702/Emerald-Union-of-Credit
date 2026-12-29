@@ -25,7 +25,7 @@ import * as deposits from "./deposits.js";
 import * as loans from "./loans.js";
 import { BUSINESS_SECTORS } from "./sectors.js";
 
-const CORE_VERSION = "12.7.0";
+const CORE_VERSION = "12.9.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -365,6 +365,14 @@ export function buildApp(options: { db: Db; config: Config }) {
     const { id } = request.params as { id: string };
     const body = bodyOf(request);
     return { ok: true, ...(await bank.setMemberTier(db, { memberId: id, tierId: body.tier_id })) };
+  });
+
+  app.post("/v1/staff/members/:id/debt-limit", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["manager", "admin"]);
+    const { id } = request.params as { id: string };
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffSetDebtLimit(db, { memberId: id, limitCents: body.limit_cents, note: body.note, staffId: staff.id })) };
   });
 
   app.post("/v1/staff/issue", async (request) => {
@@ -730,6 +738,8 @@ export function buildApp(options: { db: Db; config: Config }) {
           credit_apr_bps: Number(await getSetting<number>(db, "credit_apr_bps", 1899)),
           credit_card_max_cents: Number(await getSetting<number>(db, "credit_card_max_cents", 500000)),
           credit_plus_max_cents: Number(await getSetting<number>(db, "credit_plus_max_cents", 5000000)),
+          credit_plus_century_max_cents: credit.CASH_LINE_CENTURY_MAX_CENTS,
+          business_cashline_max_cents: credit.BUSINESS_CASHLINE_MAX_CENTS,
           credit_plus_fee_cents: Number(await getSetting<number>(db, "credit_plus_fee_cents", 2999)),
           card_fee_cents: Number(await getSetting<number>(db, "card_fee_cents", 1500)),
           cash_advance_fee_bps: Number(await getSetting<number>(db, "cash_advance_fee_bps", 500)),
@@ -776,6 +786,12 @@ export function buildApp(options: { db: Db; config: Config }) {
     const actor = await actorOf(request);
     const member = asMember(actor);
     return { ok: true, card: await cards.getCardForMember(db, (request.params as { id: string }).id, member.id, true, config) };
+  });
+
+  app.get("/v1/cards/:id/transactions", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, transactions: await cards.listCardTransactions(db, (request.params as { id: string }).id, member.id) };
   });
 
   app.post("/v1/cards/:id/pin", async (request) => {
@@ -958,6 +974,13 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...(await deposits.listTermDeposits(db, member.id)) };
   });
 
+  app.post("/v1/deposits/quote", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    return { ok: true, ...(await deposits.quoteTermDeposit(db, { memberId: member.id, termDays: body.term_days, amountCents: body.amount_cents })) };
+  });
+
   app.post("/v1/deposits", async (request, reply) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
@@ -1137,6 +1160,14 @@ export function buildApp(options: { db: Db; config: Config }) {
     return { ok: true, ...(await statements.accountStatements(db, (request.params as { id: string }).id, member.id)) };
   });
 
+  app.post("/v1/accounts/:id/statements", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const res = await statements.createCustomStatement(db, { accountId: (request.params as { id: string }).id, memberId: member.id, startDate: body.start_date, endDate: body.end_date, title: body.title });
+    return reply.code(201).send({ ok: true, ...res });
+  });
+
   app.get("/v1/statements/:id", async (request) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
@@ -1257,6 +1288,100 @@ export function buildApp(options: { db: Db; config: Config }) {
     const member = asMember(actor);
     const res = await corps.getCorporation(db, (request.params as { id: string }).id, member.id);
     return { ok: true, corporation: res };
+  });
+
+  app.get("/v1/corporations/:id/analytics", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await corps.corpAnalytics(db, (request.params as { id: string }).id, member.id)) };
+  });
+
+  app.get("/v1/corporations/:id/credit", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await credit.listBusinessCredit(db, (request.params as { id: string }).id, member.id)) };
+  });
+
+  app.post("/v1/corporations/:id/credit/apply", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const application = await credit.applyBusinessCashLine(db, { memberId: member.id, corpId: (request.params as { id: string }).id, requestedLimitCents: body.requested_limit_cents });
+    return reply.code(201).send({ ok: true, application });
+  });
+
+  app.post("/v1/corporations/:id/credit/applications/:appId/accept", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; appId: string };
+    return { ok: true, ...(await credit.acceptBusinessCreditOffer(db, { memberId: member.id, corpId: params.id, id: params.appId, statementDay: config.statementDay })) };
+  });
+
+  app.post("/v1/corporations/:id/credit/applications/:appId/withdraw", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; appId: string };
+    return { ok: true, ...(await credit.withdrawBusinessCreditApplication(db, { memberId: member.id, corpId: params.id, id: params.appId })) };
+  });
+
+  app.post("/v1/corporations/:id/credit/pay", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    return { ok: true, ...(await credit.payBusinessCredit(db, { memberId: member.id, corpId: (request.params as { id: string }).id, creditAccountId: body.credit_account_id, fromAccount: body.from_account, amountCents: body.amount_cents, idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"] })) };
+  });
+
+  app.post("/v1/corporations/:id/credit/cards", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    const card = await corps.issueCorpCreditCard(db, config, { actorMemberId: member.id, corpId: (request.params as { id: string }).id, creditAccountId: body.credit_account_id, handle: body.handle, label: body.label, pin: body.pin });
+    return reply.code(201).send({ ok: true, card });
+  });
+
+  app.get("/v1/corporations/:id/loans", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    return { ok: true, ...(await loans.listBusinessLoans(db, (request.params as { id: string }).id, member.id)) };
+  });
+
+  app.post("/v1/corporations/:id/loans/quote", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.quoteBusinessLoan(db, { memberId: member.id, corpId: (request.params as { id: string }).id, amountCents: body.amount_cents, termMonths: body.term_months })) };
+  });
+
+  app.post("/v1/corporations/:id/loans/apply", async (request, reply) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    limit(`bizloanapply:${member.id}`, 12, 600000);
+    const body = bodyOf(request);
+    const res = await loans.applyBusinessLoan(db, { memberId: member.id, corpId: (request.params as { id: string }).id, amountCents: body.amount_cents, purpose: body.purpose, termMonths: body.term_months, payoutMethod: body.payout_method });
+    return reply.code(201).send({ ok: true, ...res });
+  });
+
+  app.post("/v1/corporations/:id/loans/:loanId/withdraw", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; loanId: string };
+    return { ok: true, ...(await loans.withdrawBusinessLoan(db, { memberId: member.id, corpId: params.id, id: params.loanId })) };
+  });
+
+  app.post("/v1/corporations/:id/loans/:loanId/payments", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    const params = request.params as { id: string; loanId: string };
+    const body = bodyOf(request);
+    const res = await loans.payBusinessLoan(db, {
+      memberId: member.id,
+      corpId: params.id,
+      loanId: params.loanId,
+      fromAccount: body.from_account,
+      amountCents: body.amount_cents,
+      idempotencyKey: body.idempotency_key ?? request.headers["idempotency-key"],
+    });
+    return { ok: true, ...res };
   });
 
   app.post("/v1/corporations/:id/officers", async (request) => {
@@ -1464,6 +1589,13 @@ export function buildApp(options: { db: Db; config: Config }) {
     const staff = asStaff(actor, ["teller", "manager", "admin"]);
     const body = bodyOf(request);
     return { ok: true, ...(await loans.staffClearLoanDefault(db, { id: (request.params as { id: string }).id, note: body.note, staffId: staff.id })) };
+  });
+
+  app.post("/v1/staff/loans/:id/pause", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await loans.staffPauseLoan(db, { id: (request.params as { id: string }).id, months: body.months, note: body.note, staffId: staff.id })) };
   });
 
   app.post("/v1/staff/notes", async (request) => {

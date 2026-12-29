@@ -1,7 +1,7 @@
 (function () {
   const { api, el, clear, formatMoney, formatDate, parseDollars, setMsg, kindLabel, formatPercent, statusPill } = EUC;
 
-  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "Credit Plus" };
+  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "CashLine" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let staff = null;
@@ -151,6 +151,7 @@
         memberLine("Status", data.member.status),
         memberLine("Email", data.member.email || "None"),
         memberLine("Credit score", String(data.member.credit_score)),
+        memberLine("Debt limit override", data.member.debt_limit_override_cents ? formatMoney(data.member.debt_limit_override_cents) : "None (credit score limit applies)"),
         memberLine("Two-step sign-in", data.member.totp_activated ? "On" : "Off"),
         memberLine("Member since", formatDate(data.member.created_at))));
 
@@ -240,6 +241,43 @@
                 await api("/v1/staff/members/" + encodeURIComponent(data.member.id) + "/tier", { method: "POST", body: { tier_id: tierSelect.value } });
                 await openMember(data.member.id);
                 setMsg(memberDetailMsg, "Account type updated.", "ok");
+              } catch (e) {
+                setMsg(msg, e.message, "error");
+                button.disabled = false;
+              }
+            },
+          })),
+        msg));
+    }
+
+    if (canManage()) {
+      const limitInput = el("input", { inputmode: "decimal", placeholder: "e.g. 50000.00", value: data.member.debt_limit_override_cents ? (data.member.debt_limit_override_cents / 100).toFixed(2) : "", style: "max-width: 180px;" });
+      const limitNote = el("input", { placeholder: "Note for the member (optional)", maxlength: "300" });
+      const msg = el("p", { class: "msg" });
+      box.append(el("div", { class: "field" },
+        el("label", { text: "Maximum debt override (based on credit score by default)" }),
+        el("p", { class: "hint", text: "Leave empty to use the credit score limit. An override sets the personal debt limit and the business debt limit (twice the personal limit, capped at $100,000)." }),
+        el("div", { class: "row" },
+          el("div", { class: "field" }, limitInput),
+          el("div", { class: "field grow" }, limitNote),
+          el("button", {
+            class: "btn small", type: "button", text: "Save debt limit",
+            onclick: async (event) => {
+              const button = event.currentTarget;
+              setMsg(msg, "");
+              let body = { note: limitNote.value.trim() };
+              if (limitInput.value.trim()) {
+                const cents = parseDollars(limitInput.value);
+                if (cents === null || cents <= 0) { setMsg(msg, "Enter a valid limit like 50000.00, or leave it empty to clear the override.", "error"); return; }
+                body.limit_cents = cents;
+              } else {
+                body.limit_cents = null;
+              }
+              button.disabled = true;
+              try {
+                const out = await api("/v1/staff/members/" + encodeURIComponent(data.member.id) + "/debt-limit", { method: "POST", body });
+                await openMember(data.member.id);
+                setMsg(memberDetailMsg, out.debt_limit_override ? "Debt limit override saved. Personal limit " + out.debt_limit + ", business limit " + out.business_debt_limit + "." : "Debt limit override cleared. The credit score limit applies again.", "ok");
               } catch (e) {
                 setMsg(msg, e.message, "error");
                 button.disabled = false;
@@ -339,8 +377,9 @@
         return;
       }
       for (const app of res.applications) {
+        const applicant = app.product === "business_cashline" ? (app.corporation_name || app.corporation_id || "Corporation") + " / @" + (app.applying_handle || "officer") : "@" + (app.handle || app.member_id);
         const row = el("div", { class: "history-row" },
-          el("div", { class: "what" }, "@" + (app.handle || app.member_id) + " - " + app.product_name + " - asked for " + app.requested_limit, " ", statusPill(app.status)),
+          el("div", { class: "what" }, applicant + " - " + app.product_name + " - asked for " + app.requested_limit, " ", statusPill(app.status)),
           el("div", { class: "meta", text: app.id + " / " + formatDate(app.created_at) + (app.approved_limit ? " / Offered or approved: " + app.approved_limit : "") + (app.staff_note ? " / Note: " + app.staff_note : "") }));
         if (app.status === "pending" && canTell()) {
           const limitInput = el("input", { inputmode: "decimal", placeholder: "Lower limit (optional)", style: "max-width: 180px;" });
@@ -415,13 +454,16 @@
       const status = document.getElementById("loans-status").value;
       const res = await api("/v1/staff/loans" + (status ? "?status=" + encodeURIComponent(status) : ""));
       if (!res.loans.length) {
-        box.append(el("p", { class: "muted small", text: "No personal loans." }));
+        box.append(el("p", { class: "muted small", text: "No loans." }));
         return;
       }
       const rows = el("tbody");
       for (const l of res.loans) {
+        const borrower = l.product === "business"
+          ? el("td", {}, l.corporation_name || l.corporation_id, el("div", { class: "muted small", text: "@" + (l.applying_handle || "unknown") + " / business / " + l.id }))
+          : el("td", {}, "@" + (l.handle || l.member_id), el("div", { class: "muted small", text: "personal / " + l.id }));
         rows.append(el("tr", {},
-          el("td", {}, "@" + (l.handle || l.member_id), el("div", { class: "muted small", text: l.id })),
+          borrower,
           el("td", { class: "num", text: l.principal }),
           el("td", { class: "num", text: l.balance_left }),
           el("td", {}, l.apr_percent, el("div", { class: "muted small", text: l.term_months + " months" })),
@@ -431,7 +473,7 @@
           el("td", {}, el("button", { class: "btn small", type: "button", text: "Open", onclick: () => openLoanDetail(l.id) }))));
       }
       box.append(el("div", { class: "table-wrap" }, el("table", {},
-        el("thead", {}, el("tr", {}, el("th", { text: "Member" }), el("th", { class: "num", text: "Approved" }), el("th", { class: "num", text: "Balance" }), el("th", { text: "APR / Term" }), el("th", { class: "num", text: "Monthly" }), el("th", { text: "Next due" }), el("th", { text: "Status" }), el("th", { text: "" }))), rows)));
+        el("thead", {}, el("tr", {}, el("th", { text: "Borrower" }), el("th", { class: "num", text: "Approved" }), el("th", { class: "num", text: "Balance" }), el("th", { text: "APR / Term" }), el("th", { class: "num", text: "Monthly" }), el("th", { text: "Next due" }), el("th", { text: "Status" }), el("th", { text: "" }))), rows)));
       setMsg(msg, "");
     } catch (e) {
       setMsg(msg, e.message, "error");
@@ -445,12 +487,14 @@
     try {
       const res = await api("/v1/staff/loans/" + encodeURIComponent(id));
       const l = res.loan;
+      const isBusiness = l.product === "business";
+      const borrowerName = isBusiness ? (l.corporation_name || l.corporation_id) + " (@" + (l.applying_handle || "unknown") + ")" : "@" + (l.handle || l.member_id);
       const panel = el("section", { class: "notice" },
         el("div", { class: "summary", style: "margin-bottom: 8px;" },
-          el("h3", {}, "@" + (l.handle || l.member_id) + " / " + l.id + " ", statusPill(l.status)),
+          el("h3", {}, borrowerName + " / " + l.id + " ", statusPill(l.status)),
           el("button", { class: "btn ghost small", type: "button", text: "Close detail", onclick: () => clear(box) })),
         el("div", { class: "quickfacts" },
-          el("span", {}, el("strong", { text: String(res.credit_score) }), "Credit score"),
+          el("span", {}, el("strong", { text: String(res.credit_score) }), isBusiness ? "Applying officer score" : "Credit score"),
           el("span", {}, el("strong", { text: l.principal }), "Approved amount"),
           el("span", {}, el("strong", { text: l.balance_left }), "Balance left"),
           el("span", {}, el("strong", { text: l.apr_percent }), "APR / " + l.term_months + " months"),
@@ -460,7 +504,7 @@
           el("span", {}, el("strong", { text: l.fees }), "Fees owed"),
           el("span", {}, el("strong", { text: String(l.on_time_payments) }), "On-time"),
           el("span", {}, el("strong", { text: String(l.missed_payments) }), "Missed")),
-        el("p", { class: "small", text: "Purpose: " + l.purpose + " / Payout: " + l.payout_method + " / Opened " + formatDate(l.opened_at) + (l.next_due_date ? " / Next due " + l.next_due_date : "") + (l.staff_note ? " / Staff note: " + l.staff_note : "") + (l.plan_note ? " / Payment plan: " + l.plan_note : "") + " / Member status: " + (res.member_status || "unknown") + "." }));
+        el("p", { class: "small", text: l.product_name + " / Purpose: " + l.purpose + " / Payout: " + l.payout_method_label + (isBusiness ? " / Applying officer: @" + (l.applying_handle || "unknown") : "") + " / Opened " + formatDate(l.opened_at) + (l.next_due_date ? " / Next due " + l.next_due_date : "") + (l.staff_note ? " / Staff note: " + l.staff_note : "") + (l.plan_note ? " / Payment plan: " + l.plan_note : "") + (isBusiness && l.payments_paused_this_year ? " / Paused " + l.payments_paused_this_year + " month(s) in " + l.pause_year : "") + " / " + (isBusiness ? "Officer status: " : "Member status: ") + (res.member_status || "unknown") + (isBusiness ? " / Corporation status: " + (res.corporation_status || "unknown") + (res.corporation_flagged ? " (flagged)" : "") : "") + "." }));
       const detailMsg = el("p", { class: "msg", role: "status" });
       const refreshAll = async (text) => { await loadLoans(); await openLoanDetail(id); setMsg(msg, text, "ok"); };
       if (canTell()) {
@@ -468,7 +512,7 @@
           const amountInput = el("input", { inputmode: "decimal", value: (l.principal_cents / 100).toFixed(2), style: "max-width: 160px;" });
           const noteInput = el("input", { placeholder: "Decision note (optional)", maxlength: "300" });
           panel.append(el("h3", { style: "margin-top: 10px;", text: "Decide this request" }),
-            el("p", { class: "hint", text: "Approve the requested amount or a lower amount within the member debt limit. A lower amount must be at least $100. Decline with an optional note for the member." }),
+            el("p", { class: "hint", text: "Approve the requested amount or a lower amount within the debt limit. A lower amount must be at least $100. Decline with an optional note for the borrower." }),
             el("div", { class: "row" },
               el("div", { class: "field" }, el("label", { text: "Approve amount (dollars)" }), amountInput),
               el("div", { class: "field grow" }, el("label", { text: "Note" }), noteInput),
@@ -507,14 +551,38 @@
                 setMsg(detailMsg, "");
                 const cents = parseDollars(planInput.value);
                 if (cents === null || cents <= 0) { setMsg(detailMsg, "Enter an amount like 25.00.", "error"); return; }
-                try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/payment-plan", { method: "POST", body: { payment_cents: cents, note: "Changed by staff" } }); await refreshAll("Payment plan saved."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+                try { const out = await api("/v1/staff/loans/" + encodeURIComponent(id) + "/payment-plan", { method: "POST", body: { payment_cents: cents, note: "Changed by staff" } }); await refreshAll("Payment plan saved. " + out.remaining_payments + " payments left, last due " + (out.final_due_date || "not set") + "."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
               } })));
+          if (isBusiness) {
+            const pauseSelect = el("select", {}, el("option", { value: "1", text: "1 month" }), el("option", { value: "2", text: "2 months" }));
+            const pauseNote = el("input", { placeholder: "Pause note (optional)", maxlength: "300" });
+            panel.append(el("h3", { style: "margin-top: 10px;", text: "Pause payments" }),
+              el("p", { class: "hint", text: "Move every remaining payment date later by 1 or 2 months. A business loan can pause at most 2 months in one calendar year. Paused this year: " + l.payments_paused_this_year + (l.pause_year ? " in " + l.pause_year : "") + "." }),
+              el("div", { class: "row" },
+                el("div", { class: "field" }, el("label", { text: "Pause length" }), pauseSelect),
+                el("div", { class: "field grow" }, el("label", { text: "Note" }), pauseNote),
+                el("button", { class: "btn ghost small", type: "button", text: "Pause payments", onclick: async () => {
+                  setMsg(detailMsg, "");
+                  try { const out = await api("/v1/staff/loans/" + encodeURIComponent(id) + "/pause", { method: "POST", body: { months: Number(pauseSelect.value), note: pauseNote.value.trim() } }); await refreshAll("Payments paused. Next due date " + (out.next_due_date || "not set") + "."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+                } })));
+          }
         }
         if (l.status === "defaulted") {
-          panel.append(el("h3", { style: "margin-top: 10px;", text: "Default review" }),
-            el("p", { class: "hint", text: "Clear the default after staff review. This returns the loan to active and opens the member checking and savings accounts. The next missed payment can put the loan in default again." }),
-            el("button", { class: "btn danger small", type: "button", text: "Clear default and reopen accounts", onclick: async () => {
-              if (!window.confirm("Clear the default on loan " + id + " and reopen the member accounts?")) return;
+          const fixInput = el("input", { inputmode: "decimal", value: (l.payment_cents / 100).toFixed(2), style: "max-width: 150px;" });
+          panel.append(el("h3", { style: "margin-top: 10px;", text: "Change the payment plan" }),
+            el("p", { class: "hint", text: "Set a new monthly payment. The remaining schedule is rebuilt from the next due date to the final payment. The payment must cover the monthly interest." }),
+            el("div", { class: "row" },
+              el("div", { class: "field" }, el("label", { text: "Monthly payment (dollars)" }), fixInput),
+              el("button", { class: "btn ghost small", type: "button", text: "Save payment plan", onclick: async () => {
+                setMsg(detailMsg, "");
+                const cents = parseDollars(fixInput.value);
+                if (cents === null || cents <= 0) { setMsg(detailMsg, "Enter an amount like 25.00.", "error"); return; }
+                try { const out = await api("/v1/staff/loans/" + encodeURIComponent(id) + "/payment-plan", { method: "POST", body: { payment_cents: cents, note: "Changed by staff" } }); await refreshAll("Payment plan saved. " + out.remaining_payments + " payments left, last due " + (out.final_due_date || "not set") + "."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
+              } })),
+            el("h3", { style: "margin-top: 10px;", text: "Default review" }),
+            el("p", { class: "hint", text: isBusiness ? "Clear the default after staff review. This returns the loan to active, removes the corporation flag and opens the Treasury Account. Officers' personal accounts were not frozen. The next missed payment can put the loan in default again." : "Clear the default after staff review. This returns the loan to active and opens the member checking and savings accounts. The next missed payment can put the loan in default again." }),
+            el("button", { class: "btn danger small", type: "button", text: isBusiness ? "Clear default and reopen Treasury Account" : "Clear default and reopen accounts", onclick: async () => {
+              if (!window.confirm("Clear the default on loan " + id + (isBusiness ? " and reopen the Treasury Account?" : " and reopen the member accounts?"))) return;
               setMsg(detailMsg, "");
               try { await api("/v1/staff/loans/" + encodeURIComponent(id) + "/clear-default", { method: "POST", body: { note: "Reviewed by staff" } }); await refreshAll("Default cleared. Loan " + id + " is active again."); } catch (e) { setMsg(detailMsg, e.message, "error"); }
             } }));

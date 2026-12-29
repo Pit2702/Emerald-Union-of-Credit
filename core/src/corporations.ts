@@ -5,7 +5,7 @@ import { post } from "./ledger.js";
 import { getTier } from "./tiers.js";
 import { notify } from "./notifications.js";
 import { accountView, accountInsights, accountHistory, newAccountId, transfer, type AccountRow } from "./bank.js";
-import { createCard, cardDetail, cardView, type CardRow } from "./cards.js";
+import { createCard, cardDetail, cardView, CARD_KIND_NAMES, type CardRow } from "./cards.js";
 import { addEvent } from "./events.js";
 import { requireSector, sectorName } from "./sectors.js";
 
@@ -99,6 +99,7 @@ export async function corpDetail(q: Queryable, corpId: string) {
     sector_name: sectorName(corp.sector),
     tier_id: corp.tier_id,
     status: corp.status,
+    flagged: Boolean((corp as unknown as { flagged?: boolean }).flagged),
     public_leaderboard: Boolean(corp.public_leaderboard),
     created_at: corp.created_at,
     treasury: accountView(treasury),
@@ -177,8 +178,8 @@ export async function addOfficer(db: Db, input: { actorMemberId: string; corpId:
 }
 
 async function ensureAnotherDirector(q: Queryable, corpId: string, excludedMemberId: string): Promise<void> {
-  const rows = await q.query<{ count: string }>("SELECT COUNT(*) AS count FROM corporation_officers WHERE corporation_id = $1 AND role = 'director' AND member_id <> $2", [corpId, excludedMemberId]);
-  if (Number(rows.rows[0]?.count ?? 0) === 0) fail("last_director", "A corporation needs at least one director", 409);
+  const rows = await q.query<{ count: string }>("SELECT COUNT(*) AS count FROM corporation_officers o JOIN members m ON m.id = o.member_id WHERE o.corporation_id = $1 AND o.role = 'director' AND o.member_id <> $2 AND m.status = 'active'", [corpId, excludedMemberId]);
+  if (Number(rows.rows[0]?.count ?? 0) === 0) fail("last_director", "A corporation needs at least one active director", 409);
 }
 
 export async function removeOfficer(db: Db, input: { actorMemberId: string; corpId: string; memberId: string }) {
@@ -212,6 +213,115 @@ export async function corpTransfer(
     corporationId: corp.id,
     now: input.now,
   });
+}
+
+export async function issueCorpCreditCard(
+  db: Db,
+  config: Config,
+  input: { actorMemberId: string; corpId: string; creditAccountId?: unknown; handle?: unknown; pin?: unknown; label?: unknown },
+) {
+  if (!/^\d{4}$/.test(String(input.pin ?? ""))) fail("invalid", "PIN must be 4 digits");
+  return db.tx(async (q) => {
+    const corp = await requireOfficer(q, input.corpId, input.actorMemberId, ["director", "treasurer"]);
+    const handle = String(input.handle ?? "").trim().replace(/^@/, "").toLowerCase();
+    const target = await q.query<{ id: string }>("SELECT id FROM members WHERE handle = $1 AND status = 'active'", [handle]);
+    if (!target.rows[0]) fail("member_not_found", "No active member with that handle", 404);
+    const creditRows = await q.query<{ id: string; corporation_id: string | null; status: string; product: string }>("SELECT id, corporation_id, status, product FROM credit_accounts WHERE id = $1", [String(input.creditAccountId ?? "")]);
+    const credit = creditRows.rows[0];
+    if (!credit || credit.corporation_id !== corp.id) fail("account_not_found", "Business CashLine account not found", 404);
+    if (credit.status !== "active") fail("account_frozen", "This Business CashLine account is not active", 403);
+    const kind = credit.product === "credit" ? "credit" : "credit_plus";
+    const card = await createCard(q, config, {
+      kind,
+      memberId: target.rows[0].id,
+      creditAccountId: credit.id,
+      corporationId: corp.id,
+      label: input.label ? String(input.label) : `${corp.name} ${CARD_KIND_NAMES[kind]}`,
+      pin: String(input.pin),
+      feeWaived: true,
+    });
+    await notify(q, target.rows[0].id, "corp_card", "Company credit card issued", `${corp.name} gave you a ${CARD_KIND_NAMES[kind]} card ending ${card.last4} on its Business CashLine.`);
+    return { ...cardDetail(config, card), holder_handle: handle };
+  });
+}
+
+export async function corpAnalytics(db: Db, corpId: string, memberId: string) {
+  await requireOfficer(db, corpId, memberId, ["director", "treasurer", "employee"]);
+  const corp = await corpRow(db, corpId);
+  const insights = await accountInsights(db, corp.treasury_account_id);
+  const months = await db.query<{ month: string; inflow: string; outflow: string; fees: string; count: string }>(
+    "WITH months AS (SELECT generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') AS month) SELECT to_char(m.month, 'YYYY-MM') AS month, COALESCE(SUM(CASE WHEN e.amount_cents > 0 THEN e.amount_cents ELSE 0 END), 0) AS inflow, COALESCE(SUM(CASE WHEN e.amount_cents < 0 THEN -e.amount_cents ELSE 0 END), 0) AS outflow, 0 AS fees, COUNT(e.id) AS count FROM months m LEFT JOIN ledger_entries e ON e.account_id = $1 AND e.created_at >= m.month AND e.created_at < m.month + interval '1 month' GROUP BY m.month ORDER BY m.month",
+    [corp.treasury_account_id],
+  );
+  const invoices = await db.query<{ status: string; count: string; total: string; overdue: string }>(
+    "SELECT status, COUNT(*) AS count, COALESCE(SUM(amount_cents), 0) AS total, COALESCE(SUM(CASE WHEN status = 'open' AND due_at IS NOT NULL AND due_at < now() THEN amount_cents ELSE 0 END), 0) AS overdue FROM invoices WHERE corporation_id = $1 GROUP BY status",
+    [corpId],
+  );
+  const customers = await db.query<{ handle: string | null; count: string; total: string }>(
+    "SELECT m.handle, COUNT(*) AS count, COALESCE(SUM(i.amount_cents), 0) AS total FROM invoices i LEFT JOIN members m ON m.id = i.customer_member_id WHERE i.corporation_id = $1 GROUP BY m.handle ORDER BY total DESC LIMIT 8",
+    [corpId],
+  );
+  const payroll = await db.query<{ runs: string; total: string; people: string }>(
+    "SELECT COUNT(*) AS runs, COALESCE(SUM(total_cents), 0) AS total, COALESCE(SUM(recipient_count), 0) AS people FROM payroll_runs WHERE corporation_id = $1",
+    [corpId],
+  );
+  const loans = await db.query<{ total: string; count: string }>(
+    "SELECT COALESCE(SUM(balance_cents), 0) AS total, COUNT(*) AS count FROM loans WHERE corporation_id = $1 AND product = 'business' AND status IN ('active','defaulted','cheque_pending')",
+    [corpId],
+  );
+  const credit = await db.query<{ limit_total: string; balance_total: string }>(
+    "SELECT COALESCE(SUM(credit_limit_cents), 0) AS limit_total, COALESCE(SUM(balance_cents), 0) AS balance_total FROM credit_accounts WHERE corporation_id = $1 AND status = 'active'",
+    [corpId],
+  );
+  const vending = await db.query<{ total: string; count: string }>(
+    "SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS count FROM vending_sales WHERE corporation_id = $1",
+    [corpId],
+  );
+  const cards = await db.query<{ active: string; frozen: string; cancelled: string }>(
+    "SELECT COUNT(*) FILTER (WHERE status = 'active') AS active, COUNT(*) FILTER (WHERE status = 'frozen') AS frozen, COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled FROM cards WHERE corporation_id = $1",
+    [corpId],
+  );
+  const monthRows = months.rows.map((r) => {
+    const inflow = Number(r.inflow);
+    const outflow = Number(r.outflow);
+    return { month: r.month, label: r.month.slice(5) + "/" + r.month.slice(2, 4), inflow_cents: inflow, inflow: formatMoney(inflow), outflow_cents: outflow, outflow: formatMoney(outflow), net_cents: inflow - outflow, net: formatMoney(inflow - outflow), count: Number(r.count) };
+  });
+  const totalIn = monthRows.reduce((s, m) => s + m.inflow_cents, 0);
+  const totalOut = monthRows.reduce((s, m) => s + m.outflow_cents, 0);
+  const invSummary = { open: { count: 0, cents: 0 }, paid: { count: 0, cents: 0 }, void: { count: 0, cents: 0 }, overdue_cents: 0 };
+  for (const row of invoices.rows) {
+    const key = row.status === "open" ? "open" : row.status === "paid" ? "paid" : "void";
+    invSummary[key].count = Number(row.count);
+    invSummary[key].cents = Number(row.total);
+    if (key === "open") invSummary.overdue_cents = Number(row.overdue);
+  }
+  const pay = payroll.rows[0];
+  return {
+    corporation: { id: corp.id, name: corp.name, registration: corp.registration, sector: corp.sector, sector_name: sectorName(corp.sector), status: corp.status },
+    treasury_balance_cents: insights.account.balance_cents,
+    treasury_balance: insights.account.balance,
+    months: monthRows,
+    totals: {
+      inflow_cents: totalIn, inflow: formatMoney(totalIn), outflow_cents: totalOut, outflow: formatMoney(totalOut), net_cents: totalIn - totalOut, net: formatMoney(totalIn - totalOut),
+      categories: insights.categories, entry_count: monthRows.reduce((s, m) => s + m.count, 0),
+    },
+    invoices: {
+      open_count: invSummary.open.count, open_cents: invSummary.open.cents, open: formatMoney(invSummary.open.cents),
+      paid_count: invSummary.paid.count, paid_cents: invSummary.paid.cents, paid: formatMoney(invSummary.paid.cents),
+      void_count: invSummary.void.count, void_cents: invSummary.void.cents, void: formatMoney(invSummary.void.cents),
+      overdue_cents: invSummary.overdue_cents, overdue: formatMoney(invSummary.overdue_cents),
+      collection_rate: invSummary.open.cents + invSummary.paid.cents > 0 ? Math.round((invSummary.paid.cents / (invSummary.open.cents + invSummary.paid.cents)) * 100) : 0,
+    },
+    top_customers: customers.rows.map((c) => ({ handle: c.handle, count: Number(c.count), total_cents: Number(c.total), total: formatMoney(Number(c.total)) })),
+    payroll: { runs: Number(pay?.runs ?? 0), total_cents: Number(pay?.total ?? 0), total: formatMoney(Number(pay?.total ?? 0)), people: Number(pay?.people ?? 0) },
+    debt: {
+      loans_cents: Number(loans.rows[0]?.total ?? 0), loans: formatMoney(Number(loans.rows[0]?.total ?? 0)), loan_count: Number(loans.rows[0]?.count ?? 0),
+      credit_limit_cents: Number(credit.rows[0]?.limit_total ?? 0), credit_limit: formatMoney(Number(credit.rows[0]?.limit_total ?? 0)),
+      credit_balance_cents: Number(credit.rows[0]?.balance_total ?? 0), credit_balance: formatMoney(Number(credit.rows[0]?.balance_total ?? 0)),
+    },
+    vending: { sales_cents: Number(vending.rows[0]?.total ?? 0), sales: formatMoney(Number(vending.rows[0]?.total ?? 0)), count: Number(vending.rows[0]?.count ?? 0) },
+    cards: { active: Number(cards.rows[0]?.active ?? 0), frozen: Number(cards.rows[0]?.frozen ?? 0), cancelled: Number(cards.rows[0]?.cancelled ?? 0) },
+  };
 }
 
 export async function issueCorpCard(

@@ -14,6 +14,8 @@ export interface StatementRow {
   opening_cents: string;
   closing_cents: string;
   generated_at: string;
+  kind?: string;
+  title?: string;
 }
 
 export function statementView(row: StatementRow) {
@@ -22,6 +24,8 @@ export function statementView(row: StatementRow) {
   return {
     id: row.id,
     account_id: row.account_id,
+    kind: row.kind ?? "monthly",
+    title: row.title ?? "",
     period_start: row.period_start,
     period_end: row.period_end,
     opening_cents: opening,
@@ -49,11 +53,45 @@ export async function canViewAccount(q: Queryable, account: AccountRow, memberId
   return false;
 }
 
-const SELECT_STATEMENT = "SELECT id, account_id, period_start::text AS period_start, period_end::text AS period_end, opening_cents, closing_cents, generated_at FROM statements";
+const SELECT_STATEMENT = "SELECT id, account_id, kind, title, period_start::text AS period_start, period_end::text AS period_end, opening_cents, closing_cents, generated_at FROM statements";
 
 export async function listStatements(q: Queryable, accountId: string) {
-  const rows = await q.query<StatementRow>(`${SELECT_STATEMENT} WHERE account_id = $1 ORDER BY period_start DESC`, [accountId]);
+  const rows = await q.query<StatementRow>(`${SELECT_STATEMENT} WHERE account_id = $1 ORDER BY generated_at DESC, period_start DESC`, [accountId]);
   return rows.rows.map(statementView);
+}
+
+function validDate(value: unknown, name: string): string {
+  const text = String(value ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(new Date(`${text}T00:00:00.000Z`).getTime()) || new Date(`${text}T00:00:00.000Z`).toISOString().slice(0, 10) !== text) fail("invalid", `Enter a valid ${name} date`);
+  return text;
+}
+
+export async function createCustomStatement(db: Db, input: { accountId: string; memberId: string; startDate?: unknown; endDate?: unknown; title?: unknown; now?: Date }) {
+  const now = input.now ?? new Date();
+  const today = now.toISOString().slice(0, 10);
+  const start = validDate(input.startDate ?? today, "start");
+  const end = validDate(input.endDate ?? today, "end");
+  if (start > end) fail("invalid", "The start date must be on or before the end date");
+  if (end > today) fail("invalid", "The end date cannot be in the future");
+  if ((new Date(`${end}T00:00:00.000Z`).getTime() - new Date(`${start}T00:00:00.000Z`).getTime()) / 86400000 > 3660) fail("invalid", "A statement can cover at most 10 years");
+  const title = String(input.title ?? "").trim().slice(0, 80);
+  return db.tx(async (q) => {
+    const account = await accountRow(q, input.accountId);
+    if (!(await canViewAccount(q, account, input.memberId))) fail("forbidden", "That account is not yours", 403);
+    const startIso = `${start}T00:00:00.000Z`;
+    const endExclusive = new Date(`${end}T00:00:00.000Z`);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    const endIso = endExclusive.toISOString();
+    const openingRows = await q.query<{ total: string }>("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM ledger_entries WHERE account_id = $1 AND created_at < $2", [account.id, startIso]);
+    const movementRows = await q.query<{ total: string; count: string }>("SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS count FROM ledger_entries WHERE account_id = $1 AND created_at >= $2 AND created_at < $3", [account.id, startIso, endIso]);
+    const opening = Number(openingRows.rows[0]?.total ?? 0);
+    const movement = Number(movementRows.rows[0]?.total ?? 0);
+    const closing = opening + movement;
+    const id = newId("STM", 6);
+    const inserted = await q.query<StatementRow>("INSERT INTO statements (id, account_id, period_start, period_end, opening_cents, closing_cents, generated_at, kind, title) VALUES ($1,$2,$3,$4,$5,$6,$7,'custom',$8) RETURNING id, account_id, kind, title, period_start::text AS period_start, period_end::text AS period_end, opening_cents, closing_cents, generated_at", [id, account.id, start, end, opening, closing, now, title]);
+    await notify(q, input.memberId, "statement", "Statement ready", `Your statement for ${account.name} (${account.id}) from ${start} to ${end} is ready. Closing balance ${formatMoney(closing)}, ${movementRows.rows[0]?.count ?? 0} entries.`);
+    return { statement: statementView(inserted.rows[0]), account: accountView(account) };
+  });
 }
 
 export async function accountForMember(q: Queryable, accountId: string, memberId: string): Promise<AccountRow> {
@@ -80,7 +118,9 @@ export async function accountStatements(db: Db, accountId: string, memberId: str
 
 async function entriesFor(q: Queryable, statement: StatementRow) {
   const start = `${statement.period_start}T00:00:00.000Z`;
-  const end = new Date(`${statement.period_end}T00:00:00.000Z`).toISOString();
+  const endDate = new Date(`${statement.period_end}T00:00:00.000Z`);
+  if (statement.kind === "custom") endDate.setUTCDate(endDate.getUTCDate() + 1);
+  const end = endDate.toISOString();
   const rows = await q.query<{ id: string; tx_id: string; created_at: string; kind: string; memo: string; amount_cents: string }>(
     "SELECT e.id, e.tx_id, e.created_at, t.kind, t.memo, e.amount_cents FROM ledger_entries e JOIN ledger_tx t ON t.seq = e.tx_seq WHERE e.account_id = $1 AND e.created_at >= $2 AND e.created_at < $3 ORDER BY e.id ASC",
     [statement.account_id, start, end],
@@ -126,7 +166,8 @@ export async function statementCsv(db: Db, statementId: string, memberId: string
   for (const e of detail.entries) {
     lines.push([e.created_at, e.tx_id, csvCell(e.kind), csvCell(e.memo ?? ""), csvMoney(e.amount_cents), csvMoney(e.balance_after_cents)].join(","));
   }
-  return { filename: `euc-statement-${detail.statement.period_start.slice(0, 7)}-${detail.account.id}.csv`, csv: lines.join("\n") + "\n" };
+  const stamp = detail.statement.kind === "custom" ? detail.statement.period_start : detail.statement.period_start.slice(0, 7);
+  return { filename: `euc-statement-${stamp}-${detail.account.id}${detail.statement.kind === "custom" ? "-custom" : ""}.csv`, csv: lines.join("\n") + "\n" };
 }
 
 export async function runMonthlyStatements(db: Db, now = new Date()) {
@@ -175,7 +216,7 @@ const KIND_LABELS: Record<string, string> = {
   credit_payment: "Credit payment",
   credit_interest: "Credit interest",
   credit_late_fee: "Credit late fee",
-  credit_plus_fee: "Credit Plus fee",
+  credit_plus_fee: "CashLine fee",
   monthly_fee: "Monthly fee",
   note_issue: "Emerald bill issued",
   note_redeem: "Emerald bill redeemed",
@@ -214,7 +255,7 @@ export async function statementPdf(db: Db, statementId: string, memberId: string
   const st = detail.statement;
   const account = await accountRow(db, st.account_id);
   const holder = await holderOf(db, account);
-  const doc = new PdfDoc(`EUC statement ${st.period_start.slice(0, 7)} ${st.account_id}`);
+  const doc = new PdfDoc(`EUC statement ${st.period_start} ${st.account_id}`);
   const left = 44;
   const right = 551;
   const startPage = () => {
@@ -295,7 +336,8 @@ export async function statementPdf(db: Db, statementId: string, memberId: string
   doc.text(left + 10, y + 4, "Every figure in this statement comes from the EUC ledger. Each posting is hash chained.", { size: 8, color: COLORS.ink });
   doc.text(left + 10, y + 17, "Questions? Open HelpDesk in EUC Online Banking.", { size: 8, color: COLORS.muted });
   doc.brandFooter("Emerald Union of Credit / statement " + st.id);
-  return { filename: `euc-statement-${st.period_start.slice(0, 7)}-${detail.account.id}.pdf`, pdf: doc.finish() };
+  const stamp = st.kind === "custom" ? st.period_start : st.period_start.slice(0, 7);
+  return { filename: `euc-statement-${stamp}-${detail.account.id}${st.kind === "custom" ? "-custom" : ""}.pdf`, pdf: doc.finish() };
 }
 
 export async function receiptPdf(db: Db, entryId: number, memberId: string): Promise<{ filename: string; pdf: Buffer }> {

@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Personal banking | Emerald Union of Credit</title>
-<meta name="description" content="Freedom Checking, Freedom Plus, Century Checking and savings, the Emerald Card, credit and Credit Plus, cheques and Emerald bills for members of the Emerald Union of Credit.">
+<meta name="description" content="Freedom Checking, Freedom Plus, Century Checking and savings, the Emerald Card, credit and CashLine, cheques and Emerald bills for members of the Emerald Union of Credit.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.9.0">
 </head>
-<body>
+<body class="site-body">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="scroll-progress" id="scroll-progress"></div>
 <div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
   <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
@@ -28,7 +30,19 @@
     <a href="/about">About</a>
   </nav>
 </div></header>
+<nav class="subnav site-quickbar" aria-label="Quick links"><div class="wrap">
+  <a href="/open">Open an account</a>
+  <a href="/personal">Personal banking</a>
+  <a href="/business-banking">Business banking</a>
+  <a href="/emerald-card">Cards & CashLine</a>
+  <a href="/borrowing">Loans & borrowing</a>
+  <a href="/rates">Rates & Fees</a>
+  <a href="/membership">Account types</a>
+  <a href="/helpdesk">HelpDesk</a>
+  <a href="/contact">Contact</a>
+</div></nav>
 
+<main id="main-content">
 <section class="pagehead"><div class="wrap">
   <p class="crumbs"><a href="/">Home</a> / Personal</p>
   <h1>Personal banking</h1>
@@ -56,20 +70,20 @@
     <h2>Account types</h2>
     <ul>
       <li><strong>Freedom Checking.</strong> The standard account type, with Freedom Savings as an optional partner.</li>
-      <li><strong>Freedom Plus.</strong> A higher checking and savings rate, and access to Credit Plus.</li>
-      <li><strong>Century Checking.</strong> The top customer account type, with Century Savings, the highest rates and access to Credit Plus.</li>
+      <li><strong>Freedom Plus.</strong> A higher checking and savings rate, and access to CashLine.</li>
+      <li><strong>Century Checking.</strong> The top customer account type, with Century Savings, the highest rates and access to CashLine.</li>
       <li>Ask for a new account type under Account types in online banking. Staff approve or decline the request.</li>
     </ul>
     <p>See the current rates on <a href="/rates">Rates &amp; Fees</a> and how each type works on <a href="/membership">Account types</a>.</p>
 
     <h2>Cards</h2>
-    <p>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk, then use it with your card PIN at the ATM or at a Pocket POS. See <a href="/emerald-card">Cards</a>.</p>
+    <p>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a CashLine card. Write a disk at the Card Desk, then use it with your card PIN at the ATM or at a Pocket POS. See <a href="/emerald-card">Cards</a>.</p>
 
-    <h2>Credit and Credit Plus</h2>
-    <p>Send a credit request from online banking. Staff approve it at the limit you asked for, or offer a lower limit that you can accept or decline. Your blue Credit Card spends up to $5,000. A gold Credit Plus card goes up to $50,000 for Freedom Plus and Century Checking members. See <a href="/borrowing">Borrowing</a>.</p>
+    <h2>Credit and CashLine</h2>
+    <p>Send a credit request from online banking. Staff approve it at the limit you asked for, or offer a lower limit that you can accept or decline. Your blue Credit Card spends up to $5,000. A gold CashLine card goes up to $50,000, and up to $100,000 for Century Checking members. Staff can set a different maximum debt limit for a member when needed. In online banking you can read all your card activity, set card limits and make a statement for any date range. See <a href="/borrowing">Borrowing</a>.</p>
 
     <h2>Term deposits</h2>
-    <p>Put $50 or more into a term deposit for 30, 90, 180, 365, 730 or 1,095 days. Each term has a fixed simple interest rate. Interest is paid with the principal at maturity to your savings account, or to checking when you have no savings account. Term deposits do not renew by themselves. If you close early, half of the interest earned so far is kept as a penalty (a quarter for Century members). A printed certificate costs $5. See <a href="/rates">Rates &amp; Fees</a>.</p>
+    <p>Put $50 or more into a term deposit for 30, 90, 180, 365, 730 or 1,095 days. Each term has a fixed simple interest rate. Interest is paid with the principal at maturity to your savings account, or to checking when you have no savings account. Term deposits do not renew by themselves. If you close early, half of the interest earned so far is kept as a penalty (a quarter for Century members). A printed certificate costs $5. Before you open a term deposit, use the earnings calculator on the Term deposits page to see the interest, the total payout and what you get if you close early. See <a href="/rates">Rates &amp; Fees</a>.</p>
 
     <h2>Personal loans</h2>
     <p>Borrow $100 to $25,000 for 3 to 60 months from the Loans page in online banking. The APR depends on your credit score, the amount and the term. Money goes to checking, or you can print a certified loan cheque at an ATM. Monthly payments come from checking. See <a href="/borrowing">Borrowing</a>.</p>
@@ -83,7 +97,7 @@
     <h2>Transfers, statements and HelpDesk</h2>
     <ul>
       <li>Transfers run in a wizard: pick the account, pick where the money goes, enter the amount and a memo, then check the details before you send.</li>
-      <li>A statement is made each month for every checking and savings account. Download it as a PDF or CSV file, and download a PDF receipt for any single operation.</li>
+      <li>A statement is made each month for every checking and savings account. You can also make a statement for any date range at any time in online banking. Download it as a PDF or CSV file, and download a PDF receipt for any single operation.</li>
       <li>HelpDesk answers common questions. Sign in to send a ticket to staff and read their reply.</li>
     </ul>
 
@@ -105,16 +119,17 @@
     <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read <a href="/helpdesk">HelpDesk</a> for answers to common questions. Sign in and open HelpDesk to send a ticket to staff.</p></div></div>
   </aside>
 </section>
+</main>
 
 <footer class="footer"><div class="wrap">
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit cards and CashLine, Business CashLine, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and CashLine</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -131,7 +146,8 @@
   </div>
 </div></footer>
 
-<script src="/assets/common.js?v=12.7.0"></script>
-<script src="/assets/public.js?v=12.7.0"></script>
+<a class="back-top" href="#" aria-label="Back to top">Top</a>
+<script src="/assets/common.js?v=12.9.0"></script>
+<script src="/assets/public.js?v=12.9.0"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 
   const SECTIONS = ["accounts", "transfers", "cards", "credit", "deposits", "loans", "business", "cheques", "statements", "helpdesk", "settings"];
   const PERSONAL_TYPES = ["freedom", "freedom_plus", "century"];
-  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "Credit Plus" };
+  const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card", credit_plus: "CashLine" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
   let profile = null;
@@ -531,8 +531,8 @@
 
     root.append(
       el("div", { class: "section-head" }, el("h1", { text: "Cards" })),
-      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are Credit Plus cards. Write a disk at the Card Desk." }),
-      el("div", { class: "noticebar", text: "A $15 card fee comes from your checking account every time a card is made or replaced. Credit Plus card replacement is free. Debit and credit card sign-in at the ATM needs a disk and the card PIN." }));
+      el("p", { class: "muted", text: "Cards are floppy disks. Green disks are Emerald Cards (debit), blue disks are Credit Cards and gold disks are CashLine cards. Write a disk at the Card Desk." }),
+      el("div", { class: "noticebar", text: "A $15 card fee comes from your checking account every time a card is made or replaced. CashLine card replacement is free. Debit and credit card sign-in at the ATM needs a disk and the card PIN." }));
 
     if (cardsNotice) {
       const n = el("p", { class: "msg ok", text: cardsNotice });
@@ -600,7 +600,7 @@
         el("div", { class: "field" }, el("label", { text: "Credit account" }), caSelect),
         el("div", { class: "field" }, el("label", { text: "Card PIN (4 digits)" }), pin),
         el("div", { class: "field" }, el("label", { text: "Label" }), label),
-        el("p", { class: "hint", text: "Credit cards are blue disks. Credit Plus cards are gold disks. The $15 card fee comes from your checking account." }),
+        el("p", { class: "hint", text: "Credit cards are blue disks. CashLine cards are gold disks. The $15 card fee comes from your checking account." }),
         el("button", { class: "btn gold", type: "submit", text: "Make credit card" }),
         creditMsg)));
     }
@@ -616,6 +616,7 @@
       const expirySpan = el("span", { text: "Expires " + c.expiry });
       const hideNote = el("span", { class: "hide-note" });
       const diskHolder = el("div");
+      const txHolder = el("div");
       const actions = el("div", { class: "actions" });
       let limitsBox = null;
       let expressBox = null;
@@ -659,6 +660,25 @@
         });
         actions.append(showButton);
         actions.append(el("button", {
+          class: "btn ghost small", type: "button", text: "Activity",
+          onclick: async () => {
+            if (txHolder.childNodes.length) { clear(txHolder); return; }
+            try {
+              const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/transactions");
+              clear(txHolder);
+              const boxEl = el("div", { class: "card-details tx-list" }, el("h3", { text: "Recent card activity" }));
+              if (!res.transactions.length) boxEl.append(el("p", { class: "hint", text: "No card payments yet." }));
+              for (const t of res.transactions) {
+                boxEl.append(el("div", { class: "history-row" },
+                  el("div", { class: "what", text: kindLabel(t.kind) + (t.memo ? " / " + t.memo : "") }),
+                  el("div", { class: "amount", text: t.amount }),
+                  el("div", { class: "meta", text: formatDate(t.created_at) + " / " + t.tx_id })));
+              }
+              txHolder.append(boxEl);
+            } catch (e) { showError(e.message); }
+          },
+        }));
+        actions.append(el("button", {
           class: "btn ghost small", type: "button", text: c.status === "frozen" ? "Unfreeze" : "Freeze",
           onclick: async () => {
             try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/freeze", { method: "POST", body: { frozen: c.status !== "frozen" } }); await renderCards(root); } catch (e) { showError(e.message); }
@@ -681,7 +701,7 @@
             if (newPin === null) return;
             try {
               const res = await api("/v1/cards/" + encodeURIComponent(c.id) + "/replace", { method: "POST", body: { pin: newPin.trim() } });
-              cardsNotice = "Replacement " + CARD_KIND_NAMES[res.card.kind] + " " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Write a new disk for it." + (c.kind === "credit_plus" ? " No replacement fee for Credit Plus." : " The $15 fee came from your checking account.");
+              cardsNotice = "Replacement " + CARD_KIND_NAMES[res.card.kind] + " " + res.card.number + " (expires " + res.card.expiry + ", CVV " + res.card.cvv + ") is active. Write a new disk for it." + (c.kind === "credit_plus" ? " No replacement fee for CashLine." : " The $15 fee came from your checking account.");
               await renderCards(root);
             } catch (e) { showError(e.message); }
           },
@@ -712,44 +732,44 @@
             try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/cancel", { method: "POST", body: {} }); cardsNotice = "Card cancelled."; await renderCards(root); } catch (e) { showError(e.message); }
           },
         }));
-        if (c.kind === "debit") {
-          const toSlider = (cents) => {
-            if (!cents || cents <= 0) return 0;
-            const step = Math.round(Number(cents) / 10000) * 100;
-            return Math.max(100, Math.min(5000, step));
-          };
-          const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.daily_limit_cents)), "aria-label": "Card spending limit" });
-          const atmInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.atm_daily_limit_cents)), "aria-label": "ATM withdrawal limit" });
-          const spendLabel = el("span", { class: "limit-value" });
-          const atmLabel = el("span", { class: "limit-value" });
-          const syncLabels = () => {
-            spendLabel.textContent = Number(spendInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(spendInput.value) * 100) + " a day";
-            atmLabel.textContent = Number(atmInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(atmInput.value) * 100) + " a day";
-          };
-          spendInput.addEventListener("input", syncLabels);
-          spendInput.addEventListener("change", syncLabels);
-          atmInput.addEventListener("input", syncLabels);
-          atmInput.addEventListener("change", syncLabels);
-          syncLabels();
-          const limMsg = el("p", { class: "msg" });
-          limitsBox = el("div", { class: "card-limits" },
-            el("h3", { text: "Daily limits for this card" }),
-            el("p", { class: "hint", text: "Choose 0 for the account type default, or set a limit in steps of $100 up to $5,000." }),
-            el("div", { class: "field" }, el("label", { text: "Card spending limit a day" }), el("div", { class: "row" }, spendInput, spendLabel)),
-            el("div", { class: "field" }, el("label", { text: "ATM withdrawal limit a day" }), el("div", { class: "row" }, atmInput, atmLabel)),
-            el("button", {
-              class: "btn ghost small", type: "button", text: "Save limits",
-              onclick: async () => {
-                setMsg(limMsg, "");
-                try {
-                  await api("/v1/cards/" + encodeURIComponent(c.id) + "/limits", { method: "POST", body: { daily_limit_cents: Number(spendInput.value) * 100, atm_daily_limit_cents: Number(atmInput.value) * 100 } });
-                  cardsNotice = "Card limits saved.";
-                  await renderCards(root);
-                } catch (e) { setMsg(limMsg, e.message, "error"); }
-              },
-            }),
-            limMsg);
-        }
+        const toSlider = (cents) => {
+          if (!cents || cents <= 0) return 0;
+          const step = Math.round(Number(cents) / 10000) * 100;
+          return Math.max(100, Math.min(5000, step));
+        };
+        const isDebit = c.kind === "debit";
+        const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.daily_limit_cents)), "aria-label": "Card spending limit" });
+        const atmInput = isDebit ? el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.atm_daily_limit_cents)), "aria-label": "ATM withdrawal limit" }) : null;
+        const spendLabel = el("span", { class: "limit-value" });
+        const atmLabel = el("span", { class: "limit-value" });
+        const syncLabels = () => {
+          spendLabel.textContent = Number(spendInput.value) === 0 ? (isDebit ? "Account type default" : "No daily card limit") : "Up to " + formatMoney(Number(spendInput.value) * 100) + " a day";
+          if (atmInput) atmLabel.textContent = Number(atmInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(atmInput.value) * 100) + " a day";
+        };
+        spendInput.addEventListener("input", syncLabels);
+        spendInput.addEventListener("change", syncLabels);
+        if (atmInput) { atmInput.addEventListener("input", syncLabels); atmInput.addEventListener("change", syncLabels); }
+        syncLabels();
+        const limMsg = el("p", { class: "msg" });
+        limitsBox = el("div", { class: "card-limits" },
+          el("h3", { text: "Daily limits for this card" }),
+          el("p", { class: "hint", text: isDebit ? "Choose 0 for the account type default, or set a limit in steps of $100 up to $5,000." : "Choose 0 for no daily card limit, or set a spending limit in steps of $100 up to $5,000." }),
+          el("div", { class: "field" }, el("label", { text: "Card spending limit a day" }), el("div", { class: "row" }, spendInput, spendLabel)),
+          atmInput ? el("div", { class: "field" }, el("label", { text: "ATM withdrawal limit a day" }), el("div", { class: "row" }, atmInput, atmLabel)) : null,
+          el("button", {
+            class: "btn ghost small", type: "button", text: "Save limits",
+            onclick: async () => {
+              setMsg(limMsg, "");
+              try {
+                const patch = { daily_limit_cents: Number(spendInput.value) * 100 };
+                if (atmInput) patch.atm_daily_limit_cents = Number(atmInput.value) * 100;
+                await api("/v1/cards/" + encodeURIComponent(c.id) + "/limits", { method: "POST", body: patch });
+                cardsNotice = "Card limits saved.";
+                await renderCards(root);
+              } catch (e) { setMsg(limMsg, e.message, "error"); }
+            },
+          }),
+          limMsg);
         const exMsg = el("p", { class: "msg" });
         const exState = c.express_pay_enabled ? "On. " + c.express_pay_remaining + " of " + c.express_pay_max_consecutive + " payments left in a row." : "Off.";
         expressBox = el("div", { class: "card-limits" },
@@ -774,7 +794,7 @@
         numLine,
         el("div", { class: "meta" }, expirySpan, hideNote, el("span", { text: c.id })),
         c.disk_written_at ? el("div", { class: "meta" }, el("span", { text: "Disk written: " + (c.disk_written_by === "carddesk" ? "Card Desk" : c.disk_written_by === "mint" ? "Cheque desk" : "Online banking") + (c.disk_written_label ? " (" + c.disk_written_label + ")" : "") + " / " + formatDate(c.disk_written_at) })) : null,
-        limitsBox, expressBox, actions, diskHolder,
+        limitsBox, expressBox, actions, txHolder, diskHolder,
       ].filter(Boolean);
       box.append(...rows);
       listBox.append(box);
@@ -796,9 +816,10 @@
     rates = statsRes.stats.rates;
     const accounts = openAccounts();
     const eligiblePlus = ["freedom_plus", "century"].includes(profile.member.tier_id);
+    const cashLineMax = profile.member.tier_id === "century" ? (rates.credit_plus_century_max_cents || 10000000) : rates.credit_plus_max_cents;
 
     root.append(
-      el("div", { class: "section-head" }, el("h1", { text: "Credit" })),
+      el("div", { class: "section-head" }, el("h1", { text: "Credit & CashLine" })),
       el("p", { class: "quickfacts" },
         el("span", {}, el("strong", { text: String(creditRes.credit_score ?? profile.member.credit_score) }), "Credit score"),
         el("span", {}, el("strong", { text: formatPercent(rates.credit_apr_bps) }), "Purchase and cash advance APR"),
@@ -818,7 +839,7 @@
           el("span", {}, el("strong", { text: formatPercent(a.apr_bps) }), "APR"),
           el("span", {}, el("strong", { text: "Day " + a.statement_day }), "Statement day")),
         a.product === "credit_plus"
-          ? el("p", { class: "hint", text: "Credit Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account on day 1. Cash advances from the ATM have no daily limit and replacement cards are free." })
+          ? el("p", { class: "hint", text: "CashLine costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account on day 1. CashLine limits go up to " + formatMoney(rates.credit_plus_max_cents) + ", and up to " + formatMoney(rates.credit_plus_century_max_cents || 10000000) + " for Century Checking. Cash advances from the ATM have no daily limit and replacement cards are free." })
           : el("p", { class: "hint", text: "Credit limit up to " + formatMoney(rates.credit_card_max_cents) + ". A late payment adds " + formatMoney(rates.credit_late_fee_cents) + " to your balance." }));
       const usedPct = a.credit_limit_cents > 0 ? Math.max(0, Math.min(100, Math.round((a.balance_cents / a.credit_limit_cents) * 100))) : 0;
       section.append(el("div", { class: "meter", title: usedPct + "% of the credit limit is in use" },
@@ -860,7 +881,7 @@
     const applyMsg = el("p", { class: "msg" });
     const productSelect = el("select", {},
       el("option", { value: "credit", text: "Emerald Credit Card (blue disk, up to " + formatMoney(rates.credit_card_max_cents) + ")" }),
-      el("option", { value: "credit_plus", text: "Credit Plus (gold disk, up to " + formatMoney(rates.credit_plus_max_cents) + ")", disabled: eligiblePlus ? null : true }));
+      el("option", { value: "credit_plus", text: "CashLine (gold disk, up to " + formatMoney(cashLineMax) + " for your account type)", disabled: eligiblePlus ? null : true }));
     const limitInput = el("input", { inputmode: "decimal", placeholder: "1000.00" });
     const applyForm = el("form", {
       class: "stack",
@@ -879,7 +900,7 @@
     },
     el("div", { class: "field" }, el("label", { text: "Card" }), productSelect),
     el("div", { class: "field" }, el("label", { text: "Requested limit (dollars)" }), limitInput),
-    el("p", { class: "hint", text: eligiblePlus ? "Credit Plus costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account. You can hold both a Credit Card and Credit Plus." : "Credit Plus is open to Freedom Plus and Century Checking members only. You can still apply for an Emerald Credit Card." }),
+    el("p", { class: "hint", text: eligiblePlus ? "CashLine costs " + formatMoney(rates.credit_plus_fee_cents) + " each month from your checking account. Your CashLine limit can be up to " + formatMoney(cashLineMax) + ". You can hold both a Credit Card and CashLine." : "CashLine is open to Freedom Plus and Century Checking members only. You can still apply for an Emerald Credit Card." }),
     el("button", { class: "btn gold", type: "submit", text: "Send credit request" }),
     applyMsg);
     root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Apply for credit" }), applyForm));
@@ -926,7 +947,7 @@
       }
       stTable.append(el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Account" }), el("th", { text: "Period" }), el("th", { class: "num", text: "Balance" }), el("th", { class: "num", text: "Minimum due" }), el("th", { text: "Due" }), el("th", { text: "Status" }))), rows));
     }
-    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Credit statements" }), stTable));
+    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "CashLine statements" }), stTable));
   }
 
   async function renderCheques(root) {
@@ -935,7 +956,7 @@
     await loadProfile();
     const accounts = openAccounts();
 
-    const kindText = (c) => c.kind === "personal" ? "Personal cheque: anyone can deposit it" : "Certified cheque: only @" + (c.payee_handle || "the payee") + " can deposit it";
+    const kindText = (c) => c.kind === "personal" ? "Personal cheque: anyone can deposit it" : c.payee_corporation_id ? "Certified cheque: a director or treasurer can deposit it to the corporation Treasury Account" : "Certified cheque: only @" + (c.payee_handle || "the payee") + " can deposit it";
     root.append(
       el("div", { class: "section-head" }, el("h1", { text: "Cheques" })),
       el("p", { class: "muted", text: "Cheques are paper items. Write a personal or certified cheque at an ATM that has a printer, or ask staff at the cheque desk. A personal cheque can be deposited by anyone. A certified cheque can only be deposited by the member it is made out to, and its money is held by the Union when it is written. Use this page to deposit a cheque or to cancel one you wrote." }));
@@ -946,7 +967,9 @@
       const row = el("div", { class: "history-row" },
         el("div", { class: "what" }, c.amount + " from @" + (c.issuer_handle || "unknown") + " " + (c.kind === "personal" ? "(personal)" : "(certified)"), statusPill(c.status)),
         el("div", { class: "meta", text: "Cheque " + c.id + " / " + kindText(c) + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
-      if (c.status === "outstanding" && accounts.length) {
+      if (c.status === "outstanding" && c.payee_corporation_id) {
+        row.append(el("p", { class: "hint", text: "Deposit this cheque to the corporation Treasury Account in Business > Loans." }));
+      } else if (c.status === "outstanding" && accounts.length) {
         const accSelect = el("select");
         fillAccountSelect(accSelect, accounts, accounts[0].id);
         const msg = el("p", { class: "msg" });
@@ -967,7 +990,7 @@
     if (!chequesRes.issued.length) issuedBox.append(el("p", { class: "muted small", text: "No cheques written." }));
     for (const c of chequesRes.issued) {
       const row = el("div", { class: "history-row" },
-        el("div", { class: "what" }, c.amount + (c.kind === "personal" ? " to anyone (personal)" : " to @" + (c.payee_handle || "unknown") + " (certified)"), statusPill(c.status)),
+        el("div", { class: "what" }, c.amount + (c.kind === "personal" ? " to anyone (personal)" : c.payee_corporation_id ? " to a corporation Treasury Account (certified)" : " to @" + (c.payee_handle || "unknown") + " (certified)"), statusPill(c.status)),
         el("div", { class: "meta", text: "Cheque " + c.id + " / series " + c.series + (c.memo ? " / " + c.memo : "") + " / " + formatDate(c.issued_at) }));
       if (c.status === "outstanding" || c.status === "expired") {
         row.append(el("div", { class: "row", style: "margin-top: 6px;" }, el("button", {
@@ -1008,13 +1031,14 @@
           for (const s of stRes.statements) {
             rows.append(el("tr", {},
               el("td", { text: s.period_start.slice(0, 7) }),
+              el("td", { text: (s.kind === "custom" ? (s.title || "Custom") : "Monthly") }),
               el("td", { text: s.period_start + " to " + s.period_end }),
               el("td", { class: "num", text: s.opening }),
               el("td", { class: "num", text: s.closing }),
               el("td", { class: "num", text: s.movement }),
               el("td", {}, el("a", { href: "/v1/statements/" + encodeURIComponent(s.id) + ".pdf", text: "PDF" }), " / ", el("a", { href: "/v1/statements/" + encodeURIComponent(s.id) + ".csv", text: "CSV" }))));
           }
-          listBox.append(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Period" }), el("th", { text: "Dates" }), el("th", { class: "num", text: "Opening" }), el("th", { class: "num", text: "Closing" }), el("th", { class: "num", text: "Change" }), el("th", { text: "Files" }))), rows)));
+          listBox.append(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Kind" }), el("th", { text: "Dates" }), el("th", { class: "num", text: "Opening" }), el("th", { class: "num", text: "Closing" }), el("th", { class: "num", text: "Change" }), el("th", { text: "Files" }))), rows)));
         }
         if (!histRes.entries.length) histBox.append(el("p", { class: "muted small", text: "No activity yet." }));
         else {
@@ -1038,21 +1062,51 @@
     }
 
     select.addEventListener("change", load);
+    const today = new Date().toISOString().slice(0, 10);
+    const monthStart = today.slice(0, 8) + "01";
+    const startInput = el("input", { type: "date", value: monthStart, max: today });
+    const endInput = el("input", { type: "date", value: today, max: today });
+    const titleInput = el("input", { maxlength: "80", placeholder: "Label (optional), e.g. Tax or rent records" });
+    const genMsg = el("p", { class: "msg", role: "status" });
+    const genForm = el("form", {
+      class: "stack",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        setMsg(genMsg, "");
+        const accountId = select.value;
+        if (!accountId) { setMsg(genMsg, "Pick an account.", "error"); return; }
+        if (!startInput.value || !endInput.value) { setMsg(genMsg, "Pick a start date and an end date.", "error"); return; }
+        try {
+          const out = await api("/v1/accounts/" + encodeURIComponent(accountId) + "/statements", { method: "POST", body: { start_date: startInput.value, end_date: endInput.value, title: titleInput.value.trim() } });
+          await load();
+          clear(genMsg);
+          genMsg.className = "msg ok";
+          genMsg.append("Statement " + out.statement.id + " made for " + out.statement.period_start + " to " + out.statement.period_end + ". ", el("a", { href: "/v1/statements/" + encodeURIComponent(out.statement.id) + ".pdf", text: "PDF" }), " / ", el("a", { href: "/v1/statements/" + encodeURIComponent(out.statement.id) + ".csv", text: "CSV" }));
+        } catch (e) { setMsg(genMsg, e.message, "error"); }
+      },
+    },
+    el("div", { class: "row" },
+      el("div", { class: "field grow" }, el("label", { text: "From date" }), startInput),
+      el("div", { class: "field grow" }, el("label", { text: "To date" }), endInput),
+      el("div", { class: "field grow" }, el("label", { text: "Label" }), titleInput),
+      el("button", { class: "btn gold", type: "submit", text: "Generate statement" })),
+    genMsg);
     root.append(
       el("div", { class: "field", style: "margin-bottom: 14px;" }, el("label", { text: "Account" }), select),
-      el("section", { class: "card" }, el("h2", { text: "Monthly statements" }), listBox),
+      el("section", { class: "card" }, el("h2", { text: "Make a statement now" }), el("p", { class: "hint", text: "Pick any date range up to 10 years and make a statement at once. You can save and download it as a PDF or CSV file." }), genForm),
+      el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Monthly and custom statements" }), listBox),
       el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Account activity" }), histBox));
     await load();
   }
 
   const FAQ = [
     ["My debit disk does not sign in at the ATM", "Use the green Emerald Card disk and the card PIN. If the disk was replaced, the old disk stops working. Write a new disk at the Card Desk."],
-    ["How do I get cash from my credit card?", "Put the blue Credit Card disk or the gold Credit Plus disk in the ATM and enter the PIN. Credit disks only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The ATM printer pays out the cash as paper bills."],
-    ["How much does a card cost?", "Each new or replaced card costs $15 from your checking account. Credit Plus card replacement is free. There is a $15 fee when a credit card payment is late."],
-    ["What is Credit Plus?", "Credit Plus is a gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk."],
+    ["How do I get cash from my credit card?", "Put the blue Credit Card disk or the gold CashLine disk in the ATM and enter the PIN. Credit disks only offer Cash advance. A 5% fee applies, minimum $10, and interest starts that day. The ATM printer pays out the cash as paper bills."],
+    ["How much does a card cost?", "Each new or replaced card costs $15 from your checking account. CashLine card replacement is free. There is a $15 fee when a credit card payment is late."],
+    ["What is CashLine?", "CashLine is a gold-disk credit line for Freedom Plus and Century Checking members. The limit is up to $50,000, and up to $100,000 for Century Checking. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Businesses can apply for Business CashLine in Business banking."],
     ["How do I change my account type?", "Open Accounts and send a request under Account types. Staff will approve or decline it. Your checking and savings accounts are renamed with the new type."],
     ["Where are cheques and deposits?", "Cheques are paper items in game. Write a personal or certified cheque at an ATM that has a printer, or ask staff at the cheque desk. A personal cheque can be deposited by anyone. A certified cheque can only be deposited by its payee. Deposit a cheque or cancel one you wrote on the Cheques page, or deposit it at an ATM."],
-    ["How do I get a receipt or statement?", "Open Statements. Every monthly statement has a PDF and CSV file. Every account entry has a receipt PDF."],
+    ["How do I get a receipt or statement?", "Open Statements. Every monthly statement has a PDF and CSV file. You can also make a statement for any date range at any time. Every account entry has a receipt PDF."],
   ];
 
   async function renderHelpdesk(root) {
@@ -1060,7 +1114,7 @@
     const [ticketsRes] = await Promise.all([api("/v1/support/tickets")]);
     await loadProfile();
 
-    root.append(el("div", { class: "section-head" }, el("h1", { text: "HelpDesk" })), el("p", { class: "muted", text: "Read the answers below or send us a message. Staff answer your tickets in the staff console. Credit Plus members get priority." }));
+    root.append(el("div", { class: "section-head" }, el("h1", { text: "HelpDesk" })), el("p", { class: "muted", text: "Read the answers below or send us a message. Staff answer your tickets in the staff console. CashLine members get priority." }));
 
     const faq = el("div", { class: "faq" });
     for (const [q, a] of FAQ) faq.append(el("details", {}, el("summary", { text: q }), el("p", { text: a })));
@@ -1299,8 +1353,40 @@
     el("p", { class: "hint", text: "Interest is simple daily interest for the full term. If you close a term deposit before maturity, " + res.early_penalty_percent + "% of the interest earned so far is kept as a penalty. The principal is returned." }),
     el("button", { class: "btn gold", type: "submit", text: "Open term deposit" }),
     openMsg);
+    const calcBox = el("div", { class: "calc-box" });
+    const calcMsg = el("p", { class: "msg", role: "status" });
+    let calcTimer = null;
+    const runQuote = async () => {
+      const cents = parseDollars(amountInput.value);
+      if (cents === null || cents <= 0) { setMsg(calcMsg, "Enter an amount like 500.00 to see the earnings.", "error"); return; }
+      try {
+        const q = await api("/v1/deposits/quote", { method: "POST", body: { term_days: Number(termSelect.value), amount_cents: cents } });
+        clear(calcBox);
+        calcBox.append(
+          el("div", { class: "quickfacts" },
+            el("span", {}, el("strong", { text: q.apr_percent }), "APR"),
+            el("span", {}, el("strong", { text: q.maturity_interest }), "Interest at maturity"),
+            el("span", {}, el("strong", { text: q.maturity_total }), "Total at maturity"),
+            el("span", {}, el("strong", { text: q.maturity_date }), "Maturity date"),
+            el("span", {}, el("strong", { text: formatMoney(q.daily_interest_cents) }), "Interest a day")),
+          el("p", { class: "hint", text: "If you close early, " + q.early_penalty_percent + "% of the interest earned so far is kept as a penalty. The principal comes back." }));
+        if (q.early_checkpoints.length) {
+          const rows = el("tbody");
+          for (const c of q.early_checkpoints) rows.append(el("tr", {}, el("td", { text: c.elapsed }), el("td", { class: "num", text: c.gross_interest }), el("td", { class: "num", text: c.penalty }), el("td", { class: "num", text: c.net_interest }), el("td", { class: "num", text: c.value })));
+          calcBox.append(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "If closed after" }), el("th", { class: "num", text: "Interest earned" }), el("th", { class: "num", text: "Penalty" }), el("th", { class: "num", text: "Interest kept" }), el("th", { class: "num", text: "You get back" }))), rows)));
+        }
+        setMsg(calcMsg, "");
+      } catch (e) { setMsg(calcMsg, e.message, "error"); }
+    };
+    const scheduleQuote = () => { if (calcTimer) clearTimeout(calcTimer); calcTimer = setTimeout(runQuote, 300); };
+    amountInput.addEventListener("input", scheduleQuote);
+    termSelect.addEventListener("change", runQuote);
+    const calcButton = el("button", { class: "btn ghost", type: "button", text: "Calculate earnings", onclick: runQuote });
     const canOpen = accounts.length > 0;
-    root.append(el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Open a term deposit" }), canOpen ? openForm : el("p", { class: "muted", text: "You need an open checking or savings account to open a term deposit." })));
+    root.append(
+      el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Open a term deposit" }), canOpen ? openForm : el("p", { class: "muted", text: "You need an open checking or savings account to open a term deposit." })),
+      el("section", { class: "card", style: "margin-top: 20px;" }, el("h2", { text: "Investment earnings calculator" }), el("p", { class: "hint", text: "Change the amount or term above to see the interest and the full payout before you open a term deposit. No money moves until you press Open term deposit." }), calcButton, calcBox, calcMsg));
+    runQuote();
 
     const list = el("div", { class: "stack" });
     if (!res.deposits.length) list.append(el("p", { class: "muted", text: "No term deposits yet." }));
@@ -1376,7 +1462,8 @@
         el("span", {}, el("strong", { text: "$100 to $25,000" }), "Loan amount"),
         el("span", {}, el("strong", { text: "3 to 60 months" }), "Term"),
         el("span", {}, el("strong", { text: "3" }), "Most active loans")),
-      el("p", { class: "hint", text: "Monthly payments come from checking. A payment within 7 days after the due date is not late. A late payment adds the larger of $15 or 2% of the payment and lowers your credit score. Two missed payments put the loan in default and freeze your checking and savings accounts for staff review. Paying off early costs $50, or is free for Century members." }));
+      el("p", { class: "hint", text: "Monthly payments come from checking. A payment within 7 days after the due date is not late. A late payment adds the larger of $15 or 2% of the payment and lowers your credit score. Two missed payments put the loan in default and freeze your checking and savings accounts for staff review. Paying off early costs $50, or is free for Century members." }),
+      res.summary.debt_limit_overridden ? el("p", { class: "notice", text: "Staff set your maximum debt to " + res.summary.debt_limit + " instead of the credit score limit. Available debt: " + res.summary.available_debt + "." }) : null);
 
     const pending = res.loans.filter((l) => l.status === "cheque_pending");
     for (const l of pending) {

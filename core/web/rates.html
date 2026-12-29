@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rates & Fees | Emerald Union of Credit</title>
-<meta name="description" content="Live savings and checking rates, account types, credit rates, Credit Plus, card and cash advance fees charged by the Emerald Union of Credit.">
+<meta name="description" content="Live savings and checking rates, account types, credit rates, CashLine, card and cash advance fees charged by the Emerald Union of Credit.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.9.0">
 </head>
-<body>
+<body class="site-body">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="scroll-progress" id="scroll-progress"></div>
 <div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
   <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
@@ -28,7 +30,19 @@
     <a href="/about">About</a>
   </nav>
 </div></header>
+<nav class="subnav site-quickbar" aria-label="Quick links"><div class="wrap">
+  <a href="/open">Open an account</a>
+  <a href="/personal">Personal banking</a>
+  <a href="/business-banking">Business banking</a>
+  <a href="/emerald-card">Cards & CashLine</a>
+  <a href="/borrowing">Loans & borrowing</a>
+  <a href="/rates">Rates & Fees</a>
+  <a href="/membership">Account types</a>
+  <a href="/helpdesk">HelpDesk</a>
+  <a href="/contact">Contact</a>
+</div></nav>
 
+<main id="main-content">
 <section class="pagehead"><div class="wrap">
   <p class="crumbs"><a href="/">Home</a> / Rates &amp; Fees</p>
   <h1>Rates &amp; Fees</h1>
@@ -42,7 +56,7 @@
     <div class="rateboard">
       <div class="rb"><p class="k">Freedom Savings</p><p class="v" data-rate="savings">...</p><p class="s">a year</p></div>
       <div class="rb"><p class="k">Freedom Checking</p><p class="v" data-rate="checking">...</p><p class="s">a year</p></div>
-      <div class="rb"><p class="k">Credit and Credit Plus</p><p class="v" data-rate="credit-apr">...</p><p class="s">a year</p></div>
+      <div class="rb"><p class="k">Credit and CashLine</p><p class="v" data-rate="credit-apr">...</p><p class="s">a year</p></div>
       <div class="rb"><p class="k">Transfer fee</p><p class="v" data-rate="transfer-fee">...</p><p class="s">of each transfer</p></div>
     </div>
     <p style="margin-top:12px;">Interest is worked out daily on the balance and posted once a day. Each account type has its own checking and savings rate. Credit is charged differently, as described below.</p>
@@ -74,8 +88,10 @@
           <tr><td>Monthly checking fee</td><td>Shown for each account type above</td></tr>
           <tr><td>Monthly savings fee</td><td>Shown for each account type above</td></tr>
           <tr><td>Card fee (new card or replacement)</td><td data-rate="card-fee">...</td></tr>
-          <tr><td>Credit Plus card replacement</td><td>Free</td></tr>
-          <tr><td>Credit Plus monthly fee</td><td data-rate="credit-plus-fee">... from checking on day 1</td></tr>
+          <tr><td>CashLine card replacement</td><td>Free</td></tr>
+          <tr><td>CashLine monthly fee</td><td data-rate="credit-plus-fee">... from checking on day 1</td></tr>
+          <tr><td>CashLine maximum limit (Freedom Plus / Century)</td><td data-rate="credit-plus-max">... / <span data-rate="credit-plus-century-max">...</span></td></tr>
+          <tr><td>Business CashLine maximum limit</td><td data-rate="business-cashline-max">...</td></tr>
           <tr><td>Cash advance fee</td><td data-rate="cash-advance-fee">... of the advance, minimum <span data-rate="cash-advance-min">...</span></td></tr>
           <tr><td>Late credit card payment</td><td data-rate="credit-late-fee">...</td></tr>
           <tr><td>Rush cheque</td><td data-rate="rush-cheque-fee">...</td></tr>
@@ -88,10 +104,12 @@
     <h2>Emerald bills in circulation</h2>
     <p>Emerald bills are printed in these values: <strong data-rate="note-denominations">...</strong>. Bills come only from ATMs (cash withdrawals and cash advances) and are redeemed on the web for their full value.</p>
 
-    <h2>Credit, Credit Plus and cash advances</h2>
+    <h2>Credit, CashLine and cash advances</h2>
     <ul>
-      <li>Credit and Credit Plus share one APR. The APR is the yearly rate.</li>
-      <li>The Emerald Credit Card limit is up to <strong data-rate="credit-card-max">...</strong>. Credit Plus is up to <strong data-rate="credit-plus-max">...</strong> and is open to Freedom Plus and Century Checking members.</li>
+      <li>Credit and CashLine share one APR. The APR is the yearly rate.</li>
+      <li>The Emerald Credit Card limit is up to <strong data-rate="credit-card-max">...</strong>. CashLine is up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking. It is open to Freedom Plus and Century Checking members.</li>
+      <li>Business CashLine is a corporation credit line up to <strong data-rate="business-cashline-max">...</strong>, paid from the Treasury Account.</li>
+      <li>Staff can set a different maximum debt limit for a member based on their credit score when needed.</li>
       <li>Send a credit request in online banking. Staff approve it at your requested limit, or offer a lower limit that you can accept or decline.</li>
       <li>Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later.</li>
       <li>The minimum payment is the larger of $10.00 or 5% of the statement balance.</li>
@@ -102,21 +120,22 @@
   </div>
   <aside class="sidebar">
     <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with a Freedom Checking account. Add a Freedom Savings account any time. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
-    <div class="box"><h2 class="box-head">More on rates</h2><div class="box-body"><ul class="linklist"><li><a href="/membership">How account types work</a></li><li><a href="/borrowing">Credit and Credit Plus</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/helpdesk">HelpDesk</a></li></ul></div></div>
+    <div class="box"><h2 class="box-head">More on rates</h2><div class="box-body"><ul class="linklist"><li><a href="/membership">How account types work</a></li><li><a href="/borrowing">Credit and CashLine</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/helpdesk">HelpDesk</a></li></ul></div></div>
     <div class="box"><h2 class="box-head">Rates can change</h2><div class="box-body"><p>The Union sets rates and fees and may change them. The schedule on this page is the one in force now.</p></div></div>
     <div class="box"><h2 class="box-head">Need a hand?</h2><div class="box-body"><p>Read <a href="/helpdesk">HelpDesk</a> for answers to common questions. Sign in and open HelpDesk to send a ticket to staff.</p></div></div>
   </aside>
 </section>
+</main>
 
 <footer class="footer"><div class="wrap">
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit cards and CashLine, Business CashLine, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and CashLine</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -133,7 +152,8 @@
   </div>
 </div></footer>
 
-<script src="/assets/common.js?v=12.7.0"></script>
-<script src="/assets/public.js?v=12.7.0"></script>
+<a class="back-top" href="#" aria-label="Back to top">Top</a>
+<script src="/assets/common.js?v=12.9.0"></script>
+<script src="/assets/public.js?v=12.9.0"></script>
 </body>
 </html>

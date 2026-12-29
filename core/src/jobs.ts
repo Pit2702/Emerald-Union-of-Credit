@@ -115,7 +115,7 @@ export async function runCreditPlusFees(db: Db, now = new Date()) {
       if (payer) {
         const res = await post(q, {
           kind: "credit_plus_fee",
-          memo: `Credit Plus monthly fee ${period}`,
+          memo: `CashLine monthly fee ${period}`,
           legs: [{ account: payer.id, amount: -fee }, { account: GL.fees, amount: fee }],
           idempotencyKey: key,
           actor: { type: "system", id: "fees" },
@@ -124,13 +124,13 @@ export async function runCreditPlusFees(db: Db, now = new Date()) {
         if (!res.replayed) {
           summary.charged++;
           summary.total_cents += fee;
-          await notify(q, row.member_id, "credit_plus_fee", "Credit Plus monthly fee", `${formatMoney(fee)} was taken from ${payer.id} for your Credit Plus card.`);
+          await notify(q, row.member_id, "credit_plus_fee", "CashLine monthly fee", `${formatMoney(fee)} was taken from ${payer.id} for your CashLine card.`);
         }
         return;
       }
       const res = await post(q, {
         kind: "credit_plus_fee",
-        memo: `Credit Plus monthly fee ${period}`,
+        memo: `CashLine monthly fee ${period}`,
         legs: [{ account: GL.creditReceivable, amount: -fee }, { account: GL.fees, amount: fee }],
         idempotencyKey: key,
         actor: { type: "system", id: "fees" },
@@ -140,7 +140,7 @@ export async function runCreditPlusFees(db: Db, now = new Date()) {
         await q.query("UPDATE credit_accounts SET balance_cents = balance_cents + $2 WHERE id = $1", [row.id, fee]);
         summary.charged++;
         summary.total_cents += fee;
-        await notify(q, row.member_id, "credit_plus_fee", "Credit Plus monthly fee", `No open account had ${formatMoney(fee)} free, so the Credit Plus fee went on your credit balance.`);
+        await notify(q, row.member_id, "credit_plus_fee", "CashLine monthly fee", `No open account had ${formatMoney(fee)} free, so the CashLine fee went on your credit balance.`);
       }
     });
   }

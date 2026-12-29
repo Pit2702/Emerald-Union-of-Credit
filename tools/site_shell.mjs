@@ -9,6 +9,20 @@ const NAV = [
   ["/about", "About", "about"],
 ];
 
+const QUICK = [
+  ["/open", "Open an account"],
+  ["/personal", "Personal banking"],
+  ["/business-banking", "Business banking"],
+  ["/emerald-card", "Cards & CashLine"],
+  ["/borrowing", "Loans & borrowing"],
+  ["/rates", "Rates & Fees"],
+  ["/membership", "Account types"],
+  ["/helpdesk", "HelpDesk"],
+  ["/contact", "Contact"],
+];
+
+const VERSION = "12.9.0";
+
 export function mast(active) {
   const links = NAV.map(([href, label, key]) => `<a${key === active ? ' class="active"' : ""} href="${href}">${label}</a>`).join("\n    ");
   return `<div class="utilbar"><div class="wrap">
@@ -22,7 +36,10 @@ export function mast(active) {
   <nav class="mainnav" id="mainnav" aria-label="Main">
     ${links}
   </nav>
-</div></header>`;
+</div></header>
+<nav class="subnav site-quickbar" aria-label="Quick links"><div class="wrap">
+  ${QUICK.map(([href, label]) => `<a href="${href}">${label}</a>`).join("\n  ")}
+</div></nav>`;
 }
 
 export function foot() {
@@ -30,11 +47,11 @@ export function foot() {
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit cards and CashLine, Business CashLine, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and CashLine</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -53,7 +70,7 @@ export function foot() {
 }
 
 export function page({ title, desc, active = "", body, scripts = ["public.js"] }) {
-  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=12.7.0"></script>`).join("\n");
+  const scriptTags = scripts.map((s) => `<script src="/assets/${s}?v=${VERSION}"></script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -62,16 +79,21 @@ export function page({ title, desc, active = "", body, scripts = ["public.js"] }
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
+<link rel="stylesheet" href="/assets/styles.css?v=${VERSION}">
 </head>
-<body>
+<body class="site-body">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="scroll-progress" id="scroll-progress"></div>
 ${mast(active)}
 
+<main id="main-content">
 ${body}
+</main>
 
 ${foot()}
 
-<script src="/assets/common.js?v=12.7.0"></script>
+<a class="back-top" href="#" aria-label="Back to top">Top</a>
+<script src="/assets/common.js?v=${VERSION}"></script>
 ${scriptTags}
 </body>
 </html>

@@ -130,6 +130,44 @@ async function pickPayoutAccount(q: Queryable, memberId: string, preferred?: str
   fail("account_not_found", "You have no open account for the payout", 404);
 }
 
+export async function quoteTermDeposit(db: Db, input: { memberId?: string | null; termDays?: unknown; amountCents?: unknown; now?: Date }) {
+  const amount = input.amountCents;
+  if (!isCents(amount) || amount < TERM_DEPOSIT_MIN_CENTS) fail("invalid", `The minimum term deposit is ${formatMoney(TERM_DEPOSIT_MIN_CENTS)}`);
+  if (amount > MAX_CENTS) fail("invalid", "Amount is too large");
+  const termDays = Number(input.termDays);
+  const term = termOf(termDays);
+  if (!term) fail("invalid", "Pick a term deposit length");
+  const now = input.now ?? new Date();
+  const tierId = input.memberId ? await memberTier(db, input.memberId) : null;
+  const interest = simpleInterest(amount, term.apr_bps, term.days);
+  const total = amount + interest;
+  const penaltyBps = earlyPenaltyBps(tierId);
+  const matures = new Date(now.getTime() + term.days * 86400000);
+  const checkpoints = [7, 30, 90, Math.floor(term.days / 2), term.days - 1].filter((d, i, a) => d > 0 && d < term.days && a.indexOf(d) === i).sort((a, b) => a - b).map((days) => {
+    const gross = simpleInterest(amount, term.apr_bps, days);
+    const penalty = floorPenalty(gross, penaltyBps);
+    return { days, elapsed: `${days} day${days === 1 ? "" : "s"}`, gross_interest_cents: gross, gross_interest: formatMoney(gross), penalty_cents: penalty, penalty: formatMoney(penalty), net_interest_cents: gross - penalty, net_interest: formatMoney(gross - penalty), value_cents: amount + gross - penalty, value: formatMoney(amount + gross - penalty) };
+  });
+  return {
+    term_days: term.days,
+    term_label: term.label,
+    apr_bps: term.apr_bps,
+    apr_percent: (term.apr_bps / 100).toFixed(2) + "%",
+    principal_cents: amount,
+    principal: formatMoney(amount),
+    maturity_date: matures.toISOString().slice(0, 10),
+    daily_interest_cents: Math.floor((amount * term.apr_bps) / 10000 / 365),
+    maturity_interest_cents: interest,
+    maturity_interest: formatMoney(interest),
+    maturity_total_cents: total,
+    maturity_total: formatMoney(total),
+    early_penalty_percent: penaltyBps / 100,
+    certificate_fee_cents: CERTIFICATE_FEE_CENTS,
+    certificate_fee: formatMoney(CERTIFICATE_FEE_CENTS),
+    early_checkpoints: checkpoints,
+  };
+}
+
 export async function listTermDeposits(db: Db, memberId: string, now = new Date()) {
   const member = await db.query<{ tier: string; credit_score: number }>("SELECT COALESCE(tier_override, tier_id) AS tier, credit_score FROM members WHERE id = $1", [memberId]);
   const tierId = member.rows[0]?.tier ?? null;

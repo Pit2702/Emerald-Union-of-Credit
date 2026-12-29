@@ -101,7 +101,7 @@ local function cashAdvance(cfg)
   while true do
     ui.title("Cash advance")
     ui.paint(colors.yellow, "Credit card cash advance")
-    print("Put your blue Credit Card or gold Credit Plus disk in the drive.")
+    print("Put your blue Credit Card or gold CashLine disk in the drive.")
     local ready, why = ui.printerReady()
     if not ready then
       ui.bad((why or "The printer is missing.") .. " A cash advance needs a printer to pay out paper bills.")
@@ -539,14 +539,14 @@ local function printPendingLoanCheques(cfg, token)
           "EMERALD UNION OF CREDIT",
           "CERTIFIED LOAN CHEQUE",
           "Cheque: " .. tostring(c.id),
-          "Pay to: @" .. tostring(c.payee_handle),
+          "Pay to: " .. (c.payee_name or ("@" .. tostring(c.payee_handle))),
           "Amount: " .. tostring(c.amount),
           "Memo: " .. tostring(c.memo),
           "Drawer: Emerald Union of Credit",
           "Account: " .. tostring(c.issuer_account_id),
           "Series: " .. tostring(c.series),
           "",
-          "Deposit this cheque to your checking account in online banking or at an ATM.",
+          tostring(c.deposit_note or "Deposit this cheque to your checking account in online banking or at an ATM."),
           "It expires 180 days after it was written.",
         }
         ui.title("Loan cheque printed")

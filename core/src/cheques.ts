@@ -13,6 +13,7 @@ interface ChequeRow {
   id: string;
   issuer_account_id: string;
   payee_handle: string | null;
+  payee_corporation_id: string | null;
   kind: string;
   amount_cents: string;
   memo: string;
@@ -33,6 +34,7 @@ function chequeView(row: ChequeRow, extra: { issuer_handle?: string | null } = {
     issuer_handle: extra.issuer_handle ?? null,
     kind,
     payee_handle: row.payee_handle ?? null,
+    payee_corporation_id: row.payee_corporation_id ?? null,
     amount_cents: cents,
     amount: formatMoney(cents),
     memo: row.memo,
@@ -145,7 +147,11 @@ export async function depositCheque(db: Db, input: { memberId: string; chequeId?
     if (!cheque) fail("cheque_not_found", "Cheque not found", 404);
     const kind = cheque.kind === "personal" ? "personal" : "certified";
     const handle = await handleOf(q, input.memberId);
-    if (kind === "certified" && cheque.payee_handle !== handle) {
+    const payeeCorpId = cheque.payee_corporation_id ?? null;
+    if (kind === "certified" && payeeCorpId) {
+      const roleRows = await q.query<{ role: string }>("SELECT role FROM corporation_officers WHERE corporation_id = $1 AND member_id = $2", [payeeCorpId, input.memberId]);
+      if (!roleRows.rows[0] || !["director", "treasurer"].includes(roleRows.rows[0].role)) fail("forbidden", "Only a director or treasurer of the corporation can deposit this cheque", 403);
+    } else if (kind === "certified" && cheque.payee_handle !== handle) {
       fail("forbidden", `This certified cheque can only be deposited by @${cheque.payee_handle ?? "the payee"}`, 403);
     }
     if (cheque.status !== "outstanding") fail("cheque_spent", `This cheque is ${cheque.status}`, 409);
@@ -155,7 +161,19 @@ export async function depositCheque(db: Db, input: { memberId: string; chequeId?
       return { expired: true };
     }
     let account: AccountRow | undefined;
-    if (input.accountId) {
+    if (payeeCorpId) {
+      if (input.accountId) {
+        const found = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [String(input.accountId)]);
+        account = found.rows[0];
+        if (!account || account.corporation_id !== payeeCorpId) fail("account_not_found", "Corporation account not found", 404);
+      } else {
+        const found = await q.query<AccountRow>("SELECT a.* FROM accounts a JOIN corporations c ON c.treasury_account_id = a.id WHERE c.id = $1", [payeeCorpId]);
+        account = found.rows[0];
+        if (!account) fail("account_not_found", "Corporation Treasury Account not found", 404);
+      }
+      if (account.kind !== "checking") fail("invalid", "Cheques are deposited to a checking or Treasury Account");
+      if (account.status !== "open") fail("account_frozen", "This account cannot receive money right now", 403);
+    } else if (input.accountId) {
       const found = await q.query<AccountRow>("SELECT * FROM accounts WHERE id = $1", [String(input.accountId)]);
       account = found.rows[0];
       if (!account || account.member_id !== input.memberId) fail("account_not_found", "Account not found", 404);
@@ -212,8 +230,8 @@ export async function listCheques(q: Queryable, memberId: string) {
     [memberId],
   );
   const received = await q.query<ChequeRow & { issuer_handle: string }>(
-    "SELECT c.*, m.handle AS issuer_handle FROM cheques c JOIN accounts a ON a.id = c.issuer_account_id LEFT JOIN members m ON m.id = a.member_id WHERE (c.kind = 'certified' AND c.payee_handle = $1) OR (c.kind = 'personal' AND c.status = 'outstanding') ORDER BY c.issued_at DESC LIMIT 50",
-    [handle],
+    "SELECT c.*, m.handle AS issuer_handle FROM cheques c JOIN accounts a ON a.id = c.issuer_account_id LEFT JOIN members m ON m.id = a.member_id WHERE (c.kind = 'certified' AND (c.payee_handle = $1 OR c.payee_corporation_id IN (SELECT corporation_id FROM corporation_officers WHERE member_id = $2 AND role IN ('director','treasurer')))) OR (c.kind = 'personal' AND c.status = 'outstanding') ORDER BY c.issued_at DESC LIMIT 50",
+    [handle, memberId],
   );
   return {
     issued: issued.rows.map((c) => chequeView(c)),

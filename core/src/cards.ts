@@ -49,7 +49,7 @@ export interface CardRow {
 export const CARD_KIND_NAMES: Record<string, string> = {
   debit: "Emerald Card",
   credit: "Credit Card",
-  credit_plus: "Credit Plus",
+  credit_plus: "CashLine",
 };
 
 function diskKeyHash(config: Config, key: string): string {
@@ -183,9 +183,9 @@ async function tierDebitLimit(q: Queryable, card: CardRow): Promise<number> {
 }
 
 export async function cardDailyLimit(q: Queryable, card: CardRow): Promise<number> {
-  if (card.kind !== "debit") return Number.MAX_SAFE_INTEGER;
-  const tierLimit = await tierDebitLimit(q, card);
   const explicit = Number(card.daily_limit_cents);
+  if (card.kind !== "debit") return explicit > 0 ? explicit : Number.MAX_SAFE_INTEGER;
+  const tierLimit = await tierDebitLimit(q, card);
   if (card.corporation_id) return Math.min(tierLimit, explicit > 0 ? explicit : tierLimit);
   return explicit > 0 ? explicit : tierLimit;
 }
@@ -271,7 +271,7 @@ export async function issueCreditCard(db: Db, config: Config, input: { memberId:
     const credit = rows.rows[0];
     if (!credit || credit.member_id !== input.memberId) fail("account_not_found", "Credit account not found", 404);
     if (credit.status !== "active") fail("account_frozen", "This credit account is not active");
-    const kind = credit.product === "credit_plus" ? "credit_plus" : "credit";
+    const kind = credit.product === "credit" ? "credit" : "credit_plus";
     const card = await createCard(q, config, { kind, memberId: input.memberId, creditAccountId: credit.id, label: input.label ? String(input.label) : undefined, pin: String(input.pin) });
     return cardDetail(config, card);
   });
@@ -284,7 +284,8 @@ export async function replaceCard(db: Db, config: Config, input: { memberId: str
     const old = rows.rows[0];
     if (!old) fail("card_not_found", "Card not found", 404);
     if (!(await canManageCard(q, old, input.memberId))) fail("forbidden", "That card is not yours", 403);
-    if (old.member_id !== input.memberId) fail("forbidden", "Only the card holder can replace this card", 403);
+    if (old.member_id !== input.memberId && !old.corporation_id) fail("forbidden", "Only the card holder can replace this card", 403);
+    if (!old.member_id) fail("invalid", "This card has no holder", 409);
     if (old.kind !== "debit") {
       const creditRows = await q.query<{ status: string }>("SELECT status FROM credit_accounts WHERE id = $1", [old.credit_account_id]);
       if (!creditRows.rows[0] || creditRows.rows[0].status !== "active") fail("account_frozen", "This credit account is not active", 403);
@@ -295,11 +296,13 @@ export async function replaceCard(db: Db, config: Config, input: { memberId: str
       memberId: old.member_id,
       accountId: old.account_id,
       creditAccountId: old.credit_account_id,
+      corporationId: old.corporation_id,
       label: input.label ? String(input.label) : old.label,
       pin: String(input.pin),
       dailyLimitCents: Number(old.daily_limit_cents),
-      feeWaived: old.kind === "credit_plus",
+      feeWaived: old.kind === "credit_plus" || Boolean(old.corporation_id),
     });
+    if (old.corporation_id) await q.query("UPDATE cards SET corporation_id = $2 WHERE id = $1", [card.id, old.corporation_id]);
     return cardDetail(config, card);
   });
 }
@@ -360,7 +363,8 @@ export async function replaceCardDisk(db: Db, config: Config, input: { memberId:
     const old = rows.rows[0];
     if (!old) fail("card_not_found", "Card not found", 404);
     if (!(await canManageCard(q, old, input.memberId))) fail("forbidden", "That card is not yours", 403);
-    if (old.member_id !== input.memberId) fail("forbidden", "Only the card holder can replace this card", 403);
+    if (old.member_id !== input.memberId && !old.corporation_id) fail("forbidden", "Only the card holder can replace this card", 403);
+    if (!old.member_id) fail("invalid", "This card has no holder", 409);
     if (old.status === "cancelled") fail("card_cancelled", "This card was already cancelled", 409);
     if (old.kind !== "debit") {
       const creditRows = await q.query<{ status: string }>("SELECT status FROM credit_accounts WHERE id = $1", [old.credit_account_id]);
@@ -372,11 +376,13 @@ export async function replaceCardDisk(db: Db, config: Config, input: { memberId:
       memberId: old.member_id,
       accountId: old.account_id,
       creditAccountId: old.credit_account_id,
+      corporationId: old.corporation_id,
       label: old.label,
       pin: String(input.pin),
       dailyLimitCents: Number(old.daily_limit_cents),
-      feeWaived: old.kind === "credit_plus",
+      feeWaived: old.kind === "credit_plus" || Boolean(old.corporation_id),
     });
+    if (old.corporation_id) await q.query("UPDATE cards SET corporation_id = $2 WHERE id = $1", [card.id, old.corporation_id]);
     const key = `euc_card_${randomToken(24)}`;
     const updated = await q.query<CardRow>("UPDATE cards SET atm_daily_limit_cents = $2, disk_key_hash = $3, disk_written_at = now(), disk_written_by = $4, disk_written_label = $5 WHERE id = $1 RETURNING *", [
       card.id,
@@ -471,7 +477,7 @@ export async function setCardLimits(db: Db, input: { memberId: string; cardId: s
     const card = rows.rows[0];
     if (!card) fail("card_not_found", "Card not found", 404);
     if (!(await canManageCard(q, card, input.memberId))) fail("forbidden", "That card is not yours", 403);
-    if (card.kind !== "debit") fail("invalid", "Limits only apply to Emerald Card debit cards");
+    if (input.atmLimitCents !== undefined && card.kind !== "debit") fail("invalid", "ATM limits only apply to Emerald Card debit cards");
     if (card.status === "cancelled") fail("card_cancelled", "This card was cancelled", 409);
     const updated = await q.query<CardRow>(`UPDATE cards SET ${sets.join(", ")} WHERE id = $1 RETURNING *`, [card.id, ...params]);
     return cardView(updated.rows[0]);
@@ -511,6 +517,17 @@ export async function changePinAtAtm(db: Db, config: Config, input: { cardKey?: 
   if (!result) fail("invalid_credentials", "Wrong card or PIN", 401);
   if (result.pinFailed) fail(result.locked ? "card_locked" : "invalid_credentials", result.locked ? LOCKED_MESSAGE : "Wrong card or PIN", result.locked ? 403 : 401);
   return result;
+}
+
+export async function listCardTransactions(q: Queryable, cardId: string, memberId: string, limit = 30) {
+  const rows = await q.query<{ id: string; kind: string; amount_cents: string; memo: string; created_at: string; tx_id: string }>(
+    "SELECT ct.id, ct.kind, ct.amount_cents, t.memo, ct.created_at, ct.tx_id FROM card_tx ct JOIN cards c ON c.id = ct.card_id JOIN ledger_tx t ON t.id = ct.tx_id WHERE ct.card_id = $1 ORDER BY ct.created_at DESC, ct.id DESC LIMIT $2",
+    [cardId, Math.min(100, Math.max(1, limit))],
+  );
+  const card = (await q.query<CardRow>("SELECT * FROM cards WHERE id = $1", [cardId])).rows[0];
+  if (!card) fail("card_not_found", "Card not found", 404);
+  if (!(await canManageCard(q, card, memberId))) fail("forbidden", "That card is not yours", 403);
+  return rows.rows.map((r) => ({ id: r.id, kind: r.kind, amount_cents: Number(r.amount_cents), amount: formatMoney(Number(r.amount_cents)), memo: r.memo, created_at: r.created_at, tx_id: r.tx_id }));
 }
 
 export async function listCards(q: Queryable, memberId: string) {
@@ -714,14 +731,14 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
       if (Number(vendingProduct.price_cents) !== amount) fail("price_changed", "The price changed. Pick the item again.", 409);
     }
 
+    const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const used = await q.query<{ total: string }>("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM card_tx WHERE card_id = $1 AND kind = 'purchase' AND created_at >= $2", [card.id, startOfDay]);
+    const limit = await cardDailyLimit(q, card);
+    if (Number(used.rows[0]?.total ?? 0) + amount > limit) fail("card_limit", `This card can spend ${formatMoney(limit)} a day`, 403);
     let legs: { account: string; amount: number }[];
     if (card.kind === "debit") {
       if (!card.account_id) fail("card_invalid", "This card has no account", 409);
       if (card.account_id === payee.id) fail("same_account", "A card cannot pay its own account");
-      const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      const used = await q.query<{ total: string }>("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM card_tx WHERE card_id = $1 AND kind = 'purchase' AND created_at >= $2", [card.id, startOfDay]);
-      const limit = await cardDailyLimit(q, card);
-      if (Number(used.rows[0]?.total ?? 0) + amount > limit) fail("card_limit", `This card can spend ${formatMoney(limit)} a day`, 403);
       legs = [{ account: card.account_id, amount: -amount }, { account: payee.id, amount }];
     } else {
       const creditRows = await q.query<{ id: string; credit_limit_cents: string; balance_cents: string; status: string; member_id: string }>("SELECT * FROM credit_accounts WHERE id = $1 FOR UPDATE", [card.credit_account_id]);
@@ -741,7 +758,7 @@ export async function performCardPayment(db: Db, config: Config, input: CardPaym
     });
 
     if (!res.replayed) {
-      if (card.kind === "credit") {
+      if (card.kind !== "debit") {
         await q.query("UPDATE credit_accounts SET balance_cents = balance_cents + $2 WHERE id = $1", [card.credit_account_id, amount]);
       }
       await q.query(

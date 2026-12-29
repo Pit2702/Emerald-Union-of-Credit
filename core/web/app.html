@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Online Banking | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.9.0">
 </head>
-<body>
+<body class="banking-body">
+<div class="scroll-progress" id="scroll-progress"></div>
 <header class="topbar">
   <a class="brand" href="/"><span class="brand-name">Emerald Union of Credit</span><span class="brand-tag">Online Banking</span></a>
   <div class="who">
@@ -16,6 +17,18 @@
   </div>
 </header>
 
+<div class="quickjump" aria-label="Quick sections">
+  <a href="#accounts" data-section="accounts">Accounts</a>
+  <a href="#transfers" data-section="transfers">Transfers</a>
+  <a href="#cards" data-section="cards">Cards</a>
+  <a href="#credit" data-section="credit">CashLine</a>
+  <a href="#deposits" data-section="deposits">Term deposits</a>
+  <a href="#loans" data-section="loans">Loans</a>
+  <a href="#business" data-section="business">Business</a>
+  <a href="#statements" data-section="statements">Statements</a>
+  <a href="#helpdesk" data-section="helpdesk">HelpDesk</a>
+</div>
+
 <div class="shell">
   <aside class="side">
     <div class="side-me">
@@ -23,21 +36,35 @@
       <div id="side-type" class="side-type"></div>
     </div>
     <nav id="sidenav" class="sidenav">
-      <a href="#accounts" data-section="accounts">Accounts</a>
-      <a href="#transfers" data-section="transfers">Transfers</a>
-      <a href="#cards" data-section="cards">Cards</a>
-      <a href="#credit" data-section="credit">Credit</a>
-      <a href="#deposits" data-section="deposits">Term deposits</a>
-      <a href="#loans" data-section="loans">Loans</a>
-      <a href="#business" data-section="business">Business</a>
-      <a href="#cheques" data-section="cheques">Cheques</a>
-      <a href="#statements" data-section="statements">Statements</a>
-      <a href="#helpdesk" data-section="helpdesk">HelpDesk</a>
-      <a href="#settings" data-section="settings">Settings</a>
+      <details class="side-group" open>
+        <summary>Everyday banking</summary>
+        <a href="#accounts" data-section="accounts">Accounts</a>
+        <a href="#transfers" data-section="transfers">Transfers</a>
+        <a href="#statements" data-section="statements">Statements</a>
+      </details>
+      <details class="side-group" open>
+        <summary>Cards, credit and saving</summary>
+        <a href="#cards" data-section="cards">Cards</a>
+        <a href="#credit" data-section="credit">Credit &amp; CashLine</a>
+        <a href="#deposits" data-section="deposits">Term deposits</a>
+        <a href="#loans" data-section="loans">Loans</a>
+      </details>
+      <details class="side-group" open>
+        <summary>Business</summary>
+        <a href="#business" data-section="business">Business banking</a>
+      </details>
+      <details class="side-group">
+        <summary>Payments and help</summary>
+        <a href="#cheques" data-section="cheques">Cheques</a>
+        <a href="#helpdesk" data-section="helpdesk">HelpDesk</a>
+        <a href="#settings" data-section="settings">Settings</a>
+      </details>
     </nav>
     <div class="side-foot">
       <a href="/app#business">Business banking</a>
       <a href="/helpdesk">Public HelpDesk</a>
+      <a href="/rates">Rates &amp; Fees</a>
+      <a href="/">Public site</a>
     </div>
   </aside>
 
@@ -72,19 +99,21 @@
         <a href="/app#accounts">Accounts</a>
         <a href="/app#transfers">Transfers</a>
         <a href="/app#cards">Cards</a>
-        <a href="/app#credit">Credit</a>
+        <a href="/app#credit">Credit &amp; CashLine</a>
         <a href="/app#deposits">Term deposits</a>
         <a href="/app#loans">Loans</a>
         <a href="/app#business">Business</a>
+        <a href="/app#statements">Statements</a>
         <a href="/app#helpdesk">HelpDesk</a>
       </nav>
     </div>
   </div>
 </footer>
 
-<script src="/assets/common.js?v=12.7.0"></script>
-<script src="/assets/charts.js?v=12.7.0"></script>
-<script src="/assets/business.js?v=12.7.0"></script>
-<script src="/assets/app.js?v=12.7.0"></script>
+<a class="back-top" href="#" aria-label="Back to top">Top</a>
+<script src="/assets/common.js?v=12.9.0"></script>
+<script src="/assets/charts.js?v=12.9.0"></script>
+<script src="/assets/business.js?v=12.9.0"></script>
+<script src="/assets/app.js?v=12.9.0"></script>
 </body>
 </html>

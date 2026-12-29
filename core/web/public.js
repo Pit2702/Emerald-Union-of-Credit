@@ -64,6 +64,8 @@
       "rate-credit-plus-fee": r.credit_plus_fee_cents !== undefined ? formatMoney(r.credit_plus_fee_cents) : "",
       "rate-credit-card-max": r.credit_card_max_cents !== undefined ? formatMoney(r.credit_card_max_cents) : "",
       "rate-credit-plus-max": r.credit_plus_max_cents !== undefined ? formatMoney(r.credit_plus_max_cents) : "",
+      "rate-credit-plus-century-max": r.credit_plus_century_max_cents !== undefined ? formatMoney(r.credit_plus_century_max_cents) : "",
+      "rate-business-cashline-max": r.business_cashline_max_cents !== undefined ? formatMoney(r.business_cashline_max_cents) : "",
       "rate-rush-cheque-fee": r.rush_cheque_fee_cents !== undefined ? formatMoney(r.rush_cheque_fee_cents) : "",
       "rate-returned-payment-fee": r.returned_payment_fee_cents !== undefined ? formatMoney(r.returned_payment_fee_cents) : "",
       "rate-note-denominations": r.note_denominations_cents
@@ -120,5 +122,81 @@
     }
   }
 
+  function initSiteUi() {
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const progress = document.getElementById("scroll-progress");
+    const backTop = document.querySelector(".back-top");
+    const updateScroll = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const part = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      if (progress) progress.style.width = (part * 100).toFixed(2) + "%";
+      if (backTop) backTop.classList.toggle("show", window.scrollY > 420);
+    };
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    window.addEventListener("resize", updateScroll, { passive: true });
+    updateScroll();
+
+    const prose = document.querySelector(".prose");
+    if (prose) {
+      const headings = Array.from(prose.querySelectorAll("h2, h3"));
+      const used = new Set();
+      for (const h of headings) {
+        let id = (h.textContent || "section").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "section";
+        let unique = id;
+        let n = 2;
+        while (used.has(unique)) unique = id + "-" + n++;
+        used.add(unique);
+        h.id = unique;
+      }
+      const mainHeads = headings.filter((h) => h.tagName === "H2");
+      if (mainHeads.length >= 3) {
+        const list = el("ul", { class: "toc-list" });
+        const links = [];
+        for (const h of mainHeads) {
+          const link = el("a", { href: "#" + h.id, text: h.textContent });
+          links.push({ link, h });
+          list.append(el("li", {}, link));
+        }
+        const toc = el("details", { class: "box toc-box", open: true },
+          el("summary", { class: "box-head", text: "On this page" }),
+          el("div", { class: "box-body" }, list));
+        const sidebar = document.querySelector(".sidebar");
+        if (sidebar) sidebar.insertBefore(toc, sidebar.firstChild);
+        else prose.parentNode.insertBefore(toc, prose);
+        const spy = () => {
+          let active = links[0];
+          for (const item of links) {
+            if (item.h.getBoundingClientRect().top <= 140) active = item;
+          }
+          for (const item of links) item.link.classList.toggle("active", item === active);
+        };
+        window.addEventListener("scroll", spy, { passive: true });
+        spy();
+      }
+    }
+
+    const targets = document.querySelectorAll(".tile, .service, .box, .noticebar, .rateboard .rb, .chart-card, .feature, .plan, .type-card, .prose > h2, .prose > table");
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      for (const node of targets) node.classList.add("in-view");
+      return;
+    }
+    for (const node of targets) node.classList.add("reveal");
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+    for (const node of targets) {
+      const rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.95) node.classList.add("in-view");
+      else observer.observe(node);
+    }
+  }
+
+  initSiteUi();
   load();
 })();

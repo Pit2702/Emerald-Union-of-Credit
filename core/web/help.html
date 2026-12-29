@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HelpDesk | Emerald Union of Credit</title>
-<meta name="description" content="HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and Credit Plus, cash advances, paper cheques, statements and game computers.">
+<meta name="description" content="HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and CashLine, cash advances, paper cheques, statements and game computers.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.7.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.9.0">
 </head>
-<body>
+<body class="site-body">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="scroll-progress" id="scroll-progress"></div>
 <div class="utilbar"><div class="wrap">
   <span>Member owned. Open 24 hours. Books kept outside the game.</span>
   <nav><a href="/helpdesk">HelpDesk</a><a href="/contact">Contact</a><a href="/security">Security</a><a href="/legal">Legal</a><a href="/staff">Staff console</a></nav>
@@ -28,7 +30,19 @@
     <a href="/about">About</a>
   </nav>
 </div></header>
+<nav class="subnav site-quickbar" aria-label="Quick links"><div class="wrap">
+  <a href="/open">Open an account</a>
+  <a href="/personal">Personal banking</a>
+  <a href="/business-banking">Business banking</a>
+  <a href="/emerald-card">Cards & CashLine</a>
+  <a href="/borrowing">Loans & borrowing</a>
+  <a href="/rates">Rates & Fees</a>
+  <a href="/membership">Account types</a>
+  <a href="/helpdesk">HelpDesk</a>
+  <a href="/contact">Contact</a>
+</div></nav>
 
+<main id="main-content">
 <section class="pagehead"><div class="wrap">
   <p class="crumbs"><a href="/">Home</a> / HelpDesk</p>
   <h1>HelpDesk</h1>
@@ -36,7 +50,7 @@
 </div></section>
 <section class="wrap layout">
   <div class="prose">
-    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. Credit Plus members get priority.</div>
+    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. CashLine members get priority.</div>
 
     <h2>Your account</h2>
     <dl class="faq">
@@ -53,7 +67,7 @@
     <h2>Account types and interest</h2>
     <dl class="faq">
       <dt>What are the account types?</dt>
-      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to Credit Plus. See <a href="/membership">Account types</a>.</dd>
+      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to CashLine. See <a href="/membership">Account types</a>.</dd>
       <dt>How do I change my account type?</dt>
       <dd>Open Accounts in online banking and send a request under Account types. Staff approve or decline it. Your checking and savings accounts are renamed with the new type, and your account numbers stay the same.</dd>
       <dt>How is interest paid?</dt>
@@ -71,13 +85,13 @@
       <dt>What is a standing payment?</dt>
       <dd>A fixed transfer that repeats on a timer. Set it up under Transfers and stop it there whenever you like. If a payment cannot be made, it is marked as failed and does not use up its remaining count.</dd>
       <dt>Can I download my statement?</dt>
-      <dd>Yes. Open Statements, pick an account, and download the monthly statement as a PDF or CSV file. Every single entry also has a receipt PDF.</dd>
+      <dd>Yes. Open Statements, pick an account, and download the monthly statement as a PDF or CSV file. You can also pick any date range and make a statement at once. Every single entry also has a receipt PDF. Business treasuries can make statements for any date range in Business, Money.</dd>
     </dl>
 
     <h2>Cards, disks and cash advances</h2>
     <dl class="faq">
       <dt>What are card disks?</dt>
-      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
+      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a CashLine card. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
       <dt>How do I sign in at the ATM?</dt>
       <dd>Put your green debit disk in the ATM and enter your card PIN. Credit disks (blue or gold) only offer Cash advance at the ATM.</dd>
       <dt>How does a cash advance work?</dt>
@@ -85,17 +99,21 @@
       <dt>Why was my card payment refused?</dt>
       <dd>Check that the card is not frozen or cancelled, that the disk holds the current card key, that the account has enough money (or credit is available), and that the payment is within your account type's daily card limit. A Pocket POS also needs the right card PIN.</dd>
       <dt>How much does a card cost?</dt>
-      <dd>Each new or replaced card costs $15 from your checking account. Credit Plus card replacement is free.</dd>
+      <dd>Each new or replaced card costs $15 from your checking account. CashLine card replacement is free, and company card fees are free. You can see card activity, set a daily limit, change the PIN, replace, freeze, unlock or cancel a card on the Cards page. Directors and treasurers can do the same for company cards.</dd>
       <dt>How do I pay my credit card?</dt>
       <dd>Open Credit in online banking, enter the amount and pick the account to pay from. Paying the full statement by the due date avoids interest and the late fee. The minimum payment is the larger of $10.00 or 5% of the statement balance.</dd>
-      <dt>What is Credit Plus?</dt>
-      <dd>A gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit page.</dd>
+      <dt>What is CashLine?</dt>
+      <dd>A gold-disk credit line up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit &amp; CashLine page.</dd>
+      <dt>What is Business CashLine?</dt>
+      <dd>A corporation credit line up to <strong data-rate="business-cashline-max">...</strong>. A director or treasurer applies in Business, Business CashLine, staff approve it and the corporation accepts the offer. The balance is paid from the Treasury Account. Directors and treasurers can issue company credit cards on the account to company officers, then manage them in Business, Cards.</dd>
       <dt>What does my credit score do?</dt>
       <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. On-time loan payments raise it, and missed or defaulted loans lower it. It is shown on the Credit and Loans pages.</dd>
       <dt>How do term deposits work?</dt>
-      <dd>Open a term deposit on the Term deposits page from $50 for 30 days to 3 years. The rate is fixed for the term. Interest and principal are paid to your savings account at maturity, or to checking if you have no savings account. Term deposits do not renew by themselves. Closing early keeps 50% of the interest earned as a penalty (25% for Century members). A printed certificate costs $5.</dd>
+      <dd>Open a term deposit on the Term deposits page from $50 for 30 days to 3 years. The rate is fixed for the term. Interest and principal are paid to your savings account at maturity, or to checking if you have no savings account. Term deposits do not renew by themselves. Closing early keeps 50% of the interest earned as a penalty (25% for Century members). A printed certificate costs $5. Use the earnings calculator on the Term deposits page to see the interest and the total payout before you open one.</dd>
       <dt>How do personal loans work?</dt>
       <dd>Apply on the Loans page for $100 to $25,000 over 3 to 60 months. Monthly payments come from checking, with a 7-day grace period. A late payment adds the larger of $15 or 2% of the payment. Two missed payments put the loan in default and freeze checking and savings for staff review. You can pay extra or pay off early; an early payoff fee is $50, free for Century members. See <a href="/borrowing">Borrowing</a>.</dd>
+      <dt>How do business loans work?</dt>
+      <dd>A director or treasurer applies on the Business, Loans tab for a corporation. The base APR is 9.99% and depends on the applying officer's credit score, amount and term. Money goes to the Treasury Account or a certified loan cheque, and monthly payments come from the Treasury Account with a 14-day grace period. Two missed payments put the loan in default, flag the corporation and freeze its Treasury Account for staff review. Officers' personal accounts are not frozen. See <a href="/borrowing">Borrowing</a>.</dd>
     </dl>
 
     <h2>Cheques, notes and business</h2>
@@ -105,7 +123,7 @@
       <dt>How do Emerald bills work?</dt>
       <dd>Emerald bills are printed in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value. Bills are not printed at a desk.</dd>
       <dt>How do I register a corporation?</dt>
-      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
+      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices, payroll and Business CashLine. The Analytics tab shows cash flow, spending, invoices, payroll and debt. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
       <dt>How do I link a Pocket POS or vending machine?</dt>
       <dd>A Pocket POS and a vending machine both pay only into a corporation business account. In Settings, under "Pair a pocket POS or vending machine", pick the corporation where you are a director or treasurer and enter the code from the machine. They cannot be linked to a personal account.</dd>
       <dt>How does a vending machine work?</dt>
@@ -126,16 +144,17 @@
     <div class="box"><h2 class="box-head">Open an account</h2><div class="box-body"><p>A new membership opens with a Freedom Checking account. Add a Freedom Savings account any time. It takes a minute.</p><p><a class="btn small gold" href="/open">Open an account</a></p></div></div>
   </aside>
 </section>
+</main>
 
 <footer class="footer"><div class="wrap">
   <div class="footcols">
     <div>
       <h4>Emerald Union of Credit</h4>
-      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit and Credit Plus, paper cheques, Emerald bills and business banking, with the books kept outside the game, twenty-four hours a day.</p>
+      <p>A member-owned credit union for the realm. Checking and savings account types, cards on floppy disks, credit cards and CashLine, Business CashLine, business analytics, paper cheques, Emerald bills and custom statements, with the books kept outside the game, twenty-four hours a day.</p>
     </div>
     <div>
       <h4>Personal</h4>
-      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and Credit Plus</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
+      <ul><li><a href="/personal">Personal banking</a></li><li><a href="/emerald-card">Cards</a></li><li><a href="/borrowing">Borrowing and CashLine</a></li><li><a href="/membership">Account types</a></li><li><a href="/rates">Rates &amp; Fees</a></li></ul>
     </div>
     <div>
       <h4>Business and access</h4>
@@ -152,7 +171,8 @@
   </div>
 </div></footer>
 
-<script src="/assets/common.js?v=12.7.0"></script>
-<script src="/assets/public.js?v=12.7.0"></script>
+<a class="back-top" href="#" aria-label="Back to top">Top</a>
+<script src="/assets/common.js?v=12.9.0"></script>
+<script src="/assets/public.js?v=12.9.0"></script>
 </body>
 </html>

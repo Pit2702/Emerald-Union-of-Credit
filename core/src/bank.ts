@@ -44,6 +44,7 @@ export function memberView(m: MemberRow) {
     tier_id: m.tier_override ?? m.tier_id,
     status: m.status,
     credit_score: Number(m.credit_score ?? 600),
+    debt_limit_override_cents: (m as unknown as { debt_limit_override_cents?: string | null }).debt_limit_override_cents === null || (m as unknown as { debt_limit_override_cents?: string | null }).debt_limit_override_cents === undefined ? null : Number((m as unknown as { debt_limit_override_cents?: string | null }).debt_limit_override_cents),
     totp_activated: m.totp_activated,
     created_at: m.created_at,
   };
@@ -279,7 +280,7 @@ const INSIGHT_LABELS: Record<string, string> = {
   credit_payment: "Credit payments",
   credit_interest: "Credit interest",
   credit_late_fee: "Credit late fees",
-  credit_plus_fee: "Credit Plus fee",
+  credit_plus_fee: "CashLine fee",
   monthly_fee: "Monthly fees",
   cheque_clear: "Cheques",
   cheque_deposit: "Cheques",

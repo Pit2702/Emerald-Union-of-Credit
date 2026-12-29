@@ -3,17 +3,17 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
   const LIMIT_HEAD = '<thead><tr><th>Account type</th><th class="num">Debit card a day</th><th class="num">Transfers a day</th></tr></thead>';
 
   files["borrowing.html"] = page({
-    title: "Borrowing, Personal Loans, Credit Card and Credit Plus | Emerald Union of Credit",
-    desc: "How borrowing works at the Emerald Union of Credit: personal loans, credit requests, the Emerald Credit Card, Credit Plus, monthly statements, late fees, cash advances and the credit score.",
+    title: "Borrowing, Personal Loans, Credit Card and CashLine | Emerald Union of Credit",
+    desc: "How borrowing works at the Emerald Union of Credit: personal loans, credit requests, the Emerald Credit Card, CashLine, monthly statements, late fees, cash advances and the credit score.",
     active: "borrowing",
-    body: `${head("Borrowing", "Send a credit request from online banking. Staff approve it or offer a lower limit. Spend with a blue Credit Card or a gold Credit Plus card, then pay it back on a monthly schedule.", "Borrowing")}
+    body: `${head("Borrowing", "Send a credit request from online banking. Staff approve it or offer a lower limit. Spend with a blue Credit Card or a gold CashLine card, then pay it back on a monthly schedule.", "Borrowing")}
 <section class="wrap layout">
   <div class="prose">
     <h2>Two credit lines</h2>
     <ul>
       <li><strong>Emerald Credit Card (blue disk).</strong> Open to every member, up to <strong data-rate="credit-card-max">...</strong>. Spend at a Pocket POS, or take a cash advance at the ATM.</li>
-      <li><strong>Credit Plus (gold disk).</strong> Up to <strong data-rate="credit-plus-max">...</strong>, open to Freedom Plus and Century Checking members. Costs <strong data-rate="credit-plus-fee">...</strong> a month from your checking account, gives priority HelpDesk, has no daily cash advance limit and free card replacement.</li>
-      <li>You can hold both a Credit Card and Credit Plus at the same time.</li>
+      <li><strong>CashLine (gold disk).</strong> Up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. Open to Freedom Plus and Century Checking members. Costs <strong data-rate="credit-plus-fee">...</strong> a month from your checking account, gives priority HelpDesk, has no daily cash advance limit and free card replacement. Staff can set a different maximum debt limit for a member when needed.</li>
+      <li>You can hold both a Credit Card and CashLine at the same time.</li>
       <li>Both share the same APR: <strong data-rate="credit-apr">...</strong> a year.</li>
     </ul>
 
@@ -27,7 +27,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
     <h2>Statements and payments</h2>
     <ul>
-      <li><strong>Statements.</strong> Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later.</li>
+      <li><strong>Statements.</strong> Once a month, on your statement day, the Union makes a statement with the balance, a minimum payment and a due date 21 days later. You can also make a statement for any date range at any time in online banking.</li>
       <li><strong>Minimum payment.</strong> The larger of $10.00 or 5% of the statement balance. You can pay more, or the whole balance, at any time.</li>
       <li><strong>Late fee.</strong> If the full statement balance is not paid by the due date, <strong data-rate="credit-late-fee">...</strong> is added to your balance.</li>
       <li><strong>Interest.</strong> If the balance is not paid in full by the due date, interest is charged on the unpaid part at one twelfth of the APR.</li>
@@ -42,8 +42,20 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <li>Members with a credit score below 520 are declined at once. The total debt limit grows with your credit score.</li>
       <li>The money goes to your checking account, or you can print a certified loan cheque at an ATM with a printer. Interest starts when the cheque is printed. Deposit the cheque to checking in online banking or at an ATM.</li>
       <li>Monthly payments come from checking on the same day each month. A payment up to 7 days after the due date is not late. A late payment adds the larger of $15 or 2% of the payment, and lowers your credit score by 25 points.</li>
-      <li>Two missed payments put the loan in default. Checking and savings accounts are frozen for staff review. Staff can clear the default after review. A default lowers your credit score by 50 points.</li>
+      <li>Two missed payments put the loan in default. Checking and savings accounts are frozen for staff review. Staff can clear the default after review and can change the payment plan. A new plan rebuilds the rest of the schedule from the next due date. A default lowers your credit score by 50 points.</li>
+      <li>Staff can raise or lower your maximum debt limit after a credit score review. Your Loans page shows when a staff override is in use.</li>
       <li>You can pay extra or pay off the loan early from the Loans page. An early payoff costs $50, or is free for Century members. Six on-time payments raise your credit score by 2 points; an early payoff raises it by 5 points.</li>
+    </ul>
+
+    <h2>Business loans</h2>
+    <ul>
+      <li>A director or treasurer applies for a corporation from Business, Loans in online banking. Borrow from <strong>$100</strong> up to the business debt limit for 3, 6, 12, 18, 24, 36, 48 or 60 months. A corporation can hold up to 5 active business loans.</li>
+      <li>The base APR is <strong>9.99%</strong>. It uses the applying officer's credit score with smaller changes than a personal loan: higher scores lower the rate, and a Century Checking applying officer gets an extra 2% off. Amounts over $25,000 lower the rate by 1%; amounts under $2,500 raise it by 1%. Longer terms raise the rate. The APR is fixed on approval.</li>
+      <li>Requests up to $10,000 are approved at once when the applying officer's score is 620 or more and the limit allows. Other requests go to staff review. Staff can approve the amount requested or a lower amount, or decline the request.</li>
+      <li>The business debt limit is twice the personal limit for the applying officer's score, capped at $100,000. It counts the principal left on active business loans.</li>
+      <li>The money goes to the corporation Treasury Account, or to a certified loan cheque printed by the applying officer at an ATM with a printer. Interest starts when the cheque is printed. Deposit the cheque to the Treasury Account in Business, Loans.</li>
+      <li>Monthly payments come from the Treasury Account. A payment up to 14 days after the due date is not late. A late payment adds the larger of $10 or 1% of the payment. Early payoff is free. Staff can pause payments for up to 2 months in one calendar year, change the payment plan, or set a different maximum debt limit for the applying officer.</li>
+      <li>Two missed payments put the loan in default. The corporation is flagged and its Treasury Account is frozen for staff review: it can receive money but cannot send it. Officers' personal accounts are not frozen. Staff can clear the default after review. A corporation needs at least one active director.</li>
     </ul>
 
     <h2>Cash advances</h2>
@@ -198,12 +210,12 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
 
   files["help.html"] = page({
     title: "HelpDesk | Emerald Union of Credit",
-    desc: "HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and Credit Plus, cash advances, paper cheques, statements and game computers.",
+    desc: "HelpDesk answers common questions about Emerald Union of Credit account types, transfers, cards on disks, credit and CashLine, cash advances, paper cheques, statements and game computers.",
     active: "helpdesk",
     body: `${head("HelpDesk", "Answers to the questions members ask most. Sign in to send a ticket straight to staff from the HelpDesk page in online banking.", "HelpDesk")}
 <section class="wrap layout">
   <div class="prose">
-    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. Credit Plus members get priority.</div>
+    <div class="noticebar">Need a person? <a href="/signin">Sign in</a>, open HelpDesk and send a ticket. Staff answer in the staff console. CashLine members get priority.</div>
 
     <h2>Your account</h2>
     <dl class="faq">
@@ -220,7 +232,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Account types and interest</h2>
     <dl class="faq">
       <dt>What are the account types?</dt>
-      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to Credit Plus. See <a href="/membership">Account types</a>.</dd>
+      <dd>Freedom Checking, Freedom Plus and Century Checking, each with an optional savings account, plus Business for corporations. Each type sets its own checking and savings rate, monthly fees, limits and access to CashLine. See <a href="/membership">Account types</a>.</dd>
       <dt>How do I change my account type?</dt>
       <dd>Open Accounts in online banking and send a request under Account types. Staff approve or decline it. Your checking and savings accounts are renamed with the new type, and your account numbers stay the same.</dd>
       <dt>How is interest paid?</dt>
@@ -238,13 +250,13 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>What is a standing payment?</dt>
       <dd>A fixed transfer that repeats on a timer. Set it up under Transfers and stop it there whenever you like. If a payment cannot be made, it is marked as failed and does not use up its remaining count.</dd>
       <dt>Can I download my statement?</dt>
-      <dd>Yes. Open Statements, pick an account, and download the monthly statement as a PDF or CSV file. Every single entry also has a receipt PDF.</dd>
+      <dd>Yes. Open Statements, pick an account, and download the monthly statement as a PDF or CSV file. You can also pick any date range and make a statement at once. Every single entry also has a receipt PDF. Business treasuries can make statements for any date range in Business, Money.</dd>
     </dl>
 
     <h2>Cards, disks and cash advances</h2>
     <dl class="faq">
       <dt>What are card disks?</dt>
-      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a Credit Plus card. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
+      <dd>Cards are floppy disks. A green disk is an Emerald Card (debit), a blue disk is a Credit Card and a gold disk is a CashLine card. Write a disk at the Card Desk. Each disk holds a random card key, and the card PIN is needed for every use.</dd>
       <dt>How do I sign in at the ATM?</dt>
       <dd>Put your green debit disk in the ATM and enter your card PIN. Credit disks (blue or gold) only offer Cash advance at the ATM.</dd>
       <dt>How does a cash advance work?</dt>
@@ -252,17 +264,21 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>Why was my card payment refused?</dt>
       <dd>Check that the card is not frozen or cancelled, that the disk holds the current card key, that the account has enough money (or credit is available), and that the payment is within your account type's daily card limit. A Pocket POS also needs the right card PIN.</dd>
       <dt>How much does a card cost?</dt>
-      <dd>Each new or replaced card costs $15 from your checking account. Credit Plus card replacement is free.</dd>
+      <dd>Each new or replaced card costs $15 from your checking account. CashLine card replacement is free, and company card fees are free. You can see card activity, set a daily limit, change the PIN, replace, freeze, unlock or cancel a card on the Cards page. Directors and treasurers can do the same for company cards.</dd>
       <dt>How do I pay my credit card?</dt>
       <dd>Open Credit in online banking, enter the amount and pick the account to pay from. Paying the full statement by the due date avoids interest and the late fee. The minimum payment is the larger of $10.00 or 5% of the statement balance.</dd>
-      <dt>What is Credit Plus?</dt>
-      <dd>A gold-disk credit line up to $50,000 for Freedom Plus and Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit page.</dd>
+      <dt>What is CashLine?</dt>
+      <dd>A gold-disk credit line up to <strong data-rate="credit-plus-max">...</strong>, and up to <strong data-rate="credit-plus-century-max">...</strong> for Century Checking members. It costs $29.99 a month from your checking account, has no daily cash advance limit, free card replacement and priority HelpDesk. Apply on the Credit &amp; CashLine page.</dd>
+      <dt>What is Business CashLine?</dt>
+      <dd>A corporation credit line up to <strong data-rate="business-cashline-max">...</strong>. A director or treasurer applies in Business, Business CashLine, staff approve it and the corporation accepts the offer. The balance is paid from the Treasury Account. Directors and treasurers can issue company credit cards on the account to company officers, then manage them in Business, Cards.</dd>
       <dt>What does my credit score do?</dt>
       <dd>The score runs from 300 to 850 and starts at 600. Paying statements in full and on time raises it; paying late lowers it. On-time loan payments raise it, and missed or defaulted loans lower it. It is shown on the Credit and Loans pages.</dd>
       <dt>How do term deposits work?</dt>
-      <dd>Open a term deposit on the Term deposits page from $50 for 30 days to 3 years. The rate is fixed for the term. Interest and principal are paid to your savings account at maturity, or to checking if you have no savings account. Term deposits do not renew by themselves. Closing early keeps 50% of the interest earned as a penalty (25% for Century members). A printed certificate costs $5.</dd>
+      <dd>Open a term deposit on the Term deposits page from $50 for 30 days to 3 years. The rate is fixed for the term. Interest and principal are paid to your savings account at maturity, or to checking if you have no savings account. Term deposits do not renew by themselves. Closing early keeps 50% of the interest earned as a penalty (25% for Century members). A printed certificate costs $5. Use the earnings calculator on the Term deposits page to see the interest and the total payout before you open one.</dd>
       <dt>How do personal loans work?</dt>
       <dd>Apply on the Loans page for $100 to $25,000 over 3 to 60 months. Monthly payments come from checking, with a 7-day grace period. A late payment adds the larger of $15 or 2% of the payment. Two missed payments put the loan in default and freeze checking and savings for staff review. You can pay extra or pay off early; an early payoff fee is $50, free for Century members. See <a href="/borrowing">Borrowing</a>.</dd>
+      <dt>How do business loans work?</dt>
+      <dd>A director or treasurer applies on the Business, Loans tab for a corporation. The base APR is 9.99% and depends on the applying officer's credit score, amount and term. Money goes to the Treasury Account or a certified loan cheque, and monthly payments come from the Treasury Account with a 14-day grace period. Two missed payments put the loan in default, flag the corporation and freeze its Treasury Account for staff review. Officers' personal accounts are not frozen. See <a href="/borrowing">Borrowing</a>.</dd>
     </dl>
 
     <h2>Cheques, notes and business</h2>
@@ -272,7 +288,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
       <dt>How do Emerald bills work?</dt>
       <dd>Emerald bills are printed in fixed values. ATMs pay them out on cash withdrawals and cash advances. Anyone can redeem a bill on the web page for its full value. Bills are not printed at a desk.</dd>
       <dt>How do I register a corporation?</dt>
-      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices and payroll. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
+      <dd>Sign in and open Business from the menu. Pick a corporation name and a business sector from the list of 10 sectors, then add officers, company cards, invoices, payroll and Business CashLine. The Analytics tab shows cash flow, spending, invoices, payroll and debt. The Business account type costs $10.99 a month from the Treasury Account. See <a href="/business-banking">Business banking</a>.</dd>
       <dt>How do I link a Pocket POS or vending machine?</dt>
       <dd>A Pocket POS and a vending machine both pay only into a corporation business account. In Settings, under "Pair a pocket POS or vending machine", pick the corporation where you are a director or treasurer and enter the code from the machine. They cannot be linked to a personal account.</dd>
       <dt>How does a vending machine work?</dt>
@@ -305,7 +321,7 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
     <h2>Members</h2>
     <p>The Union has no public phone line or outside office. Support happens inside the game world and through the bank's own systems.</p>
     <ul>
-      <li><strong>HelpDesk ticket.</strong> Sign in, open HelpDesk and send a message. Staff answer in the staff console. Credit Plus members get priority.</li>
+      <li><strong>HelpDesk ticket.</strong> Sign in, open HelpDesk and send a message. Staff answer in the staff console. CashLine members get priority.</li>
       <li><strong>At the Branch.</strong> Visit the Branch computer in the game and speak to a member of staff. This is the fastest way for frozen accounts, lost passwords, card disks and anything that needs approval.</li>
       <li><strong>Web pages first.</strong> Most questions are answered on the <a href="/helpdesk">HelpDesk</a> page and on the product pages.</li>
       <li><strong>Your account.</strong> Sign in to send a transfer, freeze a card, read statements and see your history.</li>
