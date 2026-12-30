@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS members (
   id text PRIMARY KEY,
   handle text NOT NULL UNIQUE,
   email text UNIQUE,
+  name text,
+  discord text,
   mc_name text,
   password_hash text NOT NULL,
   tier_id text NOT NULL REFERENCES tiers(id),
@@ -48,6 +50,8 @@ CREATE TABLE IF NOT EXISTS members (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE members ADD COLUMN IF NOT EXISTS credit_score int NOT NULL DEFAULT 600;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS name text;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS discord text;
 
 CREATE TABLE IF NOT EXISTS staff (
   id text PRIMARY KEY,

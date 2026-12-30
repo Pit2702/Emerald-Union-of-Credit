@@ -25,7 +25,7 @@ import * as deposits from "./deposits.js";
 import * as loans from "./loans.js";
 import { BUSINESS_SECTORS } from "./sectors.js";
 
-const CORE_VERSION = "12.10.0";
+const CORE_VERSION = "12.11.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }

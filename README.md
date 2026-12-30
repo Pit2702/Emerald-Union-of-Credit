@@ -2,7 +2,7 @@
 
 A bank for a Minecraft server, built on CC:Tweaked computers. Members open checking and savings accounts under an account type, hold cards on floppy disks (Emerald Card, Credit Card Classic, Credit Card Plus, Credit Card Business, Credit Card Business Plus, Debit Business), open credit cards, personal loans and business loans, cash advances, open term deposits, keep paper cheques and printed Emerald bills, and run corporations with treasuries, invoices and payroll. The bank's records live outside Minecraft in the EUC Core, so accounts, interest, statements and the web pages keep working 24/7 while the server is off.
 
-Version 12.10.0.
+Version 12.11.0.
 
 ## Two parts
 

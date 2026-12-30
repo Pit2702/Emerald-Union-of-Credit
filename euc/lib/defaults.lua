@@ -1,5 +1,5 @@
 return {
-  VERSION = "12.10.0",
+  VERSION = "12.11.0",
   DIR = "/.euc",
   CONFIG = "/.euc/config.json",
 }

@@ -57,6 +57,10 @@
       };
       const email = document.getElementById("reg-email").value.trim();
       if (email) body.email = email;
+      const name = document.getElementById("reg-name").value.trim();
+      if (name) body.name = name;
+      const discord = document.getElementById("reg-discord").value.trim();
+      if (discord) body.discord = discord;
       const button = form.querySelector("button[type=submit]");
       button.disabled = true;
       try {

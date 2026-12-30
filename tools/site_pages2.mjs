@@ -439,6 +439,16 @@ export function morePages({ page, head, box, linkBox, loginForm, SIDEBAR_HELP, S
         <span class="hint">Used only for copies of account alerts.</span>
       </div>
       <div class="field">
+        <label for="reg-name">Name (optional)</label>
+        <input id="reg-name" name="name" maxlength="80" autocomplete="name">
+        <span class="hint">Your name, as you want staff to see it.</span>
+      </div>
+      <div class="field">
+        <label for="reg-discord">Discord username (optional)</label>
+        <input id="reg-discord" name="discord" maxlength="33" autocomplete="off">
+        <span class="hint">Your Discord username, so staff can reach you.</span>
+      </div>
+      <div class="field">
         <label for="reg-password">Password</label>
         <input id="reg-password" name="password" type="password" minlength="10" autocomplete="new-password" required>
         <span class="hint">At least 10 characters. You can add two-step sign-in after you join.</span>

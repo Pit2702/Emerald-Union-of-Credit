@@ -40,6 +40,8 @@ export function memberView(m: MemberRow) {
     id: m.id,
     handle: m.handle,
     email: m.email,
+    name: m.name,
+    discord: m.discord,
     mc_name: m.mc_name,
     tier_id: m.tier_override ?? m.tier_id,
     status: m.status,
@@ -85,6 +87,8 @@ export interface RegisterInput {
   handle?: unknown;
   password?: unknown;
   email?: unknown;
+  name?: unknown;
+  discord?: unknown;
   mc_name?: unknown;
 }
 
@@ -95,6 +99,16 @@ export async function registerMember(db: Db, input: RegisterInput, ttlSec: numbe
   if (input.email !== undefined && input.email !== null && input.email !== "") {
     email = String(input.email).trim().toLowerCase();
     if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("invalid", "Invalid email");
+  }
+  let name: string | null = null;
+  if (input.name !== undefined && input.name !== null && input.name !== "") {
+    name = String(input.name).trim();
+    if (name.length < 1 || name.length > 80) fail("invalid", "Name must be 80 characters or fewer");
+  }
+  let discord: string | null = null;
+  if (input.discord !== undefined && input.discord !== null && input.discord !== "") {
+    discord = String(input.discord).trim().replace(/^@/, "").toLowerCase();
+    if (!/^[a-z0-9_.]{2,32}$/.test(discord)) fail("invalid", "Invalid Discord username");
   }
   let mcName: string | null = null;
   if (input.mc_name !== undefined && input.mc_name !== null && input.mc_name !== "") {
@@ -111,8 +125,8 @@ export async function registerMember(db: Db, input: RegisterInput, ttlSec: numbe
       if (dupEmail.rows[0]) fail("email_taken", "That email is already in use", 409);
     }
     const inserted = await q.query<MemberRow>(
-      "INSERT INTO members (id, handle, email, mc_name, password_hash, tier_id) VALUES ($1,$2,$3,$4,$5,'freedom') RETURNING *",
-      [memberId, handle, email, mcName, passwordHash],
+      "INSERT INTO members (id, handle, email, name, discord, mc_name, password_hash, tier_id) VALUES ($1,$2,$3,$4,$5,$6,$7,'freedom') RETURNING *",
+      [memberId, handle, email, name, discord, mcName, passwordHash],
     );
     const accounts = await openAccounts(q, memberId, "freedom");
     const session = await createSession(q, "member", memberId, ttlSec, now);
@@ -661,7 +675,7 @@ export async function setMemberTier(db: Db, input: { memberId: string; tierId?: 
 export async function staffListMembers(q: Queryable, queryText: string, limit: number) {
   const like = `%${queryText.trim().toLowerCase()}%`;
   const rows = await q.query<MemberRow & { total_cents: string }>(
-    "SELECT m.*, COALESCE((SELECT SUM(a.balance_cents) FROM accounts a WHERE a.member_id = m.id AND a.kind IN ('checking','savings') AND a.status <> 'closed'), 0) AS total_cents FROM members m WHERE $1 = '%%' OR lower(m.handle) LIKE $1 OR lower(COALESCE(m.email,'')) LIKE $1 OR lower(COALESCE(m.mc_name,'')) LIKE $1 ORDER BY m.created_at DESC LIMIT $2",
+    "SELECT m.*, COALESCE((SELECT SUM(a.balance_cents) FROM accounts a WHERE a.member_id = m.id AND a.kind IN ('checking','savings') AND a.status <> 'closed'), 0) AS total_cents FROM members m WHERE $1 = '%%' OR lower(m.handle) LIKE $1 OR lower(COALESCE(m.email,'')) LIKE $1 OR lower(COALESCE(m.name,'')) LIKE $1 OR lower(COALESCE(m.discord,'')) LIKE $1 OR lower(COALESCE(m.mc_name,'')) LIKE $1 ORDER BY m.created_at DESC LIMIT $2",
     [like, limit],
   );
   return rows.rows.map((m) => ({

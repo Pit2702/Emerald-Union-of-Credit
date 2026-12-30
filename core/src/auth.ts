@@ -5,6 +5,8 @@ export interface MemberRow {
   id: string;
   handle: string;
   email: string | null;
+  name: string | null;
+  discord: string | null;
   mc_name: string | null;
   password_hash: string;
   tier_id: string;

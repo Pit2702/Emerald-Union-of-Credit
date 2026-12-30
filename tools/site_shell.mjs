@@ -21,7 +21,7 @@ const QUICK = [
   ["/contact", "Contact"],
 ];
 
-const VERSION = "12.10.0";
+const VERSION = "12.11.0";
 
 export function mast(active) {
   const links = NAV.map(([href, label, key]) => `<a${key === active ? ' class="active"' : ""} href="${href}">${label}</a>`).join("\n    ");

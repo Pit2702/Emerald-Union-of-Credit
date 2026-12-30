@@ -17,7 +17,7 @@ Public
 - `GET /v1/tiers`, `GET /v1/account-types` — account types (Freedom Checking, Freedom Plus, Century Checking, Business at $10.99 a month)
 - `GET /v1/business-sectors` — the 10 business sectors (`id`, `name`) for corporation registration and display
 - `GET /v1/public/stats` — members, accounts, deposits, bills outstanding, credit outstanding, `account_types` (also as `tiers`), and `rates` (freedom checking and savings APR in bps, transfer fee in bps, credit APR, credit card caps, Credit Card Plus fee, card fee, cash advance fee and minimum, credit late fee, rush cheque and returned payment fees, bill values in cents)
-- `POST /v1/members/register` — handle, password, optional email and Minecraft name. Opens a Freedom Checking account only.
+- `POST /v1/members/register` — handle, password, optional email, name, Discord username and Minecraft name. Opens a Freedom Checking account only. The name and Discord username must be 80 characters or fewer and a valid Discord username, and the leading `@` is removed.
 - `POST /v1/auth/login` — members
 - `POST /v1/staff/login` — staff with TOTP code
 - `GET /v1/public/board` — public dashboard and Branch board data: `core_version`, `notice_of_day`, `stats`, `charts` (6 months of deposits and credit outstanding), `savings_apr_bps`, `account_types`, `rates`, `leaderboard` (opt-in corporations: name, sector, treasury balance). No auth.

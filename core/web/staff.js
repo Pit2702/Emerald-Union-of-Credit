@@ -149,6 +149,8 @@
         memberLine("Account type", data.tier ? data.tier.name : data.member.tier_id),
         memberLine("Status", data.member.status),
         memberLine("Email", data.member.email || "None"),
+        memberLine("Name", data.member.name || "None"),
+        memberLine("Discord", data.member.discord ? "@" + data.member.discord : "None"),
         memberLine("Credit score", String(data.member.credit_score)),
         memberLine("Debt limit override", data.member.debt_limit_override_cents ? formatMoney(data.member.debt_limit_override_cents) : "None (credit score limit applies)"),
         memberLine("Two-step sign-in", data.member.totp_activated ? "On" : "Off"),

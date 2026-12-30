@@ -1,5 +1,10 @@
 # Changelog
 
+## 12.11.0
+
+Features
+- Account opening: `POST /v1/members/register` accepts optional `name` and `discord` fields. The Open an account form has Name and Discord username fields, both optional. The member record stores them, the member view returns them, and staff can see and search them. Schema version 11 adds `name` and `discord` to the members table. Core and client version 12.11.0.
+
 ## 12.10.0
 
 Features
