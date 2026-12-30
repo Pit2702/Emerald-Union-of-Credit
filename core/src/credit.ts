@@ -13,6 +13,8 @@ export const CREDIT_PRODUCT_NAMES: Record<string, string> = { credit: "Credit Ca
 export const CASH_LINE_CENTURY_MAX_CENTS = 10000000;
 export const BUSINESS_CREDIT_MAX_CENTS = 2500000;
 export const BUSINESS_CASHLINE_MAX_CENTS = 10000000;
+export const CREDIT_LIMIT_AUTO_SCORE = 650;
+export const BUSINESS_CREDIT_LIMIT_AUTO_SCORE = 620;
 
 export function cashLineCap(tier: string | null | undefined, settingCap: number): number {
   return tier === "century" ? Math.max(settingCap, CASH_LINE_CENTURY_MAX_CENTS) : settingCap;
@@ -29,6 +31,41 @@ export interface CreditAccountRow {
   product: string;
   status: string;
   opened_at: string;
+}
+
+export interface CreditLimitRequestRow {
+  id: string;
+  credit_account_id: string;
+  requested_by: string;
+  requested_limit_cents: string;
+  status: string;
+  staff_note: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  created_at: string;
+  requester_handle?: string | null;
+  product?: string;
+  current_limit_cents?: string;
+  account_status?: string;
+  account_handle?: string | null;
+  corporation_id?: string | null;
+  corporation_name?: string | null;
+}
+
+export function creditLimitRequestView(row: CreditLimitRequestRow) {
+  const limit = Number(row.requested_limit_cents);
+  return {
+    id: row.id,
+    credit_account_id: row.credit_account_id,
+    requested_by: row.requested_by,
+    requested_limit_cents: limit,
+    requested_limit: formatMoney(limit),
+    status: row.status,
+    staff_note: row.staff_note,
+    decided_by: row.decided_by,
+    decided_at: row.decided_at,
+    created_at: row.created_at,
+  };
 }
 
 export interface CreditStatementRow {
@@ -151,11 +188,42 @@ async function replaceCreditAccountTx(q: Queryable, old: CreditAccountRow, produ
   return (await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1", [next.id])).rows[0];
 }
 
+async function overdueCreditStatements(q: Queryable, creditAccountId: string): Promise<number> {
+  const rows = await q.query<{ count: string }>("SELECT COUNT(*) AS count FROM credit_statements WHERE credit_account_id = $1 AND paid_cents < statement_balance_cents AND due_at < now()", [creditAccountId]);
+  return Number(rows.rows[0]?.count ?? 0);
+}
+
+async function pendingLimitRequest(q: Queryable, creditAccountId: string): Promise<boolean> {
+  const rows = await q.query("SELECT 1 FROM credit_limit_requests WHERE credit_account_id = $1 AND status = 'pending'", [creditAccountId]);
+  return Boolean(rows.rows[0]);
+}
+
+function qualifiesForAutoIncrease(creditScore: number, minScore: number, overdueCount: number): boolean {
+  return creditScore >= minScore && overdueCount === 0;
+}
+
+async function insertLimitRequest(q: Queryable, creditAccountId: string, requestedBy: string, amount: number): Promise<CreditLimitRequestRow> {
+  const id = newId("CLR", 4);
+  const rows = await q.query<CreditLimitRequestRow>(
+    "INSERT INTO credit_limit_requests (id, credit_account_id, requested_by, requested_limit_cents) VALUES ($1,$2,$3,$4) RETURNING *",
+    [id, creditAccountId, requestedBy, amount],
+  );
+  return rows.rows[0];
+}
+
+async function approveLimitRequestTx(q: Queryable, old: CreditAccountRow, productName: string, newLimit: number, requesterIds: string[], holderName: string) {
+  const next = await replaceCreditAccountTx(q, old, old.product, newLimit);
+  for (const id of requesterIds) {
+    await notify(q, id, "credit_limit_increase", `${productName} limit increased`, `${holderName}${productName} limit went from ${formatMoney(Number(old.credit_limit_cents))} to ${formatMoney(newLimit)}. The new account replaces the old account. ${old.corporation_id ? "Its" : "Your"} balance and active cards moved to it.`);
+  }
+  return next;
+}
+
 export async function requestCreditLimitIncrease(db: Db, input: { memberId: string; creditAccountId?: unknown; requestedLimitCents?: unknown }) {
   const amount = input.requestedLimitCents;
   if (!isCents(amount) || amount <= 0) fail("invalid", "Enter the new credit limit you want");
   return db.tx(async (q) => {
-    const member = await q.query<{ tier: string; status: string }>("SELECT COALESCE(tier_override, tier_id) AS tier, status FROM members WHERE id = $1", [input.memberId]);
+    const member = await q.query<{ tier: string; status: string; credit_score: number }>("SELECT COALESCE(tier_override, tier_id) AS tier, status, credit_score FROM members WHERE id = $1", [input.memberId]);
     const m = member.rows[0];
     if (!m) fail("member_not_found", "Member not found", 404);
     if (m.status !== "active") fail("forbidden", "This membership is not active", 403);
@@ -170,9 +238,18 @@ export async function requestCreditLimitIncrease(db: Db, input: { memberId: stri
     if (old.product === "credit_plus" && !["freedom_plus", "century"].includes(m.tier)) fail("not_eligible", "Credit Card Plus is open to Freedom Plus and Century Checking members", 403);
     const max = old.product === "credit_plus" ? cashLineCap(m.tier, plusCap) : classicCap;
     if (amount > max) fail("invalid", `The most your ${CREDIT_PRODUCT_NAMES[old.product]} can have is ${formatMoney(max)}`);
-    const next = await replaceCreditAccountTx(q, old, old.product, amount);
-    await notify(q, input.memberId, "credit_limit_increase", `${CREDIT_PRODUCT_NAMES[old.product]} limit increased`, `Your ${CREDIT_PRODUCT_NAMES[old.product]} limit went from ${formatMoney(Number(old.credit_limit_cents))} to ${formatMoney(amount)}. The new account replaces the old account. Your balance and active cards moved to it.`);
-    return { credit: creditView(next), previous_id: old.id };
+    if (await pendingLimitRequest(q, old.id)) fail("request_pending", "You already have a limit request with staff for this card", 409);
+    const productName = CREDIT_PRODUCT_NAMES[old.product];
+    const overdue = await overdueCreditStatements(q, old.id);
+    const request = await insertLimitRequest(q, old.id, input.memberId, amount);
+    if (qualifiesForAutoIncrease(Number(m.credit_score), CREDIT_LIMIT_AUTO_SCORE, overdue)) {
+      const next = await approveLimitRequestTx(q, old, productName, amount, [input.memberId], "Your ");
+      await q.query("UPDATE credit_limit_requests SET status = 'approved', staff_note = 'Approved at once by the qualification check.', decided_at = now() WHERE id = $1", [request.id]);
+      const updated = (await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE id = $1", [request.id])).rows[0];
+      return { decision: "approved", credit: creditView(next), previous_id: old.id, request: creditLimitRequestView(updated) };
+    }
+    await notify(q, input.memberId, "credit_limit_request", `${productName} limit request sent to staff`, `You asked for a limit of ${formatMoney(amount)}. Your current account and limit of ${formatMoney(Number(old.credit_limit_cents))} stay active while staff review your request.`);
+    return { decision: "review", credit: creditView(old), request: creditLimitRequestView(request) };
   });
 }
 
@@ -191,12 +268,112 @@ export async function requestBusinessCreditLimitIncrease(db: Db, input: { member
     const access = await canUseBusinessCashLine(q, input.corpId, input.memberId);
     const cap = old.product === "business_credit" ? BUSINESS_CREDIT_MAX_CENTS : BUSINESS_CASHLINE_MAX_CENTS;
     if (amount > cap) fail("invalid", `The most a ${CREDIT_PRODUCT_NAMES[old.product]} can have is ${formatMoney(cap)}`);
-    const next = await replaceCreditAccountTx(q, old, old.product, amount);
+    if (await pendingLimitRequest(q, old.id)) fail("request_pending", "This corporation already has a limit request with staff for this card", 409);
+    const productName = CREDIT_PRODUCT_NAMES[old.product];
+    const officer = (await q.query<{ credit_score: number }>("SELECT credit_score FROM members WHERE id = $1", [input.memberId])).rows[0];
+    const overdue = await overdueCreditStatements(q, old.id);
     const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [input.corpId]);
-    const ids = new Set(officers.rows.map((o) => o.member_id));
-    ids.add(input.memberId);
-    for (const id of ids) await notify(q, id, "credit_limit_increase", `${CREDIT_PRODUCT_NAMES[old.product]} limit increased`, `${access.corp.name} raised its ${CREDIT_PRODUCT_NAMES[old.product]} limit from ${formatMoney(Number(old.credit_limit_cents))} to ${formatMoney(amount)}. The new account replaces the old account. Its balance and active cards moved to it.`);
-    return { credit: creditView(next), previous_id: old.id };
+    const ids = [...new Set([...officers.rows.map((o) => o.member_id), input.memberId])];
+    const request = await insertLimitRequest(q, old.id, input.memberId, amount);
+    if (qualifiesForAutoIncrease(Number(officer?.credit_score ?? 0), BUSINESS_CREDIT_LIMIT_AUTO_SCORE, overdue)) {
+      const next = await approveLimitRequestTx(q, old, productName, amount, ids, `${access.corp.name} `);
+      await q.query("UPDATE credit_limit_requests SET status = 'approved', staff_note = 'Approved at once by the qualification check.', decided_at = now() WHERE id = $1", [request.id]);
+      const updated = (await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE id = $1", [request.id])).rows[0];
+      return { decision: "approved", credit: creditView(next), previous_id: old.id, request: creditLimitRequestView(updated) };
+    }
+    for (const id of ids) await notify(q, id, "credit_limit_request", `${productName} limit request sent to staff`, `${access.corp.name} asked for a limit of ${formatMoney(amount)}. The current account and limit of ${formatMoney(Number(old.credit_limit_cents))} stay active while staff review the request.`);
+    return { decision: "review", credit: creditView(old), request: creditLimitRequestView(request) };
+  });
+}
+
+export async function listCreditLimitRequests(q: Queryable, opts: { status?: string | null; limit?: number } = {}) {
+  const params: unknown[] = [opts.limit ?? 100];
+  const where: string[] = [];
+  if (opts.status) {
+    params.push(opts.status);
+    where.push(`r.status = $${params.length}`);
+  }
+  const rows = await q.query<CreditLimitRequestRow>(
+    `SELECT r.*, req.handle AS requester_handle, ca.product, ca.credit_limit_cents AS current_limit_cents, ca.status AS account_status, ca.member_id, ca.corporation_id, own.handle AS account_handle, corp.name AS corporation_name
+     FROM credit_limit_requests r
+     JOIN credit_accounts ca ON ca.id = r.credit_account_id
+     JOIN members req ON req.id = r.requested_by
+     LEFT JOIN members own ON own.id = ca.member_id
+     LEFT JOIN corporations corp ON corp.id = ca.corporation_id${where.length ? ` WHERE ${where.join(" AND ")}` : ""}
+     ORDER BY r.created_at DESC LIMIT $1`,
+    params,
+  );
+  return rows.rows.map((row) => ({
+    ...creditLimitRequestView(row),
+    requester_handle: row.requester_handle ?? null,
+    product: row.product,
+    product_name: CREDIT_PRODUCT_NAMES[row.product ?? "credit"] ?? row.product,
+    current_limit_cents: Number(row.current_limit_cents ?? 0),
+    current_limit: formatMoney(Number(row.current_limit_cents ?? 0)),
+    account_status: row.account_status,
+    account_handle: row.account_handle ?? null,
+    corporation_id: row.corporation_id ?? null,
+    corporation_name: row.corporation_name ?? null,
+  }));
+}
+
+export async function decideCreditLimitRequest(db: Db, input: { id: string; approve?: unknown; note?: unknown; staffId: string }) {
+  return db.tx(async (q) => {
+    const rows = await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE id = $1 FOR UPDATE", [input.id]);
+    const req = rows.rows[0];
+    if (!req) fail("request_not_found", "Request not found", 404);
+    if (req.status !== "pending") fail("request_closed", "That request was already decided", 409);
+    const approve = input.approve !== false;
+    const note = String(input.note ?? "").trim().slice(0, 200);
+    const accRows = await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1 FOR UPDATE", [req.credit_account_id]);
+    const old = accRows.rows[0];
+    if (!old) fail("account_not_found", "Credit account not found", 404);
+    const productName = CREDIT_PRODUCT_NAMES[old.product] ?? "Credit card";
+    const amount = Number(req.requested_limit_cents);
+    if (!approve) {
+      await q.query("UPDATE credit_limit_requests SET status = 'declined', staff_note = $2, decided_by = $3, decided_at = now() WHERE id = $1", [req.id, note, input.staffId]);
+      const recipients: string[] = [];
+      let holder = "Your ";
+      if (old.corporation_id) {
+        const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [old.corporation_id]);
+        recipients.push(...officers.rows.map((o) => o.member_id), req.requested_by);
+        const corp = (await q.query<{ name: string }>("SELECT name FROM corporations WHERE id = $1", [old.corporation_id])).rows[0];
+        holder = (corp?.name ?? "The corporation") + " ";
+      } else if (old.member_id) {
+        recipients.push(old.member_id);
+      }
+      for (const id of [...new Set(recipients)]) {
+        await notify(q, id, "credit_limit_request", `${productName} limit request declined`, `${holder}request for a limit of ${formatMoney(amount)} was declined by staff. The current account and limit of ${formatMoney(Number(old.credit_limit_cents))} stay the same.${note ? ` Note from staff: ${note}` : ""}`);
+      }
+      const updated = (await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE id = $1", [req.id])).rows[0];
+      return { decision: "declined", request: creditLimitRequestView(updated) };
+    }
+    if (old.status !== "active") fail("credit_not_active", "This credit account is not active", 409);
+    if (old.product !== "credit" && old.product !== "credit_plus" && old.product !== "business_credit" && old.product !== "business_cashline") fail("invalid", "This credit account cannot change its limit");
+    if (amount <= Number(old.credit_limit_cents)) fail("invalid", "The new limit must be higher than the current limit of " + formatMoney(Number(old.credit_limit_cents)));
+    let recipients: string[] = [];
+    let holder = "Your ";
+    if (old.corporation_id) {
+      const cap = old.product === "business_credit" ? BUSINESS_CREDIT_MAX_CENTS : BUSINESS_CASHLINE_MAX_CENTS;
+      if (amount > cap) fail("invalid", `The most a ${productName} can have is ${formatMoney(cap)}`);
+      const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [old.corporation_id]);
+      recipients = [...new Set([...officers.rows.map((o) => o.member_id), req.requested_by])];
+      const corp = (await q.query<{ name: string }>("SELECT name FROM corporations WHERE id = $1", [old.corporation_id])).rows[0];
+      holder = (corp?.name ?? "The corporation") + " ";
+    } else if (old.member_id) {
+      const m = (await q.query<{ tier: string }>("SELECT COALESCE(tier_override, tier_id) AS tier FROM members WHERE id = $1", [old.member_id])).rows[0];
+      if (!m) fail("member_not_found", "Member not found", 404);
+      if (old.product === "credit_plus" && !["freedom_plus", "century"].includes(m.tier)) fail("not_eligible", "Credit Card Plus is open to Freedom Plus and Century Checking members", 403);
+      const classicCap = Number(await getSetting<number>(q, "credit_card_max_cents", 500000));
+      const plusCap = Number(await getSetting<number>(q, "credit_plus_max_cents", 5000000));
+      const max = old.product === "credit_plus" ? cashLineCap(m.tier, plusCap) : classicCap;
+      if (amount > max) fail("invalid", `The most your ${productName} can have is ${formatMoney(max)}`);
+      recipients = [old.member_id];
+    }
+    const next = await approveLimitRequestTx(q, old, productName, amount, recipients, holder);
+    await q.query("UPDATE credit_limit_requests SET status = 'approved', staff_note = $2, decided_by = $3, decided_at = now() WHERE id = $1", [req.id, note, input.staffId]);
+    const updated = (await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE id = $1", [req.id])).rows[0];
+    return { decision: "approved", request: creditLimitRequestView(updated), credit: creditView(next), previous_id: old.id };
   });
 }
 
@@ -253,6 +430,7 @@ export async function listBusinessCredit(db: Db, corpId: string, memberId: strin
   const accountsTreasury = await db.query<AccountRow>("SELECT * FROM accounts WHERE corporation_id = $1 AND kind = 'checking' ORDER BY id", [corpId]);
   const latestByAccount = new Map<string, string>();
   for (const s of statements) if (!latestByAccount.has(s.credit_account_id)) latestByAccount.set(s.credit_account_id, s.id);
+  const requestRows = await db.query<CreditLimitRequestRow>("SELECT r.* FROM credit_limit_requests r JOIN credit_accounts ca ON ca.id = r.credit_account_id WHERE ca.corporation_id = $1 ORDER BY r.created_at DESC LIMIT 20", [corpId]);
   const settings = await Promise.all([getSetting<number>(db, "credit_apr_bps", 1899)]);
   const products = [
     { id: "business_credit", name: CREDIT_PRODUCT_NAMES.business_credit, max_limit_cents: BUSINESS_CREDIT_MAX_CENTS, max_limit: formatMoney(BUSINESS_CREDIT_MAX_CENTS), disk: "blue", disk_color: "Blue" },
@@ -263,6 +441,7 @@ export async function listBusinessCredit(db: Db, corpId: string, memberId: strin
     accounts: accounts.rows.map(creditView),
     statements: statements.map((s) => creditStatementView(s, new Date(), latestByAccount.get(s.credit_account_id) === s.id)),
     cards: cards.rows.map(cardView),
+    limit_requests: requestRows.rows.map(creditLimitRequestView),
     credit_products: products,
     treasury_accounts: accountsTreasury.rows.map(accountView),
     apr_bps: settings[0],
@@ -334,10 +513,14 @@ export async function listCredit(q: Queryable, memberId: string) {
   const member = await q.query<{ credit_score: number }>("SELECT credit_score FROM members WHERE id = $1", [memberId]);
   const latestByAccount = new Map<string, string>();
   for (const s of statements) if (!latestByAccount.has(s.credit_account_id)) latestByAccount.set(s.credit_account_id, s.id);
+  const requestRows = ids.length
+    ? await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE requested_by = $1 OR credit_account_id = ANY($2::text[]) ORDER BY created_at DESC LIMIT 20", [memberId, ids])
+    : await q.query<CreditLimitRequestRow>("SELECT * FROM credit_limit_requests WHERE requested_by = $1 ORDER BY created_at DESC LIMIT 20", [memberId]);
   return {
     accounts: accounts.rows.map(creditView),
     statements: statements.map((s) => creditStatementView(s, new Date(), latestByAccount.get(s.credit_account_id) === s.id)),
     cards: cards.rows.map(cardView),
+    limit_requests: requestRows.rows.map(creditLimitRequestView),
     credit_score: member.rows[0] ? Number(member.rows[0].credit_score) : null,
   };
 }

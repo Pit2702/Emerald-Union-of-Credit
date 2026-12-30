@@ -1205,7 +1205,7 @@ input:focus, select:focus, textarea:focus { border-color: #c9a54e; box-shadow: 0
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 
-/* v12.12.0 separate mobile layout */
+/* v12.13.0 separate mobile layout */
 .mobile-tabs, .mobile-sheet, .mobile-sheet-backdrop { display: none; }
 
 @media (max-width: 760px) {

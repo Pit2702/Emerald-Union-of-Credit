@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -177,6 +177,20 @@ CREATE TABLE IF NOT EXISTS credit_accounts (
   CHECK (member_id IS NOT NULL OR corporation_id IS NOT NULL)
 );
 ALTER TABLE credit_accounts ADD COLUMN IF NOT EXISTS product text NOT NULL DEFAULT 'credit';
+
+CREATE TABLE IF NOT EXISTS credit_limit_requests (
+  id text PRIMARY KEY,
+  credit_account_id text NOT NULL REFERENCES credit_accounts(id),
+  requested_by text NOT NULL REFERENCES members(id),
+  requested_limit_cents bigint NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
+  staff_note text NOT NULL DEFAULT '',
+  decided_by text,
+  decided_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS credit_limit_requests_account_idx ON credit_limit_requests(credit_account_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS credit_limit_requests_status_idx ON credit_limit_requests(status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS account_type_applications (
   id text PRIMARY KEY,

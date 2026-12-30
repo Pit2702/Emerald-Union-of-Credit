@@ -549,6 +549,8 @@ window.EUCBusiness = (function () {
         quickfact(formatMoney(availableCents), "Available"),
         quickfact((c.apr_bps / 100).toFixed(2) + "%", "APR"),
         quickfact(String(c.cards.length), "Company credit cards")));
+    const pendingLimitByAccount = new Map();
+    for (const r of c.limit_requests || []) if (r.status === "pending" && r.account_status === "active") pendingLimitByAccount.set(r.credit_account_id, r);
     for (const a of c.accounts) {
       const payMsg = el("p", { class: "msg" });
       const block = el("div", { class: "biz-panel-block" },
@@ -583,7 +585,11 @@ window.EUCBusiness = (function () {
             },
           })), payMsg);
       }
-      if (c.can_manage && a.status === "active") {
+      if (c.can_manage && a.status === "active" && pendingLimitByAccount.has(a.id)) {
+        const pending = pendingLimitByAccount.get(a.id);
+        block.append(el("div", { class: "limit-request", style: "margin-top: 12px;" },
+          el("p", { class: "hint", text: "Limit request pending with staff: the corporation asked for " + pending.requested_limit + ". The current account and limit of " + a.credit_limit + " stay active while staff review it." })));
+      } else if (c.can_manage && a.status === "active") {
         const limitMsg = el("p", { class: "msg" });
         const limitInput = el("input", { inputmode: "decimal", placeholder: ((a.credit_limit_cents + 100000) / 100).toFixed(2) });
         block.append(el("details", { class: "limit-request", style: "margin-top: 12px;" },
@@ -601,13 +607,14 @@ window.EUCBusiness = (function () {
                 button.disabled = true;
                 try {
                   const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/limit", { method: "POST", body: { credit_account_id: a.id, requested_limit_cents: cents } });
-                  flash = res.credit.product_name + " now has a limit of " + res.credit.credit_limit + ". The new account replaces the old account. Its balance and active cards moved to it.";
+                  if (res.decision === "approved") flash = res.credit.product_name + " now has a limit of " + res.credit.credit_limit + ". The new account replaces the old account. Its balance and active cards moved to it.";
+                  else flash = "The request for a limit of " + formatMoney(cents) + " is with staff for review. The current account and limit stay active until staff decide.";
                   flashKind = "ok";
                   await refresh();
                 } catch (e) { setMsg(limitMsg, e.message, "error"); button.disabled = false; }
               },
             })),
-          el("p", { class: "hint", text: "The new limit must be higher than " + a.credit_limit + ". The new business credit account replaces the current one. Its balance and active company cards move to it." }),
+          el("p", { class: "hint", text: "The new limit must be higher than " + a.credit_limit + ". We check the officer credit score and payment history at once. If the corporation qualifies, the new business credit account replaces the current one and its balance and active company cards move to it. If not, staff review the request and the current account stays active." }),
           limitMsg));
       }
       if (c.can_manage && a.status === "active") {

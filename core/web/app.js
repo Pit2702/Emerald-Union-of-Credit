@@ -832,6 +832,8 @@
         el("span", {}, el("strong", { text: formatMoney(rates.cash_advance_min_fee_cents) }), "Minimum cash advance fee (" + formatPercent(rates.cash_advance_fee_bps) + ")")));
 
     const accBox = el("div", { class: "stack" });
+    const pendingLimitByAccount = new Map();
+    for (const r of creditRes.limit_requests || []) if (r.status === "pending") pendingLimitByAccount.set(r.credit_account_id, r);
     const liveCredit = creditRes.accounts.filter((a) => a.status !== "closed");
     if (!liveCredit.length) accBox.append(el("p", { class: "muted", text: "No credit card yet. Open one below." }));
     for (const a of liveCredit) {
@@ -852,7 +854,11 @@
       section.append(el("div", { class: "meter", title: usedPct + "% of the credit limit is in use" },
         el("div", { class: "meter-fill" + (usedPct >= 80 ? " high" : ""), style: "width: " + usedPct + "%" }),
         el("span", { class: "meter-label", text: usedPct + "% of your credit limit is in use" })));
-      if (a.status === "active") {
+      if (a.status === "active" && pendingLimitByAccount.has(a.id)) {
+        const pending = pendingLimitByAccount.get(a.id);
+        section.append(el("div", { class: "limit-request", style: "margin-top: 12px;" },
+          el("p", { class: "hint", text: "Limit request pending with staff: you asked for " + pending.requested_limit + ". Your current account and limit of " + a.credit_limit + " stay active while staff review it." })));
+      } else if (a.status === "active") {
         const limitCap = a.product === "credit_plus" ? cashLineMax : rates.credit_card_max_cents;
         const limitMsg = el("p", { class: "msg" });
         const newLimitInput = el("input", { inputmode: "decimal", placeholder: ((a.credit_limit_cents + 100000) / 100).toFixed(2), style: "max-width: 160px;" });
@@ -870,14 +876,15 @@
               if (limitCap && cents > limitCap) { setMsg(limitMsg, "The most this card can have is " + formatMoney(limitCap) + ".", "error"); return; }
               try {
                 const res = await api("/v1/credit/limit", { method: "POST", body: { credit_account_id: a.id, requested_limit_cents: cents } });
-                creditNotice = res.credit.product_name + " now has a limit of " + res.credit.credit_limit + ". The new account replaces the old account. Your balance and active cards moved to it.";
+                if (res.decision === "approved") creditNotice = res.credit.product_name + " now has a limit of " + res.credit.credit_limit + ". The new account replaces the old account. Your balance and active cards moved to it.";
+                else creditNotice = "Your request for a limit of " + formatMoney(cents) + " is with staff for review. Your current account and limit stay active until staff decide.";
                 await renderCredit(root);
               } catch (e) { setMsg(limitMsg, e.message, "error"); }
             },
           },
           el("div", { class: "field grow" }, el("label", { text: "New credit limit (dollars)" }), newLimitInput),
           el("button", { class: "btn small", type: "submit", text: "Request higher limit" })),
-          el("p", { class: "hint", text: "The new limit must be higher than " + a.credit_limit + " and up to " + formatMoney(limitCap) + ". The new credit account replaces your current one. Your balance and active cards move to it." }),
+          el("p", { class: "hint", text: "The new limit must be higher than " + a.credit_limit + " and up to " + formatMoney(limitCap) + ". We check your credit score and payment history at once. If you qualify, the new credit account replaces your current one and your balance and active cards move to it. If not, staff review the request and your current account stays active." }),
           limitMsg));
       }
       if (a.status === "active" && a.balance_cents > 0 && accounts.length) {

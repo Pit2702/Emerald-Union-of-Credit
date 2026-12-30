@@ -5,7 +5,7 @@ import { buildApp } from "../src/app.js";
 import { totpCode } from "../src/crypto.js";
 import { pairStart, pairApprove, pairClaim } from "../src/devices.js";
 
-test("v12.12.0 game and web features smoke", async () => {
+test("v12.13.0 game and web features smoke", async () => {
   const db = await freshDb();
   const app = buildApp({ db, config: testConfig });
   const manager = await addStaff(db, "mgr", "manager");
@@ -232,7 +232,7 @@ test("v12.12.0 game and web features smoke", async () => {
   assert.equal(board.notice_of_day, "Bank holiday today");
   assert.equal(board.charts.length, 6);
   assert.ok(board.savings_apr_bps > 0);
-  assert.equal(board.core_version, "12.12.0");
+  assert.equal(board.core_version, "12.13.0");
   const optin = await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/leaderboard`, headers: aliceAuth, payload: { is_public: true } });
   assert.equal(optin.json().corporation.public_leaderboard, true);
   await app.inject({ method: "POST", url: `/v1/corporations/${corp.id}/transfers`, headers: aliceAuth, payload: { from_account: aliceAcc.id, to_account: corp.treasury.id, amount_cents: 2_000, idempotency_key: "smoke-corp-0001" } });
@@ -262,14 +262,14 @@ test("v12.12.0 game and web features smoke", async () => {
   await pairApprove(db, atmStart.code, { type: "staff", id: manager.id });
   const atmClaim = await pairClaim(db, { device_id: atmStart.device_id, claim_token: atmStart.claim_token });
   const atmAuth = { authorization: `Bearer ${atmClaim.device_key}` };
-  const atmSync = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: atmAuth, payload: { since: 0, name: "Lobby ATM", location: "Bank lobby", version: "12.12.0", self_test: { ok: true, printer: true, drive: true, monitor: false, note: "" } } })).json();
+  const atmSync = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: atmAuth, payload: { since: 0, name: "Lobby ATM", location: "Bank lobby", version: "12.13.0", self_test: { ok: true, printer: true, drive: true, monitor: false, note: "" } } })).json();
   assert.equal(atmSync.label, "Lobby ATM");
   assert.equal(atmSync.location, "Bank lobby");
   const net2 = (await app.inject({ method: "GET", url: "/v1/staff/network", headers: mgr })).json();
   const atmRow = net2.devices.find((d: { id: string }) => d.id === atmStart.device_id);
   assert.equal(atmRow.label, "Lobby ATM");
   assert.equal(atmRow.location, "Bank lobby");
-  assert.equal(atmRow.app_version, "12.12.0");
+  assert.equal(atmRow.app_version, "12.13.0");
   const mintRow = net2.devices.find((d: { id: string }) => d.id === mintStart.device_id);
   assert.equal(mintRow.label, "Mint Desk A");
   assert.equal(mintRow.location, "Spawn");
@@ -305,19 +305,19 @@ test("v12.12.0 game and web features smoke", async () => {
   const checkUpd = await app.inject({ method: "POST", url: `/v1/staff/devices/${mintStart.device_id}/update`, headers: mgr, payload: { action: "check" } });
   assert.equal(checkUpd.statusCode, 200);
   assert.equal(checkUpd.json().up_to_date, false);
-  assert.equal(checkUpd.json().core_version, "12.12.0");
+  assert.equal(checkUpd.json().core_version, "12.13.0");
   const queueUpd = await app.inject({ method: "POST", url: `/v1/staff/devices/${mintStart.device_id}/update`, headers: mgr, payload: { action: "install" } });
   assert.equal(queueUpd.statusCode, 200);
   assert.equal(queueUpd.json().queued, true);
   const syncUpd = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth2, payload: { since: mintSuspendedSync.cursor } })).json();
-  assert.equal(syncUpd.update.version, "12.12.0");
-  const syncDone = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth2, payload: { since: syncUpd.cursor, version: "12.12.0" } })).json();
+  assert.equal(syncUpd.update.version, "12.13.0");
+  const syncDone = (await app.inject({ method: "POST", url: "/v1/device/sync", headers: mintAuth2, payload: { since: syncUpd.cursor, version: "12.13.0" } })).json();
   assert.equal(syncDone.update, null);
   const netAfter = (await app.inject({ method: "GET", url: "/v1/staff/network", headers: mgr })).json();
   const mintAfter = netAfter.devices.find((d: { id: string }) => d.id === mintStart.device_id);
   assert.equal(mintAfter.update_requested, false);
   assert.equal(mintAfter.update_version, null);
-  assert.equal(mintAfter.app_version, "12.12.0");
+  assert.equal(mintAfter.app_version, "12.13.0");
   const updAll = await app.inject({ method: "POST", url: "/v1/staff/devices/update-all", headers: mgr, payload: {} });
   assert.equal(updAll.statusCode, 200);
   assert.equal(updAll.json().queued, 2);

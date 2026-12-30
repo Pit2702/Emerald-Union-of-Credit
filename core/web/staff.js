@@ -52,6 +52,7 @@
     loadTiers();
     renderAuditBox();
     loadTypeRequests();
+    loadCreditLimitRequests();
     loadDeposits();
     loadLoans();
     loadTickets();
@@ -356,6 +357,50 @@
                 if (note === null) return;
                 setMsg(msg, "");
                 try { await api("/v1/staff/account-type-requests/" + encodeURIComponent(r.id) + "/decide", { method: "POST", body: { approve: false, note } }); setMsg(msg, "Request declined.", "ok"); await loadTypeRequests(); } catch (e) { setMsg(msg, e.message, "error"); }
+              },
+            })));
+        }
+        box.append(row);
+      }
+    } catch (e) {
+      setMsg(msg, e.message, "error");
+    }
+  }
+
+  async function loadCreditLimitRequests() {
+    const box = document.getElementById("credit-limit-requests");
+    const msg = document.getElementById("credit-limit-requests-msg");
+    clear(box);
+    try {
+      const status = document.getElementById("credit-limit-requests-status").value;
+      const res = await api("/v1/staff/credit-limit-requests" + (status ? "?status=" + encodeURIComponent(status) : ""));
+      if (!res.requests.length) {
+        box.append(el("p", { class: "muted small", text: "No credit limit requests." }));
+        return;
+      }
+      for (const r of res.requests) {
+        const who = r.corporation_name ? r.corporation_name : "@" + (r.account_handle || r.member_id || "member");
+        const row = el("div", { class: "history-row" },
+          el("div", { class: "what" }, who + " / " + r.product_name + " asks for a limit of " + r.requested_limit + " (now " + r.current_limit + ")", " ", statusPill(r.status)),
+          el("div", { class: "meta", text: r.id + " / asked by @" + (r.requester_handle || r.requested_by) + " / " + formatDate(r.created_at) + (r.staff_note ? " / Note: " + r.staff_note : "") }));
+        if (r.status === "pending" && canTell()) {
+          row.append(el("div", { class: "row", style: "margin-top: 6px;" },
+            el("button", {
+              class: "btn small", type: "button", text: "Approve",
+              onclick: async () => {
+                const note = window.prompt("Note for the member (optional):", "");
+                if (note === null) return;
+                setMsg(msg, "");
+                try { await api("/v1/staff/credit-limit-requests/" + encodeURIComponent(r.id) + "/decide", { method: "POST", body: { approve: true, note } }); setMsg(msg, "Limit request approved. The new account replaces the old account.", "ok"); await loadCreditLimitRequests(); } catch (e) { setMsg(msg, e.message, "error"); }
+              },
+            }),
+            el("button", {
+              class: "btn danger small", type: "button", text: "Decline",
+              onclick: async () => {
+                const note = window.prompt("Reason for the member (optional):", "");
+                if (note === null) return;
+                setMsg(msg, "");
+                try { await api("/v1/staff/credit-limit-requests/" + encodeURIComponent(r.id) + "/decide", { method: "POST", body: { approve: false, note } }); setMsg(msg, "Limit request declined. The current account stays active.", "ok"); await loadCreditLimitRequests(); } catch (e) { setMsg(msg, e.message, "error"); }
               },
             })));
         }
@@ -913,6 +958,8 @@
   });
   document.getElementById("type-requests-refresh").addEventListener("click", loadTypeRequests);
   document.getElementById("type-requests-status").addEventListener("change", loadTypeRequests);
+  document.getElementById("credit-limit-requests-refresh").addEventListener("click", loadCreditLimitRequests);
+  document.getElementById("credit-limit-requests-status").addEventListener("change", loadCreditLimitRequests);
   document.getElementById("deposits-refresh").addEventListener("click", loadDeposits);
   document.getElementById("deposits-status").addEventListener("change", loadDeposits);
   document.getElementById("loans-refresh").addEventListener("click", loadLoans);

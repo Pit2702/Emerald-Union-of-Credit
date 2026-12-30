@@ -6,7 +6,7 @@ import { totpCode } from "../src/crypto.js";
 import { CASH_LINE_CENTURY_MAX_CENTS, BUSINESS_CREDIT_MAX_CENTS, BUSINESS_CASHLINE_MAX_CENTS, cashLineCap } from "../src/credit.js";
 import { performCardPayment } from "../src/cards.js";
 
-test("v12.12.0 credit card caps, business cards, override, statements, quotes and plans", async () => {
+test("v12.13.0 credit card caps, business cards, override, statements, quotes and plans", async () => {
   assert.equal(CASH_LINE_CENTURY_MAX_CENTS, 10_000_000);
   assert.equal(BUSINESS_CREDIT_MAX_CENTS, 2_500_000);
   assert.equal(BUSINESS_CASHLINE_MAX_CENTS, 10_000_000);

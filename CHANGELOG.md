@@ -1,5 +1,13 @@
 # Changelog
 
+## 12.13.0
+
+Features
+- Credit limit qualification check: a request for a higher credit limit now goes through a qualification check at once. The check uses the member credit score (650 or higher) or the requesting officer credit score for a business card (620 or higher) and the account payment history (no overdue unpaid statement). If the request qualifies, the limit goes up at once and the new credit account replaces the old account as before.
+- Manual credit limit requests: if the request does not qualify, it goes to staff for review. The old credit account stays active with its current limit while staff review the request. A member or company cannot send another request for the same card while one is pending. Staff see the requests in the new Credit limit requests panel in the staff console, and can approve or decline each request with an optional note. Approval applies the higher limit and replaces the old account; decline keeps the old account active. Members and officers get a notification for every decision.
+- New endpoints: `GET /v1/staff/credit-limit-requests` and `POST /v1/staff/credit-limit-requests/:id/decide`. `GET /v1/credit` and `GET /v1/corporations/:id/credit` now include `limit_requests`. `POST /v1/credit/limit` and `POST /v1/corporations/:id/credit/limit` return `decision` (`approved` or `review`) and `request`. Schema version 12 adds the `credit_limit_requests` table.
+- Tests: `test/api-banking.test.ts` covers the manual request, the active old account while pending, the refused duplicate request, staff approval and staff decline, and the automatic increase. Core and client version 12.13.0.
+
 ## 12.12.0
 
 Features

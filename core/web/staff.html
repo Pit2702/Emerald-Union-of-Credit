@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Staff console | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.12.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.13.0">
 </head>
 <body>
 <header class="topbar">
@@ -104,6 +104,25 @@
       </div>
       <p class="msg" id="type-requests-msg"></p>
       <div id="type-requests"></div>
+    </section>
+
+    <section class="card wide">
+      <div class="summary" style="margin-bottom: 0;">
+        <h2>Credit limit requests</h2>
+        <div class="row">
+          <div class="field">
+            <label for="credit-limit-requests-status">Status</label>
+            <select id="credit-limit-requests-status">
+              <option value="pending">Pending</option>
+              <option value="">All</option>
+            </select>
+          </div>
+          <button id="credit-limit-requests-refresh" class="btn ghost small" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="hint">Requests for a higher credit limit that the qualification check could not approve at once. The old account stays active until staff decide. If staff approve, the new account replaces the old account.</p>
+      <p class="msg" id="credit-limit-requests-msg"></p>
+      <div id="credit-limit-requests"></div>
     </section>
 
     <section class="card wide">
@@ -271,7 +290,7 @@
   </div>
 </footer>
 
-<script src="/assets/common.js?v=12.12.0"></script>
-<script src="/assets/staff.js?v=12.12.0"></script>
+<script src="/assets/common.js?v=12.13.0"></script>
+<script src="/assets/staff.js?v=12.13.0"></script>
 </body>
 </html>

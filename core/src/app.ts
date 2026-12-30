@@ -25,7 +25,7 @@ import * as deposits from "./deposits.js";
 import * as loans from "./loans.js";
 import { BUSINESS_SECTORS } from "./sectors.js";
 
-const CORE_VERSION = "12.12.0";
+const CORE_VERSION = "12.13.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -429,6 +429,21 @@ export function buildApp(options: { db: Db; config: Config }) {
     const staff = asStaff(actor, ["teller", "manager", "admin"]);
     const body = bodyOf(request);
     return { ok: true, ...(await bank.decideAccountTypeApplication(db, { id: (request.params as { id: string }).id, approve: body.approve !== false, note: body.note, staffId: staff.id })) };
+  });
+
+  app.get("/v1/staff/credit-limit-requests", async (request) => {
+    const actor = await actorOf(request);
+    asStaff(actor, ["teller", "manager", "auditor", "admin"]);
+    const q = queryOf(request);
+    const status = typeof q.status === "string" && q.status ? q.status : null;
+    return { ok: true, requests: await credit.listCreditLimitRequests(db, { status, limit: 200 }) };
+  });
+
+  app.post("/v1/staff/credit-limit-requests/:id/decide", async (request) => {
+    const actor = await actorOf(request);
+    const staff = asStaff(actor, ["teller", "manager", "admin"]);
+    const body = bodyOf(request);
+    return { ok: true, ...(await credit.decideCreditLimitRequest(db, { id: (request.params as { id: string }).id, approve: body.approve !== false, note: body.note, staffId: staff.id })) };
   });
 
   app.get("/v1/staff/members/:id/cards", async (request) => {
