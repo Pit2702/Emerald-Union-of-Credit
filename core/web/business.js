@@ -584,6 +584,33 @@ window.EUCBusiness = (function () {
           })), payMsg);
       }
       if (c.can_manage && a.status === "active") {
+        const limitMsg = el("p", { class: "msg" });
+        const limitInput = el("input", { inputmode: "decimal", placeholder: ((a.credit_limit_cents + 100000) / 100).toFixed(2) });
+        block.append(el("details", { class: "limit-request", style: "margin-top: 12px;" },
+          el("summary", { text: "Request a higher credit limit" }),
+          el("div", { class: "row", style: "margin-top: 8px;" },
+            el("div", { class: "field grow" }, el("label", { text: "New credit limit (dollars)" }), limitInput),
+            el("button", {
+              class: "btn small", type: "button", text: "Request higher limit",
+              onclick: async (event) => {
+                const button = event.currentTarget;
+                setMsg(limitMsg, "");
+                const cents = parseDollars(limitInput.value);
+                if (cents === null || cents <= 0) { setMsg(limitMsg, "Enter the new limit you want, like 20000.00.", "error"); return; }
+                if (cents <= a.credit_limit_cents) { setMsg(limitMsg, "Enter a limit higher than the current limit of " + a.credit_limit + ".", "error"); return; }
+                button.disabled = true;
+                try {
+                  const res = await api("/v1/corporations/" + encodeURIComponent(corp.id) + "/credit/limit", { method: "POST", body: { credit_account_id: a.id, requested_limit_cents: cents } });
+                  flash = res.credit.product_name + " now has a limit of " + res.credit.credit_limit + ". The new account replaces the old account. Its balance and active cards moved to it.";
+                  flashKind = "ok";
+                  await refresh();
+                } catch (e) { setMsg(limitMsg, e.message, "error"); button.disabled = false; }
+              },
+            })),
+          el("p", { class: "hint", text: "The new limit must be higher than " + a.credit_limit + ". The new business credit account replaces the current one. Its balance and active company cards move to it." }),
+          limitMsg));
+      }
+      if (c.can_manage && a.status === "active") {
         const holder = el("input", { placeholder: "holder handle", autocomplete: "off" });
         const label = el("input", { placeholder: "Card name (optional)", maxlength: "40" });
         const pin = el("input", { inputmode: "numeric", maxlength: "4", placeholder: "4-digit PIN", autocomplete: "off" });

@@ -1,8 +1,9 @@
 (function () {
   const { api, el, clear, formatMoney, parseDollars, formatDate, setMsg, newKey, kindLabel, formatPercent, statusPill } = EUC;
 
-  const SECTIONS = ["accounts", "transfers", "cards", "credit", "deposits", "loans", "business", "cheques", "statements", "helpdesk", "settings"];
+  const SECTIONS = ["accounts", "transfers", "cards", "credit", "deposits", "loans", "archive", "business", "cheques", "statements", "helpdesk", "settings"];
   const PERSONAL_TYPES = ["freedom", "freedom_plus", "century"];
+  const ARCHIVED_LOAN_STATUSES = ["paid", "withdrawn", "declined"];
   const CARD_KIND_NAMES = { debit: "Emerald Card", credit: "Credit Card Classic", credit_plus: "Credit Card Plus" };
   const CARD_COLORS = { debit: "green", credit: "blue", credit_plus: "gold" };
 
@@ -608,8 +609,9 @@
     root.append(forms);
 
     const listBox = el("div", { class: "stack", style: "margin-top: 20px;" });
-    if (!cardsRes.cards.length) listBox.append(el("section", { class: "card" }, el("p", { class: "muted", text: "No cards yet." })));
-    for (const c of cardsRes.cards) {
+    const liveCards = cardsRes.cards.filter((c) => c.status !== "cancelled");
+    if (!liveCards.length) listBox.append(el("section", { class: "card" }, el("p", { class: "muted", text: "No cards yet. Cancelled cards are in the Archive." })));
+    for (const c of liveCards) {
       const color = CARD_COLORS[c.kind] || "green";
       const box = el("div", { class: "card-item " + color });
       const masked = "•••• •••• •••• " + c.last4;
@@ -733,44 +735,45 @@
             try { await api("/v1/cards/" + encodeURIComponent(c.id) + "/cancel", { method: "POST", body: {} }); cardsNotice = "Card cancelled."; await renderCards(root); } catch (e) { showError(e.message); }
           },
         }));
-        const toSlider = (cents) => {
-          if (!cents || cents <= 0) return 0;
-          const step = Math.round(Number(cents) / 10000) * 100;
-          return Math.max(100, Math.min(5000, step));
-        };
         const isDebit = c.kind === "debit";
-        const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.daily_limit_cents)), "aria-label": "Card spending limit" });
-        const atmInput = isDebit ? el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.atm_daily_limit_cents)), "aria-label": "ATM withdrawal limit" }) : null;
-        const spendLabel = el("span", { class: "limit-value" });
-        const atmLabel = el("span", { class: "limit-value" });
-        const syncLabels = () => {
-          spendLabel.textContent = Number(spendInput.value) === 0 ? (isDebit ? "Account type default" : "No daily card limit") : "Up to " + formatMoney(Number(spendInput.value) * 100) + " a day";
-          if (atmInput) atmLabel.textContent = Number(atmInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(atmInput.value) * 100) + " a day";
-        };
-        spendInput.addEventListener("input", syncLabels);
-        spendInput.addEventListener("change", syncLabels);
-        if (atmInput) { atmInput.addEventListener("input", syncLabels); atmInput.addEventListener("change", syncLabels); }
-        syncLabels();
-        const limMsg = el("p", { class: "msg" });
-        limitsBox = el("div", { class: "card-limits" },
-          el("h3", { text: "Daily limits for this card" }),
-          el("p", { class: "hint", text: isDebit ? "Choose 0 for the account type default, or set a limit in steps of $100 up to $5,000." : "Choose 0 for no daily card limit, or set a spending limit in steps of $100 up to $5,000." }),
-          el("div", { class: "field" }, el("label", { text: "Card spending limit a day" }), el("div", { class: "row" }, spendInput, spendLabel)),
-          atmInput ? el("div", { class: "field" }, el("label", { text: "ATM withdrawal limit a day" }), el("div", { class: "row" }, atmInput, atmLabel)) : null,
-          el("button", {
-            class: "btn ghost small", type: "button", text: "Save limits",
-            onclick: async () => {
-              setMsg(limMsg, "");
-              try {
-                const patch = { daily_limit_cents: Number(spendInput.value) * 100 };
-                if (atmInput) patch.atm_daily_limit_cents = Number(atmInput.value) * 100;
-                await api("/v1/cards/" + encodeURIComponent(c.id) + "/limits", { method: "POST", body: patch });
-                cardsNotice = "Card limits saved.";
-                await renderCards(root);
-              } catch (e) { setMsg(limMsg, e.message, "error"); }
-            },
-          }),
-          limMsg);
+        if (isDebit) {
+          const toSlider = (cents) => {
+            if (!cents || cents <= 0) return 0;
+            const step = Math.round(Number(cents) / 10000) * 100;
+            return Math.max(100, Math.min(5000, step));
+          };
+          const spendInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.daily_limit_cents)), "aria-label": "Card spending limit" });
+          const atmInput = el("input", { type: "range", min: "0", max: "5000", step: "100", value: String(toSlider(c.atm_daily_limit_cents)), "aria-label": "ATM withdrawal limit" });
+          const spendLabel = el("span", { class: "limit-value" });
+          const atmLabel = el("span", { class: "limit-value" });
+          const syncLabels = () => {
+            spendLabel.textContent = Number(spendInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(spendInput.value) * 100) + " a day";
+            atmLabel.textContent = Number(atmInput.value) === 0 ? "Account type default" : "Up to " + formatMoney(Number(atmInput.value) * 100) + " a day";
+          };
+          spendInput.addEventListener("input", syncLabels);
+          spendInput.addEventListener("change", syncLabels);
+          atmInput.addEventListener("input", syncLabels);
+          atmInput.addEventListener("change", syncLabels);
+          syncLabels();
+          const limMsg = el("p", { class: "msg" });
+          limitsBox = el("div", { class: "card-limits" },
+            el("h3", { text: "Daily limits for this card" }),
+            el("p", { class: "hint", text: "Choose 0 for the account type default, or set a limit in steps of $100 up to $5,000." }),
+            el("div", { class: "field" }, el("label", { text: "Card spending limit a day" }), el("div", { class: "row" }, spendInput, spendLabel)),
+            el("div", { class: "field" }, el("label", { text: "ATM withdrawal limit a day" }), el("div", { class: "row" }, atmInput, atmLabel)),
+            el("button", {
+              class: "btn ghost small", type: "button", text: "Save limits",
+              onclick: async () => {
+                setMsg(limMsg, "");
+                try {
+                  await api("/v1/cards/" + encodeURIComponent(c.id) + "/limits", { method: "POST", body: { daily_limit_cents: Number(spendInput.value) * 100, atm_daily_limit_cents: Number(atmInput.value) * 100 } });
+                  cardsNotice = "Card limits saved.";
+                  await renderCards(root);
+                } catch (e) { setMsg(limMsg, e.message, "error"); }
+              },
+            }),
+            limMsg);
+        }
         const exMsg = el("p", { class: "msg" });
         const exState = c.express_pay_enabled ? "On. " + c.express_pay_remaining + " of " + c.express_pay_max_consecutive + " payments left in a row." : "Off.";
         expressBox = el("div", { class: "card-limits" },
@@ -829,8 +832,9 @@
         el("span", {}, el("strong", { text: formatMoney(rates.cash_advance_min_fee_cents) }), "Minimum cash advance fee (" + formatPercent(rates.cash_advance_fee_bps) + ")")));
 
     const accBox = el("div", { class: "stack" });
-    if (!creditRes.accounts.length) accBox.append(el("p", { class: "muted", text: "No credit card yet. Open one below." }));
-    for (const a of creditRes.accounts) {
+    const liveCredit = creditRes.accounts.filter((a) => a.status !== "closed");
+    if (!liveCredit.length) accBox.append(el("p", { class: "muted", text: "No credit card yet. Open one below." }));
+    for (const a of liveCredit) {
       const payMsg = el("p", { class: "msg" });
       const payResult = el("div", { class: "row" });
       const section = el("section", { class: "card" },
@@ -848,6 +852,34 @@
       section.append(el("div", { class: "meter", title: usedPct + "% of the credit limit is in use" },
         el("div", { class: "meter-fill" + (usedPct >= 80 ? " high" : ""), style: "width: " + usedPct + "%" }),
         el("span", { class: "meter-label", text: usedPct + "% of your credit limit is in use" })));
+      if (a.status === "active") {
+        const limitCap = a.product === "credit_plus" ? cashLineMax : rates.credit_card_max_cents;
+        const limitMsg = el("p", { class: "msg" });
+        const newLimitInput = el("input", { inputmode: "decimal", placeholder: ((a.credit_limit_cents + 100000) / 100).toFixed(2), style: "max-width: 160px;" });
+        section.append(el("details", { class: "limit-request", style: "margin-top: 12px;" },
+          el("summary", { text: "Request a higher credit limit" }),
+          el("form", {
+            class: "row",
+            style: "margin-top: 8px;",
+            onsubmit: async (event) => {
+              event.preventDefault();
+              setMsg(limitMsg, "");
+              const cents = parseDollars(newLimitInput.value);
+              if (cents === null || cents <= 0) { setMsg(limitMsg, "Enter the new limit you want, like 2000.00.", "error"); return; }
+              if (cents <= a.credit_limit_cents) { setMsg(limitMsg, "Enter a limit higher than your current limit of " + a.credit_limit + ".", "error"); return; }
+              if (limitCap && cents > limitCap) { setMsg(limitMsg, "The most this card can have is " + formatMoney(limitCap) + ".", "error"); return; }
+              try {
+                const res = await api("/v1/credit/limit", { method: "POST", body: { credit_account_id: a.id, requested_limit_cents: cents } });
+                creditNotice = res.credit.product_name + " now has a limit of " + res.credit.credit_limit + ". The new account replaces the old account. Your balance and active cards moved to it.";
+                await renderCredit(root);
+              } catch (e) { setMsg(limitMsg, e.message, "error"); }
+            },
+          },
+          el("div", { class: "field grow" }, el("label", { text: "New credit limit (dollars)" }), newLimitInput),
+          el("button", { class: "btn small", type: "submit", text: "Request higher limit" })),
+          el("p", { class: "hint", text: "The new limit must be higher than " + a.credit_limit + " and up to " + formatMoney(limitCap) + ". The new credit account replaces your current one. Your balance and active cards move to it." }),
+          limitMsg));
+      }
       if (a.status === "active" && a.balance_cents > 0 && accounts.length) {
         const fromSelect = el("select");
         fillAccountSelect(fromSelect, accounts, accounts[0].id);
@@ -1368,8 +1400,9 @@
     runQuote();
 
     const list = el("div", { class: "stack" });
-    if (!res.deposits.length) list.append(el("p", { class: "muted", text: "No term deposits yet." }));
-    for (const d of res.deposits) {
+    const liveDeposits = res.deposits.filter((d) => !d.redeemed_at);
+    if (!liveDeposits.length) list.append(el("p", { class: "muted", text: "No term deposits yet. Closed term deposits are in the Archive." }));
+    for (const d of liveDeposits) {
       const actionMsg = el("p", { class: "msg", role: "status" });
       const cardEl = el("section", { class: "card" },
         el("h2", {}, d.id + " ", statusPill(d.status)),
@@ -1503,8 +1536,9 @@
       activeCount >= 3 ? el("p", { class: "muted", text: "You hold the maximum of 3 active personal loans. Pay off a loan before you apply for another." }) : applyForm));
 
     const list = el("div", { class: "stack", style: "margin-top: 20px;" });
-    if (!res.loans.length) list.append(el("p", { class: "muted", text: "No loan requests or loans yet." }));
-    for (const l of res.loans) {
+    const liveLoans = res.loans.filter((l) => !ARCHIVED_LOAN_STATUSES.includes(l.status));
+    if (!liveLoans.length) list.append(el("p", { class: "muted", text: "No loan requests or loans yet. Closed loans are in the Archive." }));
+    for (const l of liveLoans) {
       const actionMsg = el("p", { class: "msg", role: "status" });
       const head = el("h2", {}, l.id + " / " + l.product_name + " ", statusPill(l.status));
       const facts = el("div", { class: "quickfacts" },
@@ -1590,6 +1624,58 @@
     root.append(list);
   }
 
+  async function renderArchive(root) {
+    clear(root);
+    const [cardsRes, creditRes, depositsRes, loansRes] = await Promise.all([api("/v1/cards"), api("/v1/credit"), api("/v1/deposits"), api("/v1/loans")]);
+    await loadProfile();
+    root.append(
+      el("div", { class: "section-head" }, el("h1", { text: "Archive" })),
+      el("p", { class: "muted", text: "Cancelled cards, closed loans, closed term deposits and replaced credit accounts are kept here for your records." }));
+
+    const cancelled = cardsRes.cards.filter((c) => c.status === "cancelled");
+    const cardBox = el("div", { class: "entry-list" });
+    if (!cancelled.length) cardBox.append(el("p", { class: "muted small", text: "No cancelled cards." }));
+    for (const c of cancelled) {
+      const color = CARD_COLORS[c.kind] || "green";
+      cardBox.append(el("div", { class: "history-row archive-card " + color },
+        el("div", { class: "what" }, CARD_KIND_NAMES[c.kind] + (c.label ? " - " + c.label : "") + " / ending " + c.last4 + " ", statusPill("cancelled")),
+        el("div", { class: "meta", text: c.id + " / made " + formatDate(c.created_at) + (c.cancelled_at ? " / cancelled " + formatDate(c.cancelled_at) : "") })));
+    }
+
+    const closedLoans = loansRes.loans.filter((l) => ARCHIVED_LOAN_STATUSES.includes(l.status));
+    const loanBox = el("div", { class: "entry-list" });
+    if (!closedLoans.length) loanBox.append(el("p", { class: "muted small", text: "No closed loans." }));
+    for (const l of closedLoans) {
+      loanBox.append(el("div", { class: "history-row" },
+        el("div", { class: "what" }, l.id + " / " + l.product_name + " / " + l.principal + " ", statusPill(l.status)),
+        el("div", { class: "meta", text: l.apr_percent + " APR / " + l.term_months + " months / opened " + formatDate(l.opened_at) + (l.closed_at ? " / closed " + formatDate(l.closed_at) : "") + (l.purpose ? " / " + l.purpose : "") })));
+    }
+
+    const closedDeposits = depositsRes.deposits.filter((d) => Boolean(d.redeemed_at));
+    const depositBox = el("div", { class: "entry-list" });
+    if (!closedDeposits.length) depositBox.append(el("p", { class: "muted small", text: "No closed term deposits." }));
+    for (const d of closedDeposits) {
+      depositBox.append(el("div", { class: "history-row" },
+        el("div", { class: "what" }, d.id + " / " + d.principal + " / " + d.term_label + " at " + d.apr_percent + " ", statusPill(d.status)),
+        el("div", { class: "meta", text: "Opened " + formatDate(d.opened_at) + " / closed " + formatDate(d.redeemed_at) + " / interest paid " + d.paid + (d.penalty_cents > 0 ? " / penalty " + formatMoney(d.penalty_cents) : "") })));
+    }
+
+    const closedCredit = creditRes.accounts.filter((a) => a.status === "closed");
+    const creditBox = el("div", { class: "entry-list" });
+    if (!closedCredit.length) creditBox.append(el("p", { class: "muted small", text: "No replaced credit accounts." }));
+    for (const a of closedCredit) {
+      creditBox.append(el("div", { class: "history-row" },
+        el("div", { class: "what" }, a.product_name + " / limit " + a.credit_limit + " ", statusPill(a.status)),
+        el("div", { class: "meta", text: a.id + " / opened " + formatDate(a.opened_at) + " / replaced by a higher limit account" })));
+    }
+
+    root.append(
+      el("section", { class: "card" }, el("h2", { text: "Cancelled cards" }), cardBox),
+      el("section", { class: "card", style: "margin-top: 16px;" }, el("h2", { text: "Closed loans" }), loanBox),
+      el("section", { class: "card", style: "margin-top: 16px;" }, el("h2", { text: "Closed term deposits" }), depositBox),
+      el("section", { class: "card", style: "margin-top: 16px;" }, el("h2", { text: "Replaced credit accounts" }), creditBox));
+  }
+
   const RENDER = {
     accounts: renderAccounts,
     transfers: renderTransfers,
@@ -1597,6 +1683,7 @@
     credit: renderCredit,
     deposits: renderDeposits,
     loans: renderLoans,
+    archive: renderArchive,
     business: (root) => (window.EUCBusiness ? window.EUCBusiness.render(root) : Promise.resolve()),
     cheques: renderCheques,
     statements: renderStatements,
@@ -1615,6 +1702,9 @@
     const name = currentSection();
     for (const s of SECTIONS) byId("sec-" + s).classList.toggle("hidden", s !== name);
     for (const a of document.querySelectorAll("#sidenav a")) a.classList.toggle("active", a.dataset.section === name);
+    const mobileName = ["accounts", "transfers", "cards", "credit"].includes(name) ? name : "more";
+    for (const node of document.querySelectorAll("#mobile-tabs [data-mobile]")) node.classList.toggle("active", node.dataset.mobile === mobileName);
+    setMobileSheet(false);
     try {
       await loadProfile();
       await RENDER[name](byId("sec-" + name));
@@ -1625,6 +1715,23 @@
       if (e.status === 401 || e.status === 403) { window.location.href = "/"; return; }
       showError(e.message);
     }
+  }
+
+  const mobileSheet = byId("mobile-sheet");
+  const mobileBackdrop = byId("mobile-sheet-backdrop");
+  const mobileMore = byId("mobile-more");
+  function setMobileSheet(open) {
+    if (!mobileSheet) return;
+    mobileSheet.classList.toggle("open", open);
+    mobileBackdrop.classList.toggle("open", open);
+    mobileSheet.setAttribute("aria-hidden", open ? "false" : "true");
+    mobileMore.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (mobileMore) {
+    mobileMore.addEventListener("click", () => setMobileSheet(!mobileSheet.classList.contains("open")));
+    mobileBackdrop.addEventListener("click", () => setMobileSheet(false));
+    byId("mobile-sheet-close").addEventListener("click", () => setMobileSheet(false));
+    for (const a of mobileSheet.querySelectorAll("a")) a.addEventListener("click", () => setMobileSheet(false));
   }
 
   window.addEventListener("hashchange", show);

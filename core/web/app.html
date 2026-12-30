@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Online Banking | Emerald Union of Credit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/assets/styles.css?v=12.11.0">
+<link rel="stylesheet" href="/assets/styles.css?v=12.12.0">
 </head>
 <body class="banking-body">
 <div class="scroll-progress" id="scroll-progress"></div>
@@ -24,6 +24,7 @@
   <a href="#credit" data-section="credit">Credit Cards</a>
   <a href="#deposits" data-section="deposits">Term deposits</a>
   <a href="#loans" data-section="loans">Loans</a>
+  <a href="#archive" data-section="archive">Archive</a>
   <a href="#business" data-section="business">Business</a>
   <a href="#statements" data-section="statements">Statements</a>
   <a href="#helpdesk" data-section="helpdesk">HelpDesk</a>
@@ -48,6 +49,7 @@
         <a href="#credit" data-section="credit">Credit Cards</a>
         <a href="#deposits" data-section="deposits">Term deposits</a>
         <a href="#loans" data-section="loans">Loans</a>
+        <a href="#archive" data-section="archive">Archive</a>
       </details>
       <details class="side-group" open>
         <summary>Business</summary>
@@ -82,6 +84,7 @@
       <section id="sec-credit" class="sec hidden"></section>
       <section id="sec-deposits" class="sec hidden"></section>
       <section id="sec-loans" class="sec hidden"></section>
+      <section id="sec-archive" class="sec hidden"></section>
       <section id="sec-business" class="sec hidden"></section>
       <section id="sec-cheques" class="sec hidden"></section>
       <section id="sec-statements" class="sec hidden"></section>
@@ -102,6 +105,7 @@
         <a href="/app#credit">Credit Cards</a>
         <a href="/app#deposits">Term deposits</a>
         <a href="/app#loans">Loans</a>
+        <a href="/app#archive">Archive</a>
         <a href="/app#business">Business</a>
         <a href="/app#statements">Statements</a>
         <a href="/app#helpdesk">HelpDesk</a>
@@ -111,9 +115,41 @@
 </footer>
 
 <a class="back-top" href="#" aria-label="Back to top">Top</a>
-<script src="/assets/common.js?v=12.11.0"></script>
-<script src="/assets/charts.js?v=12.11.0"></script>
-<script src="/assets/business.js?v=12.11.0"></script>
-<script src="/assets/app.js?v=12.11.0"></script>
+
+<nav class="mobile-tabs" id="mobile-tabs" aria-label="Mobile sections">
+  <a href="#accounts" data-mobile="accounts">Home</a>
+  <a href="#transfers" data-mobile="transfers">Move</a>
+  <a href="#cards" data-mobile="cards">Cards</a>
+  <a href="#credit" data-mobile="credit">Credit</a>
+  <button type="button" id="mobile-more" data-mobile="more" aria-controls="mobile-sheet" aria-expanded="false">More</button>
+</nav>
+<div class="mobile-sheet-backdrop" id="mobile-sheet-backdrop"></div>
+<div class="mobile-sheet" id="mobile-sheet" aria-hidden="true">
+  <div class="mobile-sheet-head"><strong>All sections</strong><button type="button" id="mobile-sheet-close">Close</button></div>
+  <div class="mobile-sheet-grid">
+    <a href="#accounts" data-mobile="accounts">Accounts</a>
+    <a href="#transfers" data-mobile="transfers">Transfers</a>
+    <a href="#cards" data-mobile="cards">Cards</a>
+    <a href="#credit" data-mobile="credit">Credit Cards</a>
+    <a href="#deposits" data-mobile="deposits">Term deposits</a>
+    <a href="#loans" data-mobile="loans">Loans</a>
+    <a href="#archive" data-mobile="archive">Archive</a>
+    <a href="#business" data-mobile="business">Business</a>
+    <a href="#cheques" data-mobile="cheques">Cheques</a>
+    <a href="#statements" data-mobile="statements">Statements</a>
+    <a href="#helpdesk" data-mobile="helpdesk">HelpDesk</a>
+    <a href="#settings" data-mobile="settings">Settings</a>
+  </div>
+  <div class="mobile-sheet-links">
+    <a href="/rates">Rates &amp; Fees</a>
+    <a href="/helpdesk">Public HelpDesk</a>
+    <a href="/">Public site</a>
+  </div>
+</div>
+
+<script src="/assets/common.js?v=12.12.0"></script>
+<script src="/assets/charts.js?v=12.12.0"></script>
+<script src="/assets/business.js?v=12.12.0"></script>
+<script src="/assets/app.js?v=12.12.0"></script>
 </body>
 </html>

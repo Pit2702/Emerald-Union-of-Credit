@@ -1,5 +1,14 @@
 # Changelog
 
+## 12.12.0
+
+Features
+- Credit limit increase: members can request a higher limit on an active credit account from Credit Cards, and directors or treasurers can do the same for a business credit account from Business, Credit Cards. New endpoints `POST /v1/credit/limit` and `POST /v1/corporations/:id/credit/limit`. The new limit must be higher than the current limit and within the product cap. The new credit account replaces the old account: the old account is closed, the balance and unpaid statements move to the new account, and active cards are linked to it. Cancelled cards stay on the old account. The old account appears in the Archive as a replaced credit account.
+- Archive: a new Archive section in online banking keeps cancelled cards, closed loans (paid, withdrawn or declined), closed term deposits and replaced credit accounts for your records. The Cards, Loans and Term deposits pages now show only current items.
+- Mobile layout: online banking has a separate mobile layout up to 760 px wide. It has a fixed bottom tab bar (Home, Move, Cards, Credit, More), a More sheet with all sections, no desktop side menu or quick jump bar, compact cards, two-column fact grids and full-width action buttons.
+- Credit card limits: credit cards no longer show a card spending limit slider. The spending limit slider and the ATM limit slider stay on debit cards. Credit card spending is set by the credit limit.
+- Tests: `test/api-banking.test.ts` covers the credit limit increase, the closed old account, the moved card and the refused lower limit. Core and client version 12.12.0.
+
 ## 12.11.0
 
 Features

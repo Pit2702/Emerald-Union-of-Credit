@@ -1,5 +1,5 @@
 return {
-  version = "12.11.0",
+  version = "12.12.0",
   files = {
     { path = "euc/boot.lua", dest = "/.euc/boot.lua", size = 1008, sha = "016ad9c1eeb64bc3db3172a00736005914bf6dfda4af0b60221912da429cf7aa", roles = { "atm", "branch", "carddesk", "mint", "pos", "vending", "viewer" } },
     { path = "euc/lib/defaults.lua", dest = "/.euc/lib/defaults.lua", size = 83, sha = "d45ae255ce425e2c8705d80214a0232ba6a236f21e6b5c04c620d19994779dad", roles = { "atm", "branch", "carddesk", "mint", "pos", "vending", "viewer" } },

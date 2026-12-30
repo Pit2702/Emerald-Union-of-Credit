@@ -25,7 +25,7 @@ import * as deposits from "./deposits.js";
 import * as loans from "./loans.js";
 import { BUSINESS_SECTORS } from "./sectors.js";
 
-const CORE_VERSION = "12.11.0";
+const CORE_VERSION = "12.12.0";
 
 type Actor =
   | { type: "member"; member: MemberRow; token: string }
@@ -1059,6 +1059,14 @@ export function buildApp(options: { db: Db; config: Config }) {
     return reply.code(201).send({ ok: true, credit: creditAccount });
   });
 
+  app.post("/v1/credit/limit", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    limit(`creditlimit:${member.id}`, 12, 600000);
+    const body = bodyOf(request);
+    return { ok: true, ...(await credit.requestCreditLimitIncrease(db, { memberId: member.id, creditAccountId: body.credit_account_id, requestedLimitCents: body.requested_limit_cents })) };
+  });
+
   app.post("/v1/credit/cards", async (request, reply) => {
     const actor = await actorOf(request);
     const member = asMember(actor);
@@ -1272,6 +1280,14 @@ export function buildApp(options: { db: Db; config: Config }) {
     const body = bodyOf(request);
     const creditAccount = await credit.applyBusinessCredit(db, { memberId: member.id, corpId: (request.params as { id: string }).id, product: body.product, requestedLimitCents: body.requested_limit_cents, statementDay: config.statementDay });
     return reply.code(201).send({ ok: true, credit: creditAccount });
+  });
+
+  app.post("/v1/corporations/:id/credit/limit", async (request) => {
+    const actor = await actorOf(request);
+    const member = asMember(actor);
+    limit(`creditlimit:${member.id}`, 12, 600000);
+    const body = bodyOf(request);
+    return { ok: true, ...(await credit.requestBusinessCreditLimitIncrease(db, { memberId: member.id, corpId: (request.params as { id: string }).id, creditAccountId: body.credit_account_id, requestedLimitCents: body.requested_limit_cents })) };
   });
 
   app.post("/v1/corporations/:id/credit/pay", async (request) => {

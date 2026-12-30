@@ -121,6 +121,18 @@ test("cards, credit, cheques, notes, recurring, support, corporations and public
   assert.equal(creditList.json().accounts[0].balance_cents, 0);
   const extraCreditCard = await app.inject({ method: "POST", url: "/v1/credit/cards", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, pin: "2468", label: "Second" } });
   assert.equal(extraCreditCard.statusCode, 201);
+  const increase = await app.inject({ method: "POST", url: "/v1/credit/limit", headers: aliceAuth, payload: { credit_account_id: creditAccount.id, requested_limit_cents: 100_000 } });
+  assert.equal(increase.statusCode, 200, increase.body);
+  assert.equal(increase.json().credit.credit_limit_cents, 100_000);
+  assert.equal(increase.json().previous_id, creditAccount.id);
+  const increasedId = increase.json().credit.id;
+  const afterIncrease = (await app.inject({ method: "GET", url: "/v1/credit", headers: aliceAuth })).json();
+  assert.equal(afterIncrease.accounts.find((a: { id: string }) => a.id === creditAccount.id).status, "closed");
+  assert.equal(afterIncrease.accounts.find((a: { id: string }) => a.id === increasedId).status, "active");
+  const movedCard = (await app.inject({ method: "GET", url: `/v1/cards/${extraCreditCard.json().card.id}`, headers: aliceAuth })).json().card;
+  assert.equal(movedCard.credit_account_id, increasedId);
+  const lowerLimit = await app.inject({ method: "POST", url: "/v1/credit/limit", headers: aliceAuth, payload: { credit_account_id: increasedId, requested_limit_cents: 90_000 } });
+  assert.equal(lowerLimit.statusCode, 400, lowerLimit.body);
 
   const plusApp = await app.inject({ method: "POST", url: "/v1/credit/apply", headers: aliceAuth, payload: { product: "credit_plus", requested_limit_cents: 80_000 } });
   assert.equal(plusApp.statusCode, 201);

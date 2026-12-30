@@ -141,6 +141,65 @@ export async function applyCredit(db: Db, input: { memberId: string; product?: u
   });
 }
 
+async function replaceCreditAccountTx(q: Queryable, old: CreditAccountRow, product: string, newLimit: number): Promise<CreditAccountRow> {
+  const next = await createCreditAccount(q, old.member_id, product, newLimit, old.statement_day, old.corporation_id);
+  const balance = Number(old.balance_cents);
+  if (balance > 0) await q.query("UPDATE credit_accounts SET balance_cents = balance_cents + $2 WHERE id = $1", [next.id, balance]);
+  await q.query("UPDATE credit_accounts SET status = 'closed', balance_cents = 0 WHERE id = $1", [old.id]);
+  await q.query("UPDATE cards SET credit_account_id = $2 WHERE credit_account_id = $1 AND status <> 'cancelled'", [old.id, next.id]);
+  await q.query("UPDATE credit_statements SET credit_account_id = $2 WHERE credit_account_id = $1", [old.id, next.id]);
+  return (await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1", [next.id])).rows[0];
+}
+
+export async function requestCreditLimitIncrease(db: Db, input: { memberId: string; creditAccountId?: unknown; requestedLimitCents?: unknown }) {
+  const amount = input.requestedLimitCents;
+  if (!isCents(amount) || amount <= 0) fail("invalid", "Enter the new credit limit you want");
+  return db.tx(async (q) => {
+    const member = await q.query<{ tier: string; status: string }>("SELECT COALESCE(tier_override, tier_id) AS tier, status FROM members WHERE id = $1", [input.memberId]);
+    const m = member.rows[0];
+    if (!m) fail("member_not_found", "Member not found", 404);
+    if (m.status !== "active") fail("forbidden", "This membership is not active", 403);
+    const rows = await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1 FOR UPDATE", [String(input.creditAccountId ?? "")]);
+    const old = rows.rows[0];
+    if (!old || old.member_id !== input.memberId) fail("account_not_found", "Credit account not found", 404);
+    if (old.status !== "active") fail("credit_not_active", "This credit account is not active", 409);
+    if (old.product !== "credit" && old.product !== "credit_plus") fail("invalid", "This credit account cannot change its limit");
+    if (amount <= Number(old.credit_limit_cents)) fail("invalid", "The new limit must be higher than your current limit of " + formatMoney(Number(old.credit_limit_cents)));
+    const classicCap = Number(await getSetting<number>(q, "credit_card_max_cents", 500000));
+    const plusCap = Number(await getSetting<number>(q, "credit_plus_max_cents", 5000000));
+    if (old.product === "credit_plus" && !["freedom_plus", "century"].includes(m.tier)) fail("not_eligible", "Credit Card Plus is open to Freedom Plus and Century Checking members", 403);
+    const max = old.product === "credit_plus" ? cashLineCap(m.tier, plusCap) : classicCap;
+    if (amount > max) fail("invalid", `The most your ${CREDIT_PRODUCT_NAMES[old.product]} can have is ${formatMoney(max)}`);
+    const next = await replaceCreditAccountTx(q, old, old.product, amount);
+    await notify(q, input.memberId, "credit_limit_increase", `${CREDIT_PRODUCT_NAMES[old.product]} limit increased`, `Your ${CREDIT_PRODUCT_NAMES[old.product]} limit went from ${formatMoney(Number(old.credit_limit_cents))} to ${formatMoney(amount)}. The new account replaces the old account. Your balance and active cards moved to it.`);
+    return { credit: creditView(next), previous_id: old.id };
+  });
+}
+
+export async function requestBusinessCreditLimitIncrease(db: Db, input: { memberId: string; corpId: string; creditAccountId?: unknown; requestedLimitCents?: unknown }) {
+  const amount = input.requestedLimitCents;
+  if (!isCents(amount) || amount <= 0) fail("invalid", "Enter the new credit limit you want");
+  return db.tx(async (q) => {
+    const role = await q.query<{ role: string }>("SELECT role FROM corporation_officers WHERE corporation_id = $1 AND member_id = $2", [input.corpId, input.memberId]);
+    if (!role.rows[0] || !["director", "treasurer"].includes(role.rows[0].role)) fail("forbidden", "Only a director or treasurer of this corporation can change a company credit limit", 403);
+    const rows = await q.query<CreditAccountRow>("SELECT * FROM credit_accounts WHERE id = $1 FOR UPDATE", [String(input.creditAccountId ?? "")]);
+    const old = rows.rows[0];
+    if (!old || old.corporation_id !== input.corpId) fail("account_not_found", "Company credit account not found", 404);
+    if (old.status !== "active") fail("credit_not_active", "This credit account is not active", 409);
+    if (old.product !== "business_credit" && old.product !== "business_cashline") fail("invalid", "This credit account cannot change its limit");
+    if (amount <= Number(old.credit_limit_cents)) fail("invalid", "The new limit must be higher than the current limit of " + formatMoney(Number(old.credit_limit_cents)));
+    const access = await canUseBusinessCashLine(q, input.corpId, input.memberId);
+    const cap = old.product === "business_credit" ? BUSINESS_CREDIT_MAX_CENTS : BUSINESS_CASHLINE_MAX_CENTS;
+    if (amount > cap) fail("invalid", `The most a ${CREDIT_PRODUCT_NAMES[old.product]} can have is ${formatMoney(cap)}`);
+    const next = await replaceCreditAccountTx(q, old, old.product, amount);
+    const officers = await q.query<{ member_id: string }>("SELECT member_id FROM corporation_officers WHERE corporation_id = $1", [input.corpId]);
+    const ids = new Set(officers.rows.map((o) => o.member_id));
+    ids.add(input.memberId);
+    for (const id of ids) await notify(q, id, "credit_limit_increase", `${CREDIT_PRODUCT_NAMES[old.product]} limit increased`, `${access.corp.name} raised its ${CREDIT_PRODUCT_NAMES[old.product]} limit from ${formatMoney(Number(old.credit_limit_cents))} to ${formatMoney(amount)}. The new account replaces the old account. Its balance and active cards moved to it.`);
+    return { credit: creditView(next), previous_id: old.id };
+  });
+}
+
 async function canUseBusinessCashLine(q: Queryable, corpId: string, applyingMemberId: string): Promise<{ corp: { id: string; name: string; status: string; flagged: boolean }; officer: { id: string; status: string; handle: string } }> {
   const corpRows = await q.query<{ id: string; name: string; status: string; flagged: boolean }>("SELECT id, name, status, flagged FROM corporations WHERE id = $1", [corpId]);
   const corp = corpRows.rows[0];
